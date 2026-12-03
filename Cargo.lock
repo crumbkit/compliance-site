@@ -9,7 +9,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
+ "getrandom",
  "once_cell",
  "serde",
  "version_check",
@@ -188,6 +188,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "crumbkit-compliance-site"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "crumbkit",
+ "crumbkit-process",
+ "crumbkit-starmap",
+ "jiff",
+ "jsonschema",
+ "rustix",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "sha2",
+ "starmap",
+ "starmap-test",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "crumbkit-derive"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -208,49 +230,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crumbkit-flightdeck"
-version = "0.6.0"
-dependencies = [
- "clap",
- "crumbkit",
- "crumbkit-process",
- "crumbkit-skills",
- "crumbkit-starmap",
- "crumbkit-test",
- "getrandom 0.4.3",
- "httparse",
- "jiff",
- "jsonschema",
- "rustix",
- "schemars",
- "secrecy",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "sha2",
- "shlex",
- "signal-hook",
- "starmap",
- "starmap-test",
- "subtle",
- "tempfile",
- "toml",
- "unicode-general-category",
- "wait-timeout",
-]
-
-[[package]]
-name = "crumbkit-markdown"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "155895de507fc0780b81b58074330ed8ddf2e251ab5c6c09fe36196aff123b81"
-dependencies = [
- "crumbkit",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "crumbkit-process"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -259,19 +238,6 @@ dependencies = [
  "process-wrap",
  "rustix",
  "zeroize",
-]
-
-[[package]]
-name = "crumbkit-skills"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c20b2b253f2b1d73a084084bae7bce94dba83862deb4f5dcef27bb62f28a0113"
-dependencies = [
- "clap",
- "crumbkit",
- "crumbkit-durable",
- "schemars",
- "serde",
 ]
 
 [[package]]
@@ -285,21 +251,6 @@ dependencies = [
  "schemars",
  "serde",
  "starmap",
-]
-
-[[package]]
-name = "crumbkit-test"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5abeb4104155100f352cd0610bc3779d3b2cfea67d2054c72b9e6c66136ffa8"
-dependencies = [
- "clap",
- "crumbkit",
- "crumbkit-durable",
- "crumbkit-markdown",
- "serde",
- "serde_json",
- "snapbox",
 ]
 
 [[package]]
@@ -431,20 +382,9 @@ dependencies = [
  "cfg-if",
  "js-sys",
  "libc",
- "r-efi 5.3.0",
+ "r-efi",
  "wasip2",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "getrandom"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
-dependencies = [
- "cfg-if",
- "libc",
- "r-efi 6.0.0",
 ]
 
 [[package]]
@@ -463,12 +403,6 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
-
-[[package]]
-name = "httparse"
-version = "1.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "hybrid-array"
@@ -671,7 +605,7 @@ dependencies = [
  "email_address",
  "fancy-regex",
  "fraction",
- "getrandom 0.3.4",
+ "getrandom",
  "itoa",
  "jsonschema-regex",
  "jsonschema-value",
@@ -705,7 +639,7 @@ dependencies = [
  "ahash",
  "bytecount",
  "fraction",
- "getrandom 0.3.4",
+ "getrandom",
  "memchr",
  "num-cmp",
  "num-traits",
@@ -769,12 +703,6 @@ dependencies = [
  "cfg_aliases",
  "libc",
 ]
-
-[[package]]
-name = "normalize-line-endings"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61807f77802ff30975e01f4f071c8ba10c022052f98b3294119f3e615d13e5be"
 
 [[package]]
 name = "num"
@@ -955,12 +883,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
 [[package]]
-name = "r-efi"
-version = "6.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
-
-[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -997,7 +919,7 @@ checksum = "a028057ef852c58a42d75e09da87b5e733f4030f4c7411728955e4f87203a577"
 dependencies = [
  "ahash",
  "fluent-uri",
- "getrandom 0.3.4",
+ "getrandom",
  "hashbrown",
  "itoa",
  "micromap",
@@ -1091,7 +1013,6 @@ version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e891af845473308773346dc847b2c23ee78fe442e0472ac50e22a18a93d3ae5a"
 dependencies = [
- "serde",
  "zeroize",
 ]
 
@@ -1187,47 +1108,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
-name = "signal-hook"
-version = "0.4.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49f7447afd772ca79ad17ae0a3972a6b0df0cb4b80990fd82707593e9e012a74"
-dependencies = [
- "libc",
- "signal-hook-registry",
-]
-
-[[package]]
-name = "signal-hook-registry"
-version = "1.4.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
-dependencies = [
- "errno",
- "libc",
-]
-
-[[package]]
 name = "smallvec"
 version = "1.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
-
-[[package]]
-name = "snapbox"
-version = "1.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8de56eb4784a2c5c1efede55a0f06fbf481bc12b42b355b9525c15db1e3581a8"
-dependencies = [
- "anstyle",
- "normalize-line-endings",
- "snapbox-macros",
-]
-
-[[package]]
-name = "snapbox-macros"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed4a172e483585ebbc7c7f7d1705ca7e3f94f606ed78caa14805673189fd5455"
 
 [[package]]
 name = "stable_deref_trait"
@@ -1298,12 +1182,6 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
-
-[[package]]
-name = "subtle"
-version = "2.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "syn"
@@ -1477,15 +1355,6 @@ name = "vsimd"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64"
-
-[[package]]
-name = "wait-timeout"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09ac3b126d3914f9849036f826e054cbabdc8519970b8998ddaf3b5bd3c65f11"
-dependencies = [
- "libc",
-]
 
 [[package]]
 name = "wasip2"

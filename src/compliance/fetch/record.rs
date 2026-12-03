@@ -1,4 +1,4 @@
-//! The records that `flightdeck compliance fetch` writes beside a
+//! The records that `compliance-site fetch` writes beside a
 //! repository's report as `<owner>/<repo>.fetch.json`, which the build
 //! reads. A `flightdeck/compliance-fetch/v1` record says what the fetch
 //! learned of the repository's GitHub runs. A

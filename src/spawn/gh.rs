@@ -1,4 +1,4 @@
-//! The operation that reads GitHub for `flightdeck compliance fetch`: it
+//! The operation that reads GitHub for `compliance-site fetch`: it
 //! runs `gh api` to list a workflow's runs and a run's artifacts and to
 //! compare two commits, and `gh run download` to fetch one artifact. It
 //! states the five items of PROC-2:

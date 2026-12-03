@@ -1,4 +1,4 @@
-//! The Compliance site that `flightdeck compliance build --out` writes:
+//! The Compliance site that `compliance-site build --out` writes:
 //! `compliance.html`, one file that holds the page's script, its styles
 //! and the document, beside `compliance.json`.
 //!
@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use crumbkit_flightdeck::compliance::{self, BuildRequest, ComplianceError, site};
+use crumbkit_compliance_site::compliance::{self, BuildRequest, ComplianceError, site};
 use serde_json::Value;
 
 /// Returns the path of `relative` in the repository.
@@ -49,7 +49,7 @@ fn document() -> compliance::ComplianceDocument {
     .unwrap()
 }
 
-/// Runs `flightdeck compliance build --out <out>` over the fixtures with
+/// Runs `compliance-site build --out <out>` over the fixtures with
 /// `extra`.
 fn build_into(out: &Path, extra: &[&str]) -> Output {
     build_with(
@@ -59,15 +59,14 @@ fn build_into(out: &Path, extra: &[&str]) -> Output {
     )
 }
 
-/// Runs `flightdeck compliance build` with `config` and the fixture
+/// Runs `compliance-site build` with `config` and the fixture
 /// reports, writing into `out`, with `extra` arguments after the rest.
 fn build_with(config: &Path, out: &Path, extra: &[&str]) -> Output {
     let state = tempfile::tempdir().unwrap();
     let at = format!("{:.0}", built_at());
     let reports = here("tests/fixtures/compliance/reports");
-    Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+    Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args([
-            "compliance",
             "build",
             "--config",
             config.to_str().unwrap(),

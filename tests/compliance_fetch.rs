@@ -1,4 +1,4 @@
-//! `flightdeck compliance fetch` through the binary, against a fake `gh` on
+//! `compliance-site fetch` through the binary, against a fake `gh` on
 //! `PATH` that replays the GitHub answers recorded in
 //! `tests/fixtures/gh/github/`, then `compliance build` over what it wrote.
 //!
@@ -129,7 +129,7 @@ impl Place {
             std::fs::create_dir_all(&empty).unwrap();
             empty.display().to_string()
         };
-        Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        Command::new(env!("CARGO_BIN_EXE_compliance-site"))
             .args(args)
             .env_clear()
             .env("PATH", path)
@@ -142,13 +142,12 @@ impl Place {
             .unwrap()
     }
 
-    /// Runs `flightdeck compliance fetch --json --full` over the place.
+    /// Runs `compliance-site fetch --json --full` over the place.
     fn fetch(&self, with_gh: bool) -> Output {
         let config = self.config();
         let reports = self.reports();
         self.flightdeck(
             &[
-                "compliance",
                 "fetch",
                 "--config",
                 config.to_str().unwrap(),
@@ -427,7 +426,6 @@ fn a_build_over_the_fetched_reports_names_each_columns_runs_and_the_rules_branch
     let reports = place.reports();
     let output = place.flightdeck(
         &[
-            "compliance",
             "build",
             "--config",
             config.to_str().unwrap(),
@@ -660,7 +658,7 @@ impl Place {
 
     /// Runs flightdeck with `args` in the place's directory, with the fake
     /// board on `PATH` when `with_board` is true, and the place's directory
-    /// as `FLIGHTDECK_BOARD`. Its standard input holds a line it never
+    /// as `COMPLIANCE_SITE_BOARD`. Its standard input holds a line it never
     /// closes before flightdeck ends, which a child that inherited it would
     /// read.
     fn with_board(&self, args: &[&str], with_board: bool) -> Output {
@@ -673,13 +671,13 @@ impl Place {
             std::fs::create_dir_all(&empty).unwrap();
             empty
         };
-        let mut child = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_compliance-site"))
             .args(args)
             .current_dir(self.root.path())
             .env_clear()
             .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
             .env("XDG_STATE_HOME", self.root.path().join("state"))
-            .env("FLIGHTDECK_BOARD", self.root.path())
+            .env("COMPLIANCE_SITE_BOARD", self.root.path())
             .env("BOARD_LOG", self.root.path().join("board.log"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -693,13 +691,12 @@ impl Place {
         output
     }
 
-    /// Runs `flightdeck compliance fetch --json --full` with `config`, the
+    /// Runs `compliance-site fetch --json --full` with `config`, the
     /// place's file or a `board:` record.
     fn board_fetch(&self, config: &str, with_board: bool) -> Output {
         let reports = self.reports();
         self.with_board(
             &[
-                "compliance",
                 "fetch",
                 "--config",
                 config,
@@ -712,12 +709,11 @@ impl Place {
         )
     }
 
-    /// Runs `flightdeck compliance build --json` with `config`.
+    /// Runs `compliance-site build --json` with `config`.
     fn board_build(&self, config: &str) -> Output {
         let reports = self.reports();
         self.with_board(
             &[
-                "compliance",
                 "build",
                 "--config",
                 config,
@@ -1095,9 +1091,8 @@ fn a_refusal_whose_record_is_written_keeps_the_report_beside_it() {
 fn a_build_from_a_config_file_ignores_a_flightdeck_variable_it_does_not_need() {
     let place = Place::new(&one_board("{ kind = \"board\", board = \"home\" }"));
     let reports = place.reports();
-    let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+    let output = Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args([
-            "compliance",
             "build",
             "--config",
             &place.config_text(),
@@ -1109,32 +1104,6 @@ fn a_build_from_a_config_file_ignores_a_flightdeck_variable_it_does_not_need() {
         .output()
         .unwrap();
     assert_exit(&output, 0);
-}
-
-#[test]
-fn a_build_from_a_config_record_still_refuses_a_flightdeck_variable_that_does_not_parse() {
-    let place = Place::new(BOARD_CONFIG);
-    let reports = place.reports();
-    let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
-        .args([
-            "compliance",
-            "build",
-            "--config",
-            CONFIG_RECORD,
-            "--reports",
-            reports.to_str().unwrap(),
-            "--json",
-        ])
-        .current_dir(place.root.path())
-        .env("FLIGHTDECK_PORT", "abc")
-        .output()
-        .unwrap();
-    assert_exit(&output, 1);
-    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        failure["code"], "flightdeck::environment::invalid",
-        "{failure}"
-    );
 }
 
 #[test]
@@ -1180,7 +1149,6 @@ fn a_build_with_a_board_counts_places_without_a_report_in_its_text() {
     let reports = place.reports();
     let output = place.with_board(
         &[
-            "compliance",
             "build",
             "--config",
             &place.config_text(),
@@ -1206,7 +1174,6 @@ fn a_build_without_a_board_counts_repositories_without_a_report_in_its_text() {
     let reports = place.reports();
     let output = place.with_board(
         &[
-            "compliance",
             "build",
             "--config",
             &place.config_text(),

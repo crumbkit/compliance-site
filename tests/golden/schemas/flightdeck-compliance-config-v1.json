@@ -119,7 +119,7 @@
           "type": "string"
         },
         "source": {
-          "description": "Where each repository's report comes from, unless the repository\nnames its own source. `flightdeck compliance fetch` reads it, and\nthe build reads only its `every_hours`.",
+          "description": "Where each repository's report comes from, unless the repository\nnames its own source. `compliance-site fetch` reads it, and\nthe build reads only its `every_hours`.",
           "anyOf": [
             {
               "$ref": "#/$defs/Source"
@@ -248,7 +248,7 @@
       ]
     },
     "Source": {
-      "description": "Where a report comes from, which `flightdeck compliance fetch` reads.",
+      "description": "Where a report comes from, which `compliance-site fetch` reads.",
       "type": "object",
       "properties": {
         "artifact": {

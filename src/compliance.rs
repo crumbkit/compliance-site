@@ -1,8 +1,8 @@
-//! `flightdeck compliance build`: one compliance document from the
+//! `compliance-site build`: one compliance document from the
 //! `rules/report/v3` file that each repository's CI run publishes, or the
 //! `rules/report/v2` file of a Board before 0.1.10, and a
 //! config that names the repositories and the imposed rule set.
-//! `flightdeck compliance fetch` ([`fetch()`]) writes those files from
+//! `compliance-site fetch` ([`fetch()`]) writes those files from
 //! GitHub.
 //!
 //! [`build`] reads the config, then the report of each repository at
@@ -16,7 +16,7 @@
 //!
 //! The config is a file, or with `--config board:<path>` a record that the
 //! build and the fetch read with `board get` from the board that
-//! `FLIGHTDECK_BOARD` names, or the personal board. A config read from a
+//! `COMPLIANCE_SITE_BOARD` names, or the personal board. A config read from a
 //! file needs no Board, network or token. A config record's `path` sources
 //! and `board` directories are read from the directory flightdeck started
 //! in, because a record has no directory of its own.
@@ -98,7 +98,7 @@ pub const BOARD_CONFIG_PREFIX: &str = "board:";
 /// The name of the document that `--out` writes.
 pub const OUT_FILE: &str = "compliance.json";
 
-/// The document that `flightdeck compliance build` prints.
+/// The document that `compliance-site build` prints.
 pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Document::new(
     "flightdeck",
     "compliance",
@@ -106,7 +106,7 @@ pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Documen
     "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
 );
 
-/// The config file that `flightdeck compliance build --config` reads.
+/// The config file that `compliance-site build --config` reads.
 pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
     Document::<config::ConfigFile>::new(
         "flightdeck",
@@ -116,7 +116,7 @@ pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
     ),
 );
 
-/// What `flightdeck compliance build` is given.
+/// What `compliance-site build` is given.
 #[derive(Clone, Debug)]
 pub struct BuildRequest {
     /// The config file or record.
@@ -228,7 +228,7 @@ pub enum ComplianceError {
     /// Nothing was written.
     #[failure(
         code = NO_BOARD,
-        hint = "install Board, or set FLIGHTDECK_BOARD_PROGRAM to its path, then run again; nothing was written",
+        hint = "install Board, or set COMPLIANCE_SITE_BOARD_PROGRAM to its path, then run again; nothing was written",
     )]
     NoBoard {
         /// What failed.
@@ -398,7 +398,7 @@ impl ComplianceDocument {
             .collect()
     }
 
-    /// Returns the document as the JSON that `flightdeck compliance build
+    /// Returns the document as the JSON that `compliance-site build
     /// --json` prints, which `--out` writes to `compliance.json`.
     #[must_use]
     pub fn to_json(&self) -> Vec<u8> {

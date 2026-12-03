@@ -1,4 +1,4 @@
-//! `flightdeck compliance fetch`: the newest report of each repository the
+//! `compliance-site fetch`: the newest report of each repository the
 //! config names, written into the reports directory that `compliance build`
 //! reads, with a record of the runs it came from.
 //!
@@ -115,7 +115,7 @@ const PULL_REQUEST_EVENTS: &[&str] = &["pull_request", "pull_request_target"];
 /// The most characters of gh's standard error that a row's message keeps.
 const MESSAGE_LIMIT: usize = 300;
 
-/// The document that `flightdeck compliance fetch` prints.
+/// The document that `compliance-site fetch` prints.
 pub(crate) const COMPLIANCE_FETCH: Document<Vec<FetchRow>> = Document::new(
     "flightdeck",
     "compliance-fetched",
@@ -123,7 +123,7 @@ pub(crate) const COMPLIANCE_FETCH: Document<Vec<FetchRow>> = Document::new(
     "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
 );
 
-/// The record that `flightdeck compliance fetch` writes beside the report it
+/// The record that `compliance-site fetch` writes beside the report it
 /// kept when Board refused a board source's newest report, which
 /// `compliance build` reads.
 pub(crate) const COMPLIANCE_BOARD_FETCH_RECORD: FileFormat = FileFormat::new(Document::<
@@ -135,7 +135,7 @@ pub(crate) const COMPLIANCE_BOARD_FETCH_RECORD: FileFormat = FileFormat::new(Doc
     "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
 ));
 
-/// The record that `flightdeck compliance fetch` writes beside each report
+/// The record that `compliance-site fetch` writes beside each report
 /// from GitHub, which `compliance build` reads.
 pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
     Document::<FetchRecord>::new(
@@ -146,7 +146,7 @@ pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
     ),
 );
 
-/// What `flightdeck compliance fetch` is given.
+/// What `compliance-site fetch` is given.
 #[derive(Clone, Debug)]
 pub struct FetchRequest {
     /// The config file or record.
@@ -185,7 +185,7 @@ pub enum FetchState {
     Failed,
 }
 
-/// One repository's line in what `flightdeck compliance fetch` prints.
+/// One repository's line in what `compliance-site fetch` prints.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FetchRow {
     /// The repository, `owner/repo`.

@@ -1,4 +1,4 @@
-# The union of the clippy.toml fragments of the profiles that flightdeck
+# The union of the clippy.toml fragments of the profiles that compliance-site
 # adopts: base, cli, child-process and service. Each reason names the module
 # that owns the effect (BASE-5).
 
@@ -22,7 +22,7 @@ disallowed-methods = [
     { path = "std::env::vars_os", reason = "read the environment through the struct that derives starmap::Env, whose variables starmap.toml declares" },
     { path = "std::env::set_var", reason = "give a child its variables through spawn::Program::env" },
     { path = "std::env::remove_var", reason = "give a child its variables through spawn::Program::env" },
-    { path = "std::env::current_dir", reason = "flightdeck reads no working directory" },
+    { path = "std::env::current_dir", reason = "read the launch directory only in launch_directory in src/lib.rs" },
     { path = "std::env::set_current_dir", reason = "pass the directory to the operation instead" },
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
@@ -58,5 +58,5 @@ disallowed-types = [
     { path = "std::process::Child", reason = "let src/spawn.rs hold the child, which owns its deadline and cleanup" },
 ]
 
-# BASE-7: flightdeck uses no untyped-error crate.
+# BASE-7: compliance-site uses no untyped-error crate.
 disallowed-macros = []

@@ -2,7 +2,7 @@
 //! `compliance fetch` makes for a `board` source. Board declares the command
 //! read-only. It states the five items of PROC-2:
 //!
-//! - Program: the same Board as the read operation: `FLIGHTDECK_BOARD_PROGRAM`
+//! - Program: the same Board as the read operation: `COMPLIANCE_SITE_BOARD_PROGRAM`
 //!   when it is set, or else `board` found on the `PATH` that flightdeck
 //!   inherited.
 //! - Arguments: `-C <dir>`, the board's directory that the source names,

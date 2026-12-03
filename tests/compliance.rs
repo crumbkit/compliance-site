@@ -1,4 +1,4 @@
-//! `flightdeck compliance build` through the binary, against the config in
+//! `compliance-site build` through the binary, against the config in
 //! `tests/fixtures/compliance/` and the reports that the pinned Board
 //! printed beside it (`tests/fixtures/board/make-reports.sh`).
 //!
@@ -65,7 +65,7 @@ fn built_at_of(reports: &Path) -> String {
 /// Runs flightdeck with `args` and a cleared environment.
 fn flightdeck(args: &[&str]) -> Output {
     let state = tempfile::tempdir().unwrap();
-    Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+    Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args(args)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -75,18 +75,17 @@ fn flightdeck(args: &[&str]) -> Output {
         .unwrap()
 }
 
-/// Runs `flightdeck compliance build` over the fixtures with `extra`.
+/// Runs `compliance-site build` over the fixtures with `extra`.
 fn build(extra: &[&str]) -> Output {
     build_of(&reports(), extra)
 }
 
-/// Runs `flightdeck compliance build` over the fixture config and the
+/// Runs `compliance-site build` over the fixture config and the
 /// reports in `reports`, one hour after they were made, with `extra`.
 fn build_of(reports: &Path, extra: &[&str]) -> Output {
     let config = config();
     let at = built_at_of(reports);
     let mut args = vec![
-        "compliance",
         "build",
         "--config",
         config.to_str().unwrap(),
@@ -292,7 +291,6 @@ fn a_config_of_another_schema_fails_with_config_invalid_and_its_line() {
     std::fs::write(&path, text).unwrap();
     let reports = reports();
     let output = flightdeck(&[
-        "compliance",
         "build",
         "--config",
         path.to_str().unwrap(),
@@ -324,7 +322,6 @@ fn a_trial_folder_outside_the_imposed_root_fails_with_trial_outside_root_and_its
     let out = dir.path().join("site");
     std::fs::create_dir(&out).unwrap();
     let output = flightdeck(&[
-        "compliance",
         "build",
         "--config",
         path.to_str().unwrap(),
@@ -363,7 +360,6 @@ fn an_invalid_report_fails_only_its_own_column() {
     std::fs::write(owner.join("api.json"), "{\"$type\": \"rules/report/v1\"}").unwrap();
     let config = config();
     let output = flightdeck(&[
-        "compliance",
         "build",
         "--config",
         config.to_str().unwrap(),
@@ -417,12 +413,11 @@ fn mixed(app_ci: &Path, api: &Path) -> tempfile::TempDir {
     dir
 }
 
-/// Runs `flightdeck compliance build --json` over the fixture config and
+/// Runs `compliance-site build --json` over the fixture config and
 /// the reports in `reports` at `at`, and returns the document.
 fn build_json_at(reports: &Path, at: &str) -> Value {
     let config = config();
     let output = flightdeck(&[
-        "compliance",
         "build",
         "--config",
         config.to_str().unwrap(),
@@ -687,7 +682,7 @@ fn rules_commit_marks_a_report_of_another_commit_behind_and_refuses_a_value_that
     assert_exit(&output, 2);
 }
 
-/// Runs `flightdeck compliance build --json --out <dir>/site` over the
+/// Runs `compliance-site build --json --out <dir>/site` over the
 /// fixture reports with the fixture config and `matrix` after it, and returns
 /// the output, the site directory and the line of the config that holds
 /// `marker`.
@@ -715,7 +710,6 @@ fn build_with_matrix_from(
     // breaks, so the time comes from the fixture's own owner/app report.
     let at = built_at_of(&crate::reports());
     let output = flightdeck(&[
-        "compliance",
         "build",
         "--config",
         path.to_str().unwrap(),

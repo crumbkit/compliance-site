@@ -53,7 +53,7 @@ pub(crate) struct ConfigFile {
     #[schemars(with = "Option<u32>", range(min = 1))]
     stale_after_days: Option<Spanned<u32>>,
     /// Where each repository's report comes from, unless the repository
-    /// names its own source. `flightdeck compliance fetch` reads it, and
+    /// names its own source. `compliance-site fetch` reads it, and
     /// the build reads only its `every_hours`.
     #[serde(default)]
     source: Option<Source>,
@@ -123,7 +123,7 @@ pub(crate) struct OneRow {
     pub(crate) line: usize,
 }
 
-/// Where a report comes from, which `flightdeck compliance fetch` reads.
+/// Where a report comes from, which `compliance-site fetch` reads.
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Source {

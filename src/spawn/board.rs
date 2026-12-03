@@ -4,12 +4,12 @@
 //! read-only, and captures the JSON document each prints. It states the
 //! five items of PROC-2:
 //!
-//! - Program: `FLIGHTDECK_BOARD_PROGRAM` when it is set, or else `board`
+//! - Program: `COMPLIANCE_SITE_BOARD_PROGRAM` when it is set, or else `board`
 //!   found on the `PATH` that flightdeck inherited. Inside a plugin call it
 //!   is the `BOARD_BIN` that Board gives the plugin. The person who
 //!   installed Board or set the variable is trusted to supply its bytes.
 //! - Arguments: the fixed argument vector of each [`BoardQuery`], with no
-//!   shell, after the board it reads: `-C <dir>` when `FLIGHTDECK_BOARD`
+//!   shell, after the board it reads: `-C <dir>` when `COMPLIANCE_SITE_BOARD`
 //!   names a directory or a plugin call names the board's root, or else
 //!   `--personal`. A query's SQL is one of two fixed statements. The only
 //!   value inside one is a [`RecordType`], which admits only lowercase
@@ -28,16 +28,14 @@
 //!   each on a thread of a `std::thread::scope` that joins it, so polls
 //!   hold Board's index only lightly while agents write. The caller's stop
 //!   starts no further query and cancels the ones in progress.
-//! - End: as for `describe`, crumbkit-process starts each child in a process
+//! - End: crumbkit-process starts each child in a process
 //!   group of its own on Unix, or in a job object on Windows, and stops the
 //!   whole group or ends the job when the child exits, its deadline passes
 //!   or the stop cancels it, and only then reaps it. A query only reads, so
 //!   a stopped child leaves no partial work.
 //!
-//! The [`write`] module holds the second operation, which runs one of the
-//! Board commands that the project pages' buttons name, and the [`report`]
-//! module the third, which runs `board rules report` for a compliance
-//! fetch's `board` source. Each states its own five items.
+//! The [`report`] module holds the second operation, which runs `board rules
+//! report` for a fetch's `board` source, and states its own five items.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -51,7 +49,6 @@ pub use crate::commit::Commit;
 use super::{Exit, Finished, Program, STDERR_LIMIT, SpawnError, Stdout, at_most};
 
 pub(super) mod report;
-pub(super) mod write;
 
 #[cfg(unix)]
 #[cfg(test)]

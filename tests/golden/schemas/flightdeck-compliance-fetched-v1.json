@@ -46,7 +46,7 @@
   ],
   "$defs": {
     "FetchRow": {
-      "description": "One repository's line in what `flightdeck compliance fetch` prints.",
+      "description": "One repository's line in what `compliance-site fetch` prints.",
       "type": "object",
       "properties": {
         "code": {
