@@ -1,10 +1,10 @@
 # The compliance packages
 
-Flightdeck's compliance pages are also two npm packages, so another front end
+The compliance pages are also two npm packages, so another front end
 can render them in its own look:
 
 - `@crumbkit/flightdeck-headless` parses a `flightdeck/compliance/v1`
-  document, the `compliance.json` that `flightdeck compliance build --out`
+  document, the `compliance.json` that `compliance-site build --out`
   writes, and returns each page's headlines, tiles, rows, counts and words.
   It has no DOM, network or styling, and reads the document only through a
   `ComplianceSource` that the app passes in.
@@ -27,7 +27,7 @@ attaches the binary archives alone.
 pnpm add @crumbkit/flightdeck-headless@<version> @crumbkit/flightdeck-react@<version>
 ```
 
-`<version>` is a Flightdeck release, such as `0.6.0`; both packages carry the
+`<version>` is a compliance-site release, such as `0.1.0`; both packages carry the
 release's version. The install needs no build step, no override and no change
 to pnpm's settings. A project that sets `minimumReleaseAge` installs a
 release once it is that old.
@@ -51,13 +51,13 @@ document, renders the Compliance page's headline and counts under
 
 Each GitHub release carries a build provenance attestation for every file it
 attaches. A release that publishes the packages also attaches the two
-tarballs beside the binary archives and lists them in `SHA256SUMS`. To check that a file was built by Flightdeck's release workflow
+tarballs beside the binary archives and lists them in `SHA256SUMS`. To check that a file was built by compliance-site's release workflow
 from this repository:
 
 ```sh
 gh attestation verify crumbkit-flightdeck-headless-<version>.tgz \
-  --repo crumbkit/flightdeck \
-  --signer-workflow crumbkit/flightdeck/.github/workflows/release.yml
+  --repo crumbkit/compliance-site \
+  --signer-workflow crumbkit/compliance-site/.github/workflows/release.yml
 ```
 
 The same command checks a binary archive. npmjs shows the provenance of each

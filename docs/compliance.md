@@ -2,10 +2,10 @@
 
 ## Fetching the reports
 
-- `flightdeck compliance fetch --config <FILE> --reports <DIR>` downloads
+- `compliance-site fetch --config <FILE> --reports <DIR>` downloads
   each repository's newest rules report before the build runs.
 - For a repository whose source is `github-artifact`, it runs `gh`, found
-  on `PATH`, with the token gh already holds. flightdeck never reads,
+  on `PATH`, with the token gh already holds. compliance-site never reads,
   prints or passes a token.
   - It lists the newest 10 finished runs of the source's `workflow` on its
     `branch`, and takes the report from the newest run that holds an
@@ -37,7 +37,7 @@
   config's directory, and removes any record beside the report. A `url`
   source fails its row.
 - For a `board` source, it runs `board -C <board> rules report --path
-  <path>`, through the Board that `FLIGHTDECK_BOARD_PROGRAM` names or
+  <path>`, through the Board that `COMPLIANCE_SITE_BOARD_PROGRAM` names or
   `board` on `PATH`. `board` is the board's directory, from the config's
   directory, and `path` is the board path, `/` for the board itself when
   left out. `src/spawn/board/report.rs` states the run's limits.
@@ -66,11 +66,11 @@
     and the fetch exits 1, but the older report and the record beside it
     stay, so the column keeps reading as it did, current included.
 - `--config board:<path>` reads the config from a record in the board that
-  `FLIGHTDECK_BOARD` names, or the personal board, such as
+  `COMPLIANCE_SITE_BOARD` names, or the personal board, such as
   `board:/projects/compliance/compliance.toml`. A `path` or `board` source
-  in it is then relative to the directory flightdeck started in, and the
+  in it is then relative to the directory compliance-site started in, and the
   config is invalid when one is absolute or holds `..`, because a record is
-  shared. Only a config record reads `FLIGHTDECK_*` variables for the
+  shared. Only a config record reads `COMPLIANCE_SITE_*` variables for the
   build. A path
   that is not in the board fails with `flightdeck::compliance::no_config`,
   and a Board that does not start with `flightdeck::compliance::no_board`.
@@ -259,7 +259,7 @@
 
 ## The files the build writes
 
-`flightdeck compliance build --out <DIR>` writes two files:
+`compliance-site build --out <DIR>` writes two files:
 
 - `compliance.json`: the `flightdeck/compliance/v1` document.
 - `compliance.html`: one page that draws that document with no server.
@@ -378,9 +378,9 @@
 - When `compliance.html` is over 4 MiB, the command reports the warning
   `flightdeck::compliance::over_flare_cap` in its text output's note and in
   `site.warnings`, and the warning leaves the exit code at 0.
-- flightdeck prints at most 1 MiB on standard output. A document too large
+- compliance-site prints at most 1 MiB on standard output. A document too large
   to print, which every document in a page over 4 MiB is in `--json`, fails
-  with `flightdeck::output::over_budget` after both files are written, and
+  with `compliance-site::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
 - The empty page is held under 115 kB brotli by the `compliance page`
