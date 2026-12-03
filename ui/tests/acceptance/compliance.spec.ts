@@ -1,6 +1,6 @@
 // The Compliance site in real browsers: compliance.html, the one file that
-// `flightdeck compliance build --out` writes, opened from disk and inside a
-// frame with Flare's planned policy. It needs target/debug/flightdeck,
+// `compliance-site build --out` writes, opened from disk and inside a
+// frame with Flare's planned policy. It needs target/debug/compliance-site,
 // built after `pnpm run build`, so the binary embeds the page.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,8 +32,7 @@ const FLARE_POLICY =
 /** Writes the page the binary builds from the repository's fixture reports, and returns its path. */
 function builtByFlightdeck(): string {
   const out = mkdtempSync(join(tmpdir(), "compliance-site-"));
-  execFileSync(join(repository, "target/debug/flightdeck"), [
-    "compliance",
+  execFileSync(join(repository, "target/debug/compliance-site"), [
     "build",
     "--config",
     join(repository, "tests/fixtures/compliance/compliance.toml"),

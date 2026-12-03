@@ -5,7 +5,7 @@
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/crumbkit/flightdeck.git",
+    "url": "git+https://github.com/crumbkit/compliance-site.git",
     "directory": "ui/react"
   },
   "type": "module",
