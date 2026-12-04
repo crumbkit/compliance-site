@@ -8,7 +8,11 @@ import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/flightdeck-hea
 import { captionKey } from "@crumbkit/flightdeck-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
-import type { Category, MatrixLayout } from "@crumbkit/flightdeck-headless/shown";
+import {
+  type Category,
+  type MatrixLayout,
+  sharedHeading,
+} from "@crumbkit/flightdeck-headless/shown";
 import { shortName } from "@crumbkit/flightdeck-headless/words";
 import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
@@ -391,7 +395,7 @@ export function MatrixCard({
           <span className="cs-wide-only">{matrixHeading(document, columns)}</span>
           <span className="cs-narrow-only">
             By repository ·{" "}
-            {phoneShared ? counted(layout.drawn, "shared row") : columnsCounted(document, columns)}
+            {phoneShared ? sharedHeading(layout) : columnsCounted(document, columns)}
           </span>
         </h2>
         {grouped && layout.caption === "" ? null : (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import { matrixLayout, sharedCaption } from "./shown.ts";
+import { matrixLayout, sharedCaption, sharedHeading } from "./shown.ts";
 import { fixtureDocument, withJoined, withTrial } from "./testDocuments.ts";
 
 const every = complianceAddress.parse("");
@@ -81,14 +81,14 @@ describe("a one_row group that reaches one shown repository", () => {
     ),
   };
   const key = `joined ${payments}`;
-  const layoutOf = (by: "one_row" | "written") =>
+  const layoutOf = (by: "one_row" | "written", columns: readonly number[] = [0, 1]) =>
     matrixLayout(
       complianceView(
         withJoined([{ group: payments, title: "Payments", by }], grouped),
         every,
-        [0, 1],
+        columns,
       ),
-      { columns: [0, 1], rows: "shared", hidden: [] },
+      { columns, rows: "shared", hidden: [] },
     );
 
   it("shows in the shared-rules matrix, as a standard the config names does", () => {
@@ -98,9 +98,26 @@ describe("a one_row group that reaches one shown repository", () => {
     expect(layout.reachOne.map((item) => item.key)).not.toContain(key);
   });
 
-  it("is left out of the caption's count of rows that reach both", () => {
+  it("reaching none of the shown repositories, it is not drawn", () => {
+    const layout = layoutOf("one_row", [1, 2]);
+    expect(drawn(layout)).not.toContain(key);
+    expect(layout.single.map((item) => item.key)).not.toContain(key);
+    expect(layout.caption).toBe(`${drawn(layout).length} rows reach both.`);
+    expect(sharedHeading(layout)).toBe(`${drawn(layout).length} shared rows`);
+  });
+
+  it("the caption and the phone heading count it apart from the rows that reach both", () => {
     const layout = layoutOf("one_row");
-    expect(layout.caption).toBe(`${drawn(layout).length - 1} rows reach both.`);
+    const both = drawn(layout).length - 1;
+    expect(layout.caption).toBe(`${both} rows reach both. 1 standard reaches only one of them.`);
+    expect(sharedHeading(layout)).toBe(`${both} shared rows and 1 standard on one repository`);
+  });
+
+  it("with three repositories shown, the caption names the standard beside the rows that show on one page", () => {
+    const layout = layoutOf("one_row", [0, 1, 2]);
+    expect(layout.caption).toMatch(
+      /^\d+ rows reach two or more of them\. 1 standard reaches only one of them\. \d+ reach one and show on that repository's page\.$/,
+    );
   });
 
   it("joined as a written group, it still reaches only one and stays out of the matrix", () => {
@@ -111,6 +128,12 @@ describe("a one_row group that reaches one shown repository", () => {
 });
 
 describe("the caption over the shared-rules matrix", () => {
+  it("counts the standards drawn for one repository apart from the rows that reach both", () => {
+    expect(sharedCaption(6, 2, 0, 2)).toBe(
+      "6 rows reach both. 2 standards reach only one of them.",
+    );
+  });
+
   it("says one row reaches one repository and shows on its page", () => {
     expect(sharedCaption(13, 7, 1)).toBe(
       "13 rows reach two or more of them. 1 reaches one and shows on that repository's page.",
