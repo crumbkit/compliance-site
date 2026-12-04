@@ -5,7 +5,8 @@
 # the page's lane. `gate` passes when all three pass, and the ruleset requires
 # it. `windows` builds and tests compliance-site on Windows for each pull
 # request, `advisories` runs daily for both, and `macos` runs the tests on
-# macOS once a week.
+# macOS once a week. `compliance` uploads trew's report of standards.toml after
+# each push to main and each run started by hand.
 name: CI
 
 on:
@@ -14,6 +15,9 @@ on:
   merge_group:
   push:
     branches: [main]
+  # A run started by hand uploads a fresh `compliance` report, such as when
+  # the newest report has expired. It runs every job a push to main runs.
+  workflow_dispatch:
   schedule:
     - cron: "43 6 * * *"
     - cron: "17 5 * * 1"
@@ -313,3 +317,19 @@ jobs:
       - name: page advisories
         working-directory: ui
         run: pnpm audit
+
+  # trew's report of standards.toml, which compliance-site's `github-artifact`
+  # source reads as the artifact `compliance`. The reusable workflow judges
+  # the language-version rules of rust-standards.toml and
+  # ui/typescript-standards.toml, runs `trew validate` and `trew report`, and
+  # uploads the report. It runs after a push to main or a run started by hand,
+  # never on a pull request or in the merge queue, and nothing waits for it.
+  # `trew report` exits with 0 whatever state the rules are in, so the job
+  # fails only when standards.toml or an input is invalid.
+  compliance:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/trew/.github/workflows/compliance.yml@d245ad04fccd9bcf33fd961dc1d750b909dcdb4f # v0.1.0
+    with:
+      language-version: rust-standards/BASE-58 typescript-standards/BASE-35=ui

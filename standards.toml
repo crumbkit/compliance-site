@@ -1,0 +1,15 @@
+# compliance-site's standards, which trew reads to write the report that the
+# `compliance` job in .github/workflows/ci.yml uploads after each push to
+# main. https://github.com/crumbkit/trew/blob/v0.1.0/docs/standards-toml.md
+# describes this file.
+schema = "trew/standards/v1"
+repository = "crumbkit/compliance-site"
+set = "crumbkit/standards"
+
+# The Rust standards, for the compliance-site binary.
+[[adopt]]
+file = "rust-standards.toml"
+
+# The TypeScript standards, for the page in ui/.
+[[adopt]]
+file = "ui/typescript-standards.toml"
