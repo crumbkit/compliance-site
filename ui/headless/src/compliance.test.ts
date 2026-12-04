@@ -184,6 +184,43 @@ describe("complianceView's filter", () => {
   });
 });
 
+describe("the Stale list's name for a stale report's rules", () => {
+  /** Returns the name of owner/ci's stale report item when the rows `stale` hold its only stale cells. */
+  function nameOf(stale: readonly string[], section: "measured" | "written"): string | undefined {
+    const document = withStaleReport("owner/ci", 9);
+    const rows = document.rows.map((row) => ({
+      ...row,
+      section: stale.includes(row.id) ? section : row.section,
+      cells: row.cells.map((cell, at) =>
+        at === 2 && cell.state === "stale" && !stale.includes(row.id)
+          ? { ...cell, state: "current" as const }
+          : cell,
+      ),
+    }));
+    return complianceView({ ...document, rows }, every).stale.items[0]?.name;
+  }
+
+  it("names them written rules when every one is written", () => {
+    expect(nameOf(["/rules/rust/file-size", "/rules/toolchains/rust"], "written")).toBe(
+      "2 written rules",
+    );
+  });
+
+  it("names them measured rules when every one is measured", () => {
+    expect(nameOf(["/rules/rust/file-size", "/rules/toolchains/rust"], "measured")).toBe(
+      "2 measured rules",
+    );
+  });
+
+  it("names them rules when they hold both kinds", () => {
+    const document = withStaleReport("owner/ci", 9);
+    const rows = document.rows.map((row) =>
+      row.id === "/rules/toolchains/rust" ? { ...row, section: "written" as const } : row,
+    );
+    expect(complianceView({ ...document, rows }, every).stale.items[0]?.name).toBe("4 rules");
+  });
+});
+
 describe("complianceView with stale and missing reports", () => {
   it("names two stale rules that share a last segment by their paths, so neither name repeats", () => {
     const stale = withStaleReport("owner/ci", 9);

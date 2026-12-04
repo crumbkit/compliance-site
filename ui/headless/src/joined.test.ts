@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { memberDetail, membersLine } from "./joined.ts";
 import { matrixRows } from "./matrix.ts";
-import { fixtureDocument, withJoined, withStaleReport } from "./testDocuments.ts";
+import {
+  fixtureDocument,
+  withJoined,
+  withStaleReport,
+  withStandardMember,
+} from "./testDocuments.ts";
 
 const RUST = { group: "/rules/groups/rust", title: "Rust", by: "one_row" } as const;
 const SERVER = { group: "/rules/groups/server", title: "Server", by: "written" } as const;
@@ -49,6 +54,51 @@ describe("a group the config draws as one row (artboard 66)", () => {
     const names = view.failing.items.map((item) => item.rule);
     expect(names).toContain("/rules/rust/file-size");
     expect(names).toContain("/rules/toolchains/rust");
+  });
+});
+
+describe("a joined row whose member comes from another standard", () => {
+  const RUST_STANDARDS = {
+    group: "/rules/groups/rust-standards",
+    title: "rust-standards",
+    by: "one_row",
+  } as const;
+
+  it("names a member whose own group is not the row's by its standard and id", () => {
+    const rust = matrixRows(withJoined([RUST], withStandardMember())).find(
+      (row) => row.key === "joined /rules/groups/rust",
+    );
+    expect(rust?.ids).toBe("5 rules · rust-standards BASE-26, docs, file-size, …");
+  });
+
+  it("names it so before its pinned version under a cell", () => {
+    const rust = matrixRows(withJoined([RUST], withStandardMember())).find(
+      (row) => row.key === "joined /rules/groups/rust",
+    );
+    expect(rust?.cells[1]?.wide).toContainEqual({
+      text: "rust-standards BASE-26 1.90.0",
+      bad: true,
+    });
+    expect(rust?.cells[0]?.wide).toContainEqual({
+      text: "rust-standards BASE-26 1.100.0",
+      bad: false,
+    });
+  });
+
+  it("keeps the short name of a member in the row's own group", () => {
+    const standard = matrixRows(withJoined([RUST_STANDARDS], withStandardMember())).find(
+      (row) => row.key === "joined /rules/groups/rust-standards",
+    );
+    expect(standard?.ids).toBe("1 rule · BASE-26");
+    expect(standard?.cells[0]?.wide).toContainEqual({ text: "BASE-26 1.100.0", bad: false });
+  });
+
+  it("keeps the short name of a member whose folder names none of its groups, as Board writes them", () => {
+    const rust = matrixRows(withJoined([RUST])).find(
+      (row) => row.key === "joined /rules/groups/rust",
+    );
+    expect(rust?.ids).toBe("5 rules · docs, file-size, no-serve-all, …");
+    expect(rust?.cells[0]?.wide).toContainEqual({ text: "rust 1.100.0", bad: false });
   });
 });
 
@@ -141,14 +191,17 @@ describe("the headline of a grouped page (artboards 66 and 69)", () => {
 describe("the line under a joined row's title (artboard 66)", () => {
   /** Returns the line of a one-row group of `members`. */
   function lineOf(members: readonly string[]): string {
-    return membersLine({
-      group: "/rules/groups/toolchain",
-      title: "Toolchains",
-      by: "one_row",
-      section: "measured",
-      members: [...members],
-      cells: [],
-    });
+    return membersLine(
+      {
+        group: "/rules/groups/toolchain",
+        title: "Toolchains",
+        by: "one_row",
+        section: "measured",
+        members: [...members],
+        cells: [],
+      },
+      [],
+    );
   }
 
   it("names the language rules and counts the version-file rules", () => {

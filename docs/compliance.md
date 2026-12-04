@@ -312,7 +312,12 @@
     pinned version, a budget's use against its limit, a suite's run age, or
     for a written group how many of its rules reach the repository and how
     many are owed. With two repositories or fewer each member's value is
-    listed;
+    listed. A member whose own group is not the row's group is named by its
+    standard and id, such as "rust-standards BASE-26", under the title and
+    before its value. A member's own group is the group in its `groups`
+    whose last segment is the folder its path sits in; a member whose folder
+    names none of its groups, as Board writes its rules, keeps its short
+    name;
   - opens a panel beside it when a joined row's cell is pressed, listing
     each member that reaches the repository, failing first, with its
     requirement, state and value, then the members that do not reach it;

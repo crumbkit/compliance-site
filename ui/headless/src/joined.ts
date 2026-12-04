@@ -34,15 +34,41 @@ const NAMES_SHOWN_FOLDED = 6;
 const VERSION_FILE = "-version-file";
 
 /**
+ * Returns a member's name in the joined row of `group`: its short name, or
+ * its standard and id, such as "rust-standards BASE-26", when its own group
+ * is not `group`. A member's own group is the one in its `groups` whose last
+ * segment is the folder its path sits in, as trew writes
+ * `/rules/<standard>/<id>` in `/rules/groups/<standard>`. A member whose
+ * folder names none of its groups, as Board writes its rules, keeps its
+ * short name.
+ */
+export function memberName(row: Row, group: string | null): string {
+  const short = shortName(row.id);
+  const folder = row.id
+    .split("/")
+    .filter((part) => part !== "")
+    .at(-2);
+  if (group === null || folder === undefined) return short;
+  const own = row.groups.find((each) => shortName(each) === folder);
+  return own === undefined || own === group ? short : `${folder} ${short}`;
+}
+
+/**
  * Returns what one member measured in one repository, or null when it
  * measured nothing to show: a version rule's pinned version after the rule's
- * short name, a budget's use against its limit, a suite's run age, a failing
- * v3 rule's caption, or "unreadable" after the short name of a rule whose
- * result cannot be read. `named` puts the short name before a budget's
- * value, for a cell that lists several.
+ * name, a budget's use against its limit, a suite's run age, a failing v3
+ * rule's caption, or "unreadable" after the name of a rule whose result
+ * cannot be read. `named` puts the name before a budget's value, for a cell
+ * that lists several. The name is the member's name in the joined row of
+ * `group`, or its short name when `group` is null.
  */
-export function memberValue(row: Row, cell: Cell, named: boolean): CellValue | null {
-  const short = shortName(row.id);
+export function memberValue(
+  row: Row,
+  cell: Cell,
+  named: boolean,
+  group: string | null = null,
+): CellValue | null {
+  const short = memberName(row, group);
   const bad = cell.state === "failing";
   if (cell.state === "absent") return null;
   if (row.section === "suite") return { text: runCaption(cell.run, cell.age_s), bad: false };
@@ -78,15 +104,20 @@ function closeness(row: Row, cell: Cell): number {
 
 /**
  * Returns the line under a joined row's title: how many rules it stands for
- * and their short names, such as "4 rules · agents-md, readme, docs-tree,
- * handoff". The version-file rules are counted in one entry after the other
+ * and their names, such as "4 rules · agents-md, readme, docs-tree,
+ * handoff", each as `memberName` names it from `members`, the document's
+ * rows of its members; a member with no row keeps its short name. The version-file rules are counted in one entry after the other
  * names, as "7 rules · go, node, python, ruby, rust, 2 version files" (artboard
  * 66). Past four entries, or six when one counts version files, it shows
  * three and "…"; members that share one short name, such as a rule each
  * repository keeps under its own folder, are named once, "in each repository".
  */
-export function membersLine(joined: JoinedRow): string {
-  const names = [...new Set(joined.members.map(shortName))];
+export function membersLine(joined: JoinedRow, members: readonly Row[]): string {
+  const name = (id: string): string => {
+    const row = members.find((each) => each.id === id);
+    return row === undefined ? shortName(id) : memberName(row, joined.group);
+  };
+  const names = [...new Set(joined.members.map(name))];
   const count = counted(joined.members.length, "rule");
   if (names.length === 1 && joined.members.length > 1) {
     return `${count} · ${names[0]} in each repository`;
@@ -180,11 +211,11 @@ export function joinedCell(
     wide = values;
   } else {
     const narrow = reaching
-      .map((each) => memberValue(each.row, each.cell, false))
+      .map((each) => memberValue(each.row, each.cell, false, joined.group))
       .find((value) => value !== null);
     values = narrow === undefined ? [] : [narrow];
     const named = reaching.flatMap((each) => {
-      const value = memberValue(each.row, each.cell, true);
+      const value = memberValue(each.row, each.cell, true, joined.group);
       return value === null ? [] : [{ value, version: checkKind(each.row.checker) === "version" }];
     });
     const versions = named.filter((each) => each.version).map((each) => each.value);

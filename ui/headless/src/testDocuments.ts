@@ -350,6 +350,26 @@ export function withSupersededReport(
   return recount({ ...document, repositories, rows });
 }
 
+/**
+ * Returns the fixture with the Rust toolchain rule written as a standard's
+ * rule, as trew writes an adopted rule that also joins a concern group:
+ * `/rules/rust-standards/BASE-26`, in its own group
+ * `/rules/groups/rust-standards` and in `/rules/groups/rust`.
+ */
+export function withStandardMember(): ComplianceDocument {
+  const document = fixtureDocument();
+  const rows = document.rows.map((row) =>
+    row.id === "/rules/toolchains/rust"
+      ? {
+          ...row,
+          id: "/rules/rust-standards/BASE-26",
+          groups: ["/rules/groups/rust-standards", "/rules/groups/rust"],
+        }
+      : row,
+  );
+  return { ...document, rows };
+}
+
 /** One group to join as the build joins it: its path, its title and how it joins. */
 interface JoinAs {
   readonly group: string;
