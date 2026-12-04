@@ -11,10 +11,12 @@
   and `COMPLIANCE_SITE_BOARD`, in place of flightdeck's
   `FLIGHTDECK_BOARD_PROGRAM` and `FLIGHTDECK_BOARD`.
 - Under Rows › Shared rules, the matrix draws every group the config names in
-  `[matrix] one_row`, even one that reaches a single shown repository, so a
+  `[matrix] one_row` that reaches at least one shown repository, so a
   standard that only one repository adopts shows by default. Such a row is
-  no longer listed under "Reach only one of them", and the caption's count
-  of rows that reach two or more leaves it out.
+  no longer listed under "Reach only one of them". The caption and a
+  phone's heading count it apart from the rows that reach two or more, as
+  "6 rows reach both. 1 standard reaches only one of them." and "6 shared
+  rows and 1 standard on one repository".
 - A joined row names a member from another standard by its standard and
   id, such as "rust-standards BASE-26", under the row's title and before
   its value, so two standards' rules with one id no longer read alike. Only
