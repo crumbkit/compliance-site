@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { matrixLayout, sharedCaption } from "./shown.ts";
-import { fixtureDocument, withTrial } from "./testDocuments.ts";
+import { fixtureDocument, withJoined, withTrial } from "./testDocuments.ts";
 
 const every = complianceAddress.parse("");
 
@@ -65,6 +65,48 @@ describe("the shared-rules filter over the shown repositories (artboard 69)", ()
     expect(layout.caption).toMatch(
       /^\d+ rows reach two or more of them\. \d+ reach one and show on that repository's page\.$/,
     );
+  });
+});
+
+describe("a one_row group that reaches one shown repository", () => {
+  const payments = "/rules/groups/payments";
+  const plain = fixtureDocument();
+  // The fixture's v1-signer-owed rule reaches owner/app alone among the read columns.
+  const grouped = {
+    ...plain,
+    rows: plain.rows.map((row) =>
+      row.id === "/rules/payments/v1-signer-owed" && row.source === "imposed"
+        ? { ...row, groups: [...row.groups, payments] }
+        : row,
+    ),
+  };
+  const key = `joined ${payments}`;
+  const layoutOf = (by: "one_row" | "written") =>
+    matrixLayout(
+      complianceView(
+        withJoined([{ group: payments, title: "Payments", by }], grouped),
+        every,
+        [0, 1],
+      ),
+      { columns: [0, 1], rows: "shared", hidden: [] },
+    );
+
+  it("shows in the shared-rules matrix, as a standard the config names does", () => {
+    const layout = layoutOf("one_row");
+    expect(drawn(layout)).toContain(key);
+    expect(layout.single.map((item) => item.key)).not.toContain(key);
+    expect(layout.reachOne.map((item) => item.key)).not.toContain(key);
+  });
+
+  it("is left out of the caption's count of rows that reach both", () => {
+    const layout = layoutOf("one_row");
+    expect(layout.caption).toBe(`${drawn(layout).length - 1} rows reach both.`);
+  });
+
+  it("joined as a written group, it still reaches only one and stays out of the matrix", () => {
+    const layout = layoutOf("written");
+    expect(drawn(layout)).not.toContain(key);
+    expect(layout.single.map((item) => item.key)).toContain(key);
   });
 });
 

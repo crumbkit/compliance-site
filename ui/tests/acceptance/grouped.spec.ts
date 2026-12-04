@@ -487,13 +487,13 @@ test("a column whose newest report cannot be read says no report and stays, and 
   await expect(toolchains).toContainText("not readable");
   await expect(toolchains).toContainText("python unreadable");
   await expect(toolchains.locator(".cs-chip").last()).toHaveText("no report");
-  // The shared-rules filter counts only read columns, so the budgets row,
-  // which reaches flare alone among them, shows under All rules, where the
+  // The budgets row reaches flare alone among the read columns, and shows
+  // under Shared rules because the config draws its group as one row; the
   // no-report column says so in its cell.
   const budgets = matrix(page)
     .locator("tr")
     .filter({ hasText: /^Documentation budgets/ });
-  await expect(budgets).toHaveCount(0);
+  await expect(budgets.locator(".cs-chip")).toHaveText(["failing", "no report"]);
   await page
     .getByRole("group", { name: "Rows" })
     .getByRole("button", { name: "All rules" })

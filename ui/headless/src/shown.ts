@@ -1,6 +1,7 @@
 // What the Compliance page's matrix draws once the reader has chosen its
 // repositories and categories (artboards 66 to 70): the rows that reach two
-// or more shown repositories, or every row under Rows › All rules, the
+// or more shown repositories and every row of a `one_row` group, or every
+// row under Rows › All rules, the
 // sections of the categories he shows, a line for each one he hides, and the
 // caption over the matrix. The headline, the tiles and the lists count the
 // shown repositories in every category, so hiding a category changes only
@@ -205,10 +206,15 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     { key: "written" as const, rows: view.written.rows },
   ];
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
-  const keeps = (row: MatrixRow) => !filtering || reached(row, read).length >= 2;
+  // A group the config names in `[matrix] one_row` is a standard the reader
+  // asked to see, so its row stays under Shared rules even when it reaches
+  // one repository.
+  const shared = (row: MatrixRow) => reached(row, read).length >= 2;
+  const keeps = (row: MatrixRow) => !filtering || row.joined?.by === "one_row" || shared(row);
   const singles: { row: MatrixRow; item: SingleItem; rules: number }[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {
+      if (keeps(row)) continue;
       const at = reached(row, read);
       const index = at[0];
       const cell = index === undefined ? undefined : row.cells[index];
@@ -263,7 +269,13 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
       .reduce((sum, entry) => sum + entry.rows, 0);
     caption = `${counted(shownRows, "row")} shown. ${counted(hiddenRows, "row")} ${hiddenRows === 1 ? "is" : "are"} in hidden categories.`;
   } else if (filtering) {
-    caption = sharedCaption(drawn, columns.length, single.length);
+    // The caption counts only the drawn rows that reach two or more, which
+    // leaves out a one_row row that reaches one.
+    const reachMore = sections.reduce(
+      (sum, section) => sum + section.rows.filter(shared).length,
+      0,
+    );
+    caption = sharedCaption(reachMore, columns.length, single.length);
   }
   return {
     sections,
