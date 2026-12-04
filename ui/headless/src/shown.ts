@@ -1,6 +1,7 @@
 // What the Compliance page's matrix draws once the reader has chosen its
 // repositories and categories (artboards 66 to 70): the rows that reach two
-// or more shown repositories, or every row under Rows › All rules, the
+// or more shown repositories and every row of a `one_row` group, or every
+// row under Rows › All rules, the
 // sections of the categories he shows, a line for each one he hides, and the
 // caption over the matrix. The headline, the tiles and the lists count the
 // shown repositories in every category, so hiding a category changes only
@@ -126,8 +127,14 @@ export interface MatrixLayout {
   readonly categories: readonly CategoryEntry[];
   /** Over the matrix, such as "13 rows reach two or more of them." */
   readonly caption: string;
-  /** How many rows the counted sections draw, which a phone's heading names, as "6 shared rows" (artboard 73). */
-  readonly drawn: number;
+  /**
+   * How many rows the counted sections draw that reach two or more shown
+   * repositories, which the caption and a phone's heading name, as "6 shared
+   * rows" (artboard 73); every drawn row when the matrix is not filtered.
+   */
+  readonly shared: number;
+  /** How many rows of a `one_row` group the counted sections draw that reach one shown repository. */
+  readonly standards: number;
   /** Whether the Rows choice applies: two or more repositories are shown. */
   readonly sharing: boolean;
 }
@@ -184,9 +191,13 @@ function cellFigures(rows: readonly MatrixRow[], columns: readonly number[]): st
  * "13 rows reach two or more of them. 21 reach one and show on that
  * repository's page." (artboard 66) or "6 rows reach both." (artboard 69).
  */
-export function sharedCaption(drawn: number, shown: number, single: number): string {
+export function sharedCaption(drawn: number, shown: number, single: number, standards = 0): string {
   const reach = shown === 2 ? "both" : "two or more of them";
-  const caption = `${counted(drawn, "row")} ${drawn === 1 ? "reaches" : "reach"} ${reach}.`;
+  const rows = `${counted(drawn, "row")} ${drawn === 1 ? "reaches" : "reach"} ${reach}.`;
+  const caption =
+    standards === 0
+      ? rows
+      : `${rows} ${counted(standards, "standard")} ${standards === 1 ? "reaches" : "reach"} only one of them.`;
   if (shown <= 2 || single === 0) return caption;
   const verbs = single === 1 ? "reaches one and shows" : "reach one and show";
   return `${caption} ${single} ${verbs} on that repository's page.`;
@@ -205,10 +216,19 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     { key: "written" as const, rows: view.written.rows },
   ];
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
-  const keeps = (row: MatrixRow) => !filtering || reached(row, read).length >= 2;
+  // A group the config names in `[matrix] one_row` is a standard the reader
+  // asked to see, so its row stays under Shared rules even when it reaches
+  // one repository.
+  const shared = (row: MatrixRow) => reached(row, read).length >= 2;
+  // A one_row row that reaches none of them is a standard no shown
+  // repository adopts, so it stays out.
+  const standard = (row: MatrixRow) =>
+    row.joined?.by === "one_row" && reached(row, read).length === 1;
+  const keeps = (row: MatrixRow) => !filtering || standard(row) || shared(row);
   const singles: { row: MatrixRow; item: SingleItem; rules: number }[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {
+      if (keeps(row)) continue;
       const at = reached(row, read);
       const index = at[0];
       const cell = index === undefined ? undefined : row.cells[index];
@@ -252,6 +272,12 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
       };
     });
   const drawn = sections.reduce((sum, section) => sum + section.rows.length, 0);
+  // The caption and a phone's heading count the drawn rows that reach two or
+  // more apart from the one_row rows drawn for one repository.
+  const standards = filtering
+    ? sections.reduce((sum, section) => sum + section.rows.filter(standard).length, 0)
+    : 0;
+  const sharedRows = drawn - standards;
   const trial = isShown("trial") ? trialRows.filter(keeps) : [];
   let caption = "";
   if (choice.hidden.length > 0) {
@@ -263,7 +289,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
       .reduce((sum, entry) => sum + entry.rows, 0);
     caption = `${counted(shownRows, "row")} shown. ${counted(hiddenRows, "row")} ${hiddenRows === 1 ? "is" : "are"} in hidden categories.`;
   } else if (filtering) {
-    caption = sharedCaption(drawn, columns.length, single.length);
+    caption = sharedCaption(sharedRows, columns.length, single.length, standards);
   }
   return {
     sections,
@@ -273,7 +299,19 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     reachOne: reachOne(singles, columns, view),
     categories,
     caption,
-    drawn,
+    shared: sharedRows,
+    standards,
     sharing,
   };
+}
+
+/**
+ * Returns what a phone's matrix heading names under Shared rules, the count
+ * the caption gives: "6 shared rows" (artboard 73), or "6 shared rows and 1
+ * standard on one repository" when one_row rows reach one.
+ */
+export function sharedHeading(layout: MatrixLayout): string {
+  const rows = counted(layout.shared, "shared row");
+  if (layout.standards === 0) return rows;
+  return `${rows} and ${counted(layout.standards, "standard")} on one repository`;
 }
