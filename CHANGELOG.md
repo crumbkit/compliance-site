@@ -10,3 +10,17 @@
 - The variables that name the Board are now `COMPLIANCE_SITE_BOARD_PROGRAM`
   and `COMPLIANCE_SITE_BOARD`, in place of flightdeck's
   `FLIGHTDECK_BOARD_PROGRAM` and `FLIGHTDECK_BOARD`.
+- A joined row names a member from another standard by its standard and
+  id, such as "rust-standards BASE-26", under the row's title and before
+  its value, so two standards' rules with one id no longer read alike. Only
+  members that trew wrote are named so; a rule a Board report holds keeps
+  its short name in every row. A trew member whose own group is `local` or
+  a results group is also named by that group in another group's row, such
+  as "local docs-tree", because trew's report does not say which groups are
+  standards.
+- A failing written rule with no finding reads "The report marks this
+  written rule as failing and records no measure for it." in place of a
+  sentence about 0 units and a limit of 0.
+- The Stale list calls a stale report's rules "written rules" when every one
+  is written, and "rules" when it holds measured and written rules, in place
+  of always "measured rules".

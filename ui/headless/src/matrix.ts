@@ -91,7 +91,7 @@ export interface MatrixRow {
   readonly rows: readonly Row[];
   /** The joined row it draws, for a group drawn as one row; null otherwise. */
   readonly joined: JoinedRow | null;
-  /** Under a joined row's title: its rule count and members' short names; null otherwise. */
+  /** Under a joined row's title: its rule count and members' names; null otherwise. */
   readonly ids: string | null;
   readonly cells: readonly MatrixCell[];
 }
@@ -276,9 +276,9 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
     checker: joinedChecker(joined, members),
     rows: members,
     joined,
-    ids: membersLine(joined),
+    ids: membersLine(joined, members, document.repositories),
     cells: document.repositories.map((column, index) => ({
-      ...joinedCell(joined, members, index, column),
+      ...joinedCell(joined, members, index, column, document.repositories),
       caption: null,
       finding: null,
       // Each reaching member's v3 caption parts, so the key under the

@@ -116,6 +116,19 @@ describe("the cells' sentences, as the artboards word them", () => {
       " line 1 pins 20.18.0.",
     ]);
   });
+
+  it("says a failing written rule with no finding is marked failing with no measure", () => {
+    const written: Row = { ...row, section: "written", checker: null };
+    const marked = { ...cell, facts: { ...facts, used: null, max: null, files: [] } };
+    expect(failureDetail(written, marked)).toBe(
+      "The report marks this written rule as failing and records no measure for it.",
+    );
+  });
+
+  it("keeps the units sentence of a failing budget rule that names no file", () => {
+    const none = { ...cell, facts: { ...facts, files: [] } };
+    expect(failureDetail(row, none)).toBe("The files hold 1,184 words, and the limit is 1,000.");
+  });
 });
 
 describe("the cells' phrases, which set paths, commits and measures in the mono face", () => {
