@@ -276,9 +276,9 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
     checker: joinedChecker(joined, members),
     rows: members,
     joined,
-    ids: membersLine(joined, members),
+    ids: membersLine(joined, members, document.repositories),
     cells: document.repositories.map((column, index) => ({
-      ...joinedCell(joined, members, index, column),
+      ...joinedCell(joined, members, index, column, document.repositories),
       caption: null,
       finding: null,
       // Each reaching member's v3 caption parts, so the key under the

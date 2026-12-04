@@ -351,23 +351,64 @@ export function withSupersededReport(
 }
 
 /**
- * Returns the fixture with the Rust toolchain rule written as a standard's
- * rule, as trew writes an adopted rule that also joins a concern group:
- * `/rules/rust-standards/BASE-26`, in its own group
- * `/rules/groups/rust-standards` and in `/rules/groups/rust`.
+ * Returns `document`, the fixture by default, with the Rust toolchain rule
+ * written as a standard's rule, as trew writes an adopted rule that also
+ * joins a concern group: `/rules/rust-standards/BASE-26`, in its own group
+ * `/rules/groups/rust-standards` and in `concern`, `/rules/groups/rust` by
+ * default.
  */
-export function withStandardMember(): ComplianceDocument {
-  const document = fixtureDocument();
+export function withStandardMember(
+  concern = "/rules/groups/rust",
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
   const rows = document.rows.map((row) =>
     row.id === "/rules/toolchains/rust"
       ? {
           ...row,
           id: "/rules/rust-standards/BASE-26",
-          groups: ["/rules/groups/rust-standards", "/rules/groups/rust"],
+          groups: ["/rules/groups/rust-standards", concern],
         }
       : row,
   );
   return { ...document, rows };
+}
+
+/**
+ * Returns `document`, the fixture by default, with the Rust docs rule
+ * written as trew writes a local rule that also joins a concern group:
+ * `/rules/local/docs-tree`, in its own group `/rules/groups/local` and in
+ * `/rules/groups/rust`.
+ */
+export function withLocalMember(
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const rows = document.rows.map((row) =>
+    row.id === "/rules/rust/docs" && row.source === "imposed"
+      ? {
+          ...row,
+          id: "/rules/local/docs-tree",
+          groups: ["/rules/groups/local", "/rules/groups/rust"],
+        }
+      : row,
+  );
+  return { ...document, rows };
+}
+
+/**
+ * Returns `document`, the fixture by default, with the columns in `names`
+ * read from reports trew wrote, as their `board_version` says; every column
+ * that names a program when `names` is null.
+ */
+export function withTrewColumns(
+  names: readonly string[] | null = null,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const repositories = document.repositories.map((column) =>
+    column.board_version !== null && (names === null || names.includes(column.name))
+      ? { ...column, board_version: "trew 0.1.0" }
+      : column,
+  );
+  return { ...document, repositories };
 }
 
 /** One group to join as the build joins it: its path, its title and how it joins. */

@@ -312,12 +312,17 @@
     pinned version, a budget's use against its limit, a suite's run age, or
     for a written group how many of its rules reach the repository and how
     many are owed. With two repositories or fewer each member's value is
-    listed. A member whose own group is not the row's group is named by its
-    standard and id, such as "rust-standards BASE-26", under the title and
-    before its value. A member's own group is the group in its `groups`
-    whose last segment is the folder its path sits in; a member whose folder
-    names none of its groups, as Board writes its rules, keeps its short
-    name;
+    listed. A member that trew wrote, whose own group is not the row's
+    group, is named by its standard and id, such as "rust-standards
+    BASE-26", under the title and before its value. A member's own group is
+    the group in its `groups` whose last segment is the folder its path sits
+    in. trew wrote a member when every column it reaches whose report names
+    a program has a `board_version` that starts with "trew ". A member that
+    a Board report holds keeps its short name in every row, including a
+    member that reaches both a Board column and a trew column. trew's report
+    does not say which groups are standards, so in a trew column a member
+    whose own group is `local` or a results group is also named by that
+    group when it joins another group's row, such as "local docs-tree";
   - opens a panel beside it when a joined row's cell is pressed, listing
     each member that reaches the repository, failing first, with its
     requirement, state and value, then the members that do not reach it;

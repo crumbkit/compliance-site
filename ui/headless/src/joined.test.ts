@@ -5,8 +5,10 @@ import { matrixRows } from "./matrix.ts";
 import {
   fixtureDocument,
   withJoined,
+  withLocalMember,
   withStaleReport,
   withStandardMember,
+  withTrewColumns,
 } from "./testDocuments.ts";
 
 const RUST = { group: "/rules/groups/rust", title: "Rust", by: "one_row" } as const;
@@ -63,18 +65,48 @@ describe("a joined row whose member comes from another standard", () => {
     title: "rust-standards",
     by: "one_row",
   } as const;
+  const LANGUAGE_VERSION = {
+    group: "/rules/groups/toolchains",
+    title: "Language version",
+    by: "one_row",
+  } as const;
+  const trew = withTrewColumns(null, withStandardMember());
 
-  it("names a member whose own group is not the row's by its standard and id", () => {
-    const rust = matrixRows(withJoined([RUST], withStandardMember())).find(
-      (row) => row.key === "joined /rules/groups/rust",
-    );
+  /** Returns the matrix row of `group` in `document`. */
+  function joinedOf(document: ReturnType<typeof fixtureDocument>, group: string) {
+    return matrixRows(document).find((row) => row.key === `joined ${group}`);
+  }
+
+  it("names a member whose own group is not the row's by its standard and id, in trew's columns", () => {
+    const rust = joinedOf(withJoined([RUST], trew), RUST.group);
     expect(rust?.ids).toBe("5 rules · rust-standards BASE-26, docs, file-size, …");
   });
 
+  it("names so a trew member of the language-version row", () => {
+    const document = withTrewColumns(null, withStandardMember(LANGUAGE_VERSION.group));
+    const row = joinedOf(withJoined([LANGUAGE_VERSION], document), LANGUAGE_VERSION.group);
+    expect(row?.ids).toBe("1 rule · rust-standards BASE-26");
+    expect(row?.cells[0]?.wide).toContainEqual({
+      text: "rust-standards BASE-26 1.100.0",
+      bad: false,
+    });
+  });
+
+  it("keeps the short name of the same member in Board's columns", () => {
+    const document = withStandardMember(LANGUAGE_VERSION.group);
+    const row = joinedOf(withJoined([LANGUAGE_VERSION], document), LANGUAGE_VERSION.group);
+    expect(row?.ids).toBe("1 rule · BASE-26");
+    expect(row?.cells[0]?.wide).toContainEqual({ text: "BASE-26 1.100.0", bad: false });
+  });
+
+  it("keeps the short name of a member that reaches both a Board column and a trew column", () => {
+    const document = withTrewColumns(["owner/api"], withStandardMember());
+    const rust = joinedOf(withJoined([RUST], document), RUST.group);
+    expect(rust?.ids).toBe("5 rules · BASE-26, docs, file-size, …");
+  });
+
   it("names it so before its pinned version under a cell", () => {
-    const rust = matrixRows(withJoined([RUST], withStandardMember())).find(
-      (row) => row.key === "joined /rules/groups/rust",
-    );
+    const rust = joinedOf(withJoined([RUST], trew), RUST.group);
     expect(rust?.cells[1]?.wide).toContainEqual({
       text: "rust-standards BASE-26 1.90.0",
       bad: true,
@@ -86,19 +118,44 @@ describe("a joined row whose member comes from another standard", () => {
   });
 
   it("keeps the short name of a member in the row's own group", () => {
-    const standard = matrixRows(withJoined([RUST_STANDARDS], withStandardMember())).find(
-      (row) => row.key === "joined /rules/groups/rust-standards",
-    );
+    const standard = joinedOf(withJoined([RUST_STANDARDS], trew), RUST_STANDARDS.group);
     expect(standard?.ids).toBe("1 rule · BASE-26");
     expect(standard?.cells[0]?.wide).toContainEqual({ text: "BASE-26 1.100.0", bad: false });
   });
 
   it("keeps the short name of a member whose folder names none of its groups, as Board writes them", () => {
-    const rust = matrixRows(withJoined([RUST])).find(
-      (row) => row.key === "joined /rules/groups/rust",
-    );
+    const rust = joinedOf(withJoined([RUST]), RUST.group);
     expect(rust?.ids).toBe("5 rules · docs, file-size, no-serve-all, …");
     expect(rust?.cells[0]?.wide).toContainEqual({ text: "rust 1.100.0", bad: false });
+  });
+
+  it("keeps the short name of a Board rule whose folder names one of its two groups", () => {
+    expect(joinedOf(withJoined([SERVER]), SERVER.group)?.ids).toBe(
+      "2 rules · v1-signer-owed, server",
+    );
+    const all = { ...SERVER, by: "one_row" } as const;
+    expect(joinedOf(withJoined([all]), SERVER.group)?.ids).toBe(
+      "3 rules · v1-signer, v1-signer-owed, server",
+    );
+  });
+
+  it("names a trew rule whose folder names one of its two groups by that folder in the other group's row", () => {
+    expect(joinedOf(withJoined([SERVER], withTrewColumns()), SERVER.group)?.ids).toBe(
+      "2 rules · v1-signer-owed, rust server",
+    );
+  });
+
+  it("names a trew local rule in a concern group by its local group too, as it cannot tell local from a standard", () => {
+    const document = withTrewColumns(null, withLocalMember());
+    expect(joinedOf(withJoined([RUST], document), RUST.group)?.ids).toBe(
+      "5 rules · local docs-tree, file-size, no-serve-all, …",
+    );
+  });
+
+  it("keeps the short name of the same local rule in Board's columns", () => {
+    expect(joinedOf(withJoined([RUST], withLocalMember()), RUST.group)?.ids).toBe(
+      "5 rules · docs-tree, file-size, no-serve-all, …",
+    );
   });
 });
 
@@ -200,6 +257,7 @@ describe("the line under a joined row's title (artboard 66)", () => {
         members: [...members],
         cells: [],
       },
+      [],
       [],
     );
   }
