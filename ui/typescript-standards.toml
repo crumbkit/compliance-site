@@ -23,11 +23,20 @@ owners = ["dist/compliance.html", "../src/compliance/site.rs"]
 checks = ["the tests in ../tests/compliance_site.rs"]
 note = "src/compliance/site.rs embeds ui/dist/compliance.html with include_bytes! and writes it, with the document inside it, as the one file of the page."
 
+[[binding]]
+rule = "BASE-35"
+owners = [".node-version"]
+checks = [
+  "scripts/language-version.sh of crumbkit/trew, which the `compliance` job in ../.github/workflows/ci.yml runs on every run of ci.yml on main except pull requests and the merge queue, with `typescript-standards/BASE-35=ui`",
+  "review of the setup-node steps in ../.github/workflows/ci.yml and ../.github/workflows/release.yml",
+]
+note = "ui/.node-version names an exact Node release, and each setup-node step in ci.yml and release.yml reads it through `node-version-file`. It is the one place the Node version is written."
+
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `ui` in ../.github/workflows/ci.yml, on each pull request and each push to main, on ubuntu-24.04. It runs every step of the pull-request lane from `install` on, in ui/. Before `acceptance` it builds compliance-site, which the acceptance tests start. The `workflows` step is the Rust lane's, in the `lane` job, which checks the same files. Its budget is twenty minutes, the job's timeout. The `gate` job, which branch protection requires, passes only when `ui` succeeded.
-- Lane: `advisories` in ../.github/workflows/ci.yml, daily at 06:43 UTC and on each push to main, runs `pnpm audit` in ui/ after the Rust advisories. Nothing waits for it.
+- Lane: `ui` in ../.github/workflows/ci.yml, on each pull request, each push to main and each run started by hand, on ubuntu-24.04. It runs every step of the pull-request lane from `install` on, in ui/. Before `acceptance` it builds compliance-site, which the acceptance tests start. The `workflows` step is the Rust lane's, in the `lane` job, which checks the same files. Its budget is twenty minutes, the job's timeout. The `gate` job, which branch protection requires, passes only when `ui` succeeded.
+- Lane: `advisories` in ../.github/workflows/ci.yml, daily at 06:43 UTC, on each push to main and on each run started by hand, runs `pnpm audit` in ui/ after the Rust advisories. Nothing waits for it.
 - Lane: `advisories` in ../.github/workflows/release.yml, on each release and each pull request that changes the release workflow, the ui/headless or ui/react packages, ui/pnpm-lock.yaml or the pack and check scripts, runs `pnpm audit` in ui/ after the Rust advisories (BASE-17). The GitHub release and the npm publish of @crumbkit/flightdeck-headless and @crumbkit/flightdeck-react both wait for it.
 """
 reason = "The page's lane runs in a job of its own beside the shared Rust lane, and the one required check, `gate`, covers both. The daily run catches an advisory published against a dependency already on main, and finding it after merge is safe because the release lane runs the same audit before anything is released or published."
