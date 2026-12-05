@@ -1,0 +1,4 @@
+#!/bin/sh
+# A Board that answers every command with text that is not a document.
+echo "board: not a board"
+exit 1

@@ -1,0 +1,16 @@
+Download each repository's newest rules report
+
+Usage: compliance-site fetch [OPTIONS] --config <FILE> --reports <DIR>
+
+Options:
+      --config <FILE>  The flightdeck/compliance-config/v1 file, whose sources say where each report comes from, or board:<path> for a record in the board that COMPLIANCE_SITE_BOARD names, or the personal board
+      --reports <DIR>  The directory to write each report into, at <owner>/<repo>.json, with its record at <owner>/<repo>.fetch.json
+  -h, --help           Print help (see more with '--help')
+
+Examples:
+  compliance-site fetch --config compliance.toml --reports reports
+  compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports
+
+Effects: additive, idempotent, open-world.
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `compliance-site fetch --help` describes them.
+Next: compliance-site fetch --help explains each column.

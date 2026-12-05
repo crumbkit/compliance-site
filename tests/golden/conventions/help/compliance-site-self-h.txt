@@ -1,0 +1,12 @@
+Review compliance-site itself
+
+Usage: compliance-site self [OPTIONS] <COMMAND>
+
+Commands:
+  environment  Explore the environment variables that compliance-site reads
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `compliance-site self --help` describes them.
+Next: compliance-site self <COMMAND> -h

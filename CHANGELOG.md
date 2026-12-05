@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- compliance-site takes crumbkit 0.6.5, and its own report holds the
+  eight rules of crumbkit's standard that crumbkit-standards.toml adopts.
+  CI's `lane` job judges KIT-2, KIT-4, KIT-5, KIT-6, KIT-7 and KIT-PROC-1,
+  through the new `results` job's file, and a dated review in
+  standards.toml judges KIT-1 and KIT-3.
+- The examples of `compliance-site build` name a build time with
+  `--built-at`, and the example of `compliance-site schemas show` prints
+  the schema of the board fetch record.
 - compliance-site starts as the compliance site builder split out of
   flightdeck 0.6.0 at commit `eedbeb9`. `flightdeck compliance fetch` and
   `flightdeck compliance build` are now `compliance-site fetch` and

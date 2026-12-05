@@ -1,0 +1,14 @@
+Set up compliance-site's completion in a shell
+
+Usage: compliance-site completion [OPTIONS] <COMMAND>
+
+Commands:
+  install  Install compliance-site's completion where the shell loads it
+  check    Check that compliance-site's installed completion file matches this compliance-site
+  print    Print compliance-site's completion registration script for a shell
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `compliance-site completion --help` describes them.
+Next: compliance-site completion <COMMAND> -h

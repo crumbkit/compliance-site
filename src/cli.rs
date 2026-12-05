@@ -52,7 +52,14 @@ pub const TOOL: Tool = Tool::new().help(
             Leaf::new(&["build"])
                 .examples(&[
                     Example::new(
-                        &["--config", "compliance.toml", "--reports", "reports"],
+                        &[
+                            "--config",
+                            "compliance.toml",
+                            "--reports",
+                            "reports",
+                            "--built-at",
+                            "2026-12-03T06:00:00Z",
+                        ],
                         "Print one line per repository with its report's time and its failing, stale and drift counts",
                     )
                     .needs(&["reports"]),
@@ -64,11 +71,10 @@ pub const TOOL: Tool = Tool::new().help(
                             "reports",
                             "--out",
                             "site",
-                            "--build-run",
-                            "Build run #412",
-                            "--json",
+                            "--built-at",
+                            "2026-12-03T06:00:00Z",
                         ],
-                        "Write site/compliance.json and site/compliance.html, the page that draws it, and print the document",
+                        "Write site/compliance.json and site/compliance.html, the page that draws it, and print one line per repository",
                     )
                     .needs(&["reports"]),
                 ])
@@ -141,8 +147,8 @@ pub const TOOL: Tool = Tool::new().help(
             crumbkit_starmap::list_leaf(&["self", "environment", "list"]),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
-                    &["flightdeck/compliance/v1"],
-                    "Print the JSON Schema of the compliance document",
+                    &["flightdeck/compliance-board-fetch/v1"],
+                    "Print the JSON Schema of the record of a board source's fetch",
                 )])
                 .effects(Effects::read_only())
                 .document(SCHEMAS_SHOW),

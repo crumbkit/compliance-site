@@ -14,3 +14,10 @@
   because `acceptance` runs it.
 - `ui/headless/src/api/generated/` is written by `pnpm run schemas` from
   `tests/golden/schemas/`; never edit it by hand.
+- crumbkit-standards.toml binds the rules of crumbkit's standard to
+  compliance-site's files. A change to a crumbkit dependency updates it,
+  with Cargo.lock and standards/crumbkit.toml.
+- `SNAPSHOTS=overwrite cargo nextest run --test conventions` rewrites the
+  golden files of crumbkit's convention checks in `tests/golden/conventions/`.
+  A rebuilt `ui/dist/compliance.html` changes the page size that the
+  `build --out site` example prints, so rewrite them after it.

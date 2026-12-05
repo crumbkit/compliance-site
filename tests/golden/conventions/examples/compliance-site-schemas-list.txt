@@ -1,0 +1,14 @@
+ID                                        KIND    FORM      DESCRIPTION
+compliance-site/failure/v1                output  document  The document that a command prints on standard output when it fails with --json.
+flightdeck/compliance/v1                  output  document  Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.
+flightdeck/compliance-fetched/v1          output  document  Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.
+compliance-site/commands-list/v1          output  document  One branch of the tool's commands with their arguments, examples and columns.
+compliance-site/schemas-list/v1           output  document  The JSON documents that the tool prints, with a description of each.
+compliance-site/completion-install/v1     output  document  What install did with the shell's completion file: written, unchanged, skipped or failed.
+compliance-site/completion-check/v1       output  document  Whether the shell's completion file holds the script that install writes: current, linked, missing, differs or unreadable.
+compliance-site/completion-print/v1       output  document  The shell's registration script for the tool's completion.
+compliance-site/self-environment-list/v1  output  document  The environment variables that the tool declares and the library reads, each with its rules and the value it has in this process.
+compliance-site/schemas-show/v1           output  document  The JSON Schema of each document id given.
+flightdeck/compliance-config/v1           file    document  The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.
+flightdeck/compliance-fetch/v1            file    document  The record beside a report that compliance fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.
+flightdeck/compliance-board-fetch/v1      file    document  The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.

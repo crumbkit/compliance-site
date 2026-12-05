@@ -1,0 +1,12 @@
+Explore compliance-site's commands
+
+Usage: compliance-site commands [OPTIONS] <COMMAND>
+
+Commands:
+  list  List a branch of compliance-site's commands with their arguments, examples and columns
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `compliance-site commands --help` describes them.
+Next: compliance-site commands <COMMAND> -h
