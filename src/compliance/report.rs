@@ -13,6 +13,9 @@
 //! `lacking` counts come from Board's contains checker, and a Board before
 //! that checker leaves them out; they then read as null, so the document
 //! says that no expression was checked.
+//!
+//! A suite's `groups` and a group's `suites` make the suite a member of
+//! each group it names.
 
 pub(crate) mod facts;
 
@@ -276,6 +279,21 @@ pub(crate) struct GroupRow {
     pub(crate) title: String,
     /// How many of the group's members found each result.
     pub(crate) counts: CountsRead,
+    /// How many of the group's member suites had each outcome in their
+    /// newest qualifying run.
+    pub(crate) suites: SuiteCounts,
+}
+
+/// How many of a group's member suites had each outcome in their newest
+/// qualifying run, as a report counts them. A group cell copies it as it is.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+pub struct SuiteCounts {
+    /// Suites whose newest run passed.
+    pub pass: u64,
+    /// Suites whose newest run failed.
+    pub fail: u64,
+    /// Suites with no qualifying run, or whose `runs.latest` refused.
+    pub no_run: u64,
 }
 
 /// One compliance suite that names the repository.
@@ -289,6 +307,9 @@ pub(crate) struct SuiteRow {
     pub(crate) run: Option<SuiteRun>,
     /// Why `runs.latest` refused, or null.
     pub(crate) code: Option<String>,
+    /// The paths of the groups whose member patterns match the suite, as
+    /// Board sorts them.
+    pub(crate) groups: Vec<String>,
 }
 
 /// A suite's newest qualifying run. A cell copies it as it is.

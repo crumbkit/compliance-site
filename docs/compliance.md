@@ -94,6 +94,16 @@
     gains the `paths` its rule applies to.
   - `compliance-site build --rules-branch <NAME>` writes the imposed set's
     branch as `imposed.branch`.
+  - `imposed.commit` is the commit `--rules-commit` names, with
+    `imposed.commit_from` `flag`. Without the flag it is the
+    `board.rules_commit` of the newest readable report, by `generated`,
+    that read the config's imposed set (the same `rules_from` and root),
+    with `commit_from` `newest_report`; a tie goes to the config's first
+    repository. With neither, both are null. Each report on a different
+    commit from `imposed.commit` reads `drift.behind: true`; without the
+    flag that commit need not be older than the chosen one. The pages add
+    ", the rules commit of the newest report" after a commit that
+    `newest_report` gave.
   - A board source's column has `place: "board"` and its `board_path`.
     A board-fetch record with a code gives it `fetch_failure`, with the
     code, the time, and the kept report's time, commit and uncommitted
@@ -144,6 +154,12 @@
   and `lacking`. A report from a Board before the contains checker leaves
   `lacking` out, and the document then writes null for a group's
   `counts.lacking`, a rule's `lacking` list and its `omitted.lacking`.
+- A suite's `groups` make it a member of each group it names: the suite's
+  row gains those `groups`, and the group's `members` its id. A group cell
+  takes the worst state of its rules and suites, so a failing suite run
+  makes it failing and a suite with no run stale, and gains `suites`, the
+  report's `pass`, `fail` and `no_run` counts for the group, or null when
+  the report has no such group.
 - Two reports can give one rule different `targets`, `judged_by` or
   `owed_by`, such as reports made on different commits of the imposed set.
   The report of the first repository by name decides. Only a report whose
@@ -239,9 +255,8 @@
     the build cannot read, such as a rules/report/v1 report or one that is
     not JSON, that report may carry the group, so the build writes the page
     and names that report instead.
-  - An imposed rule in two `one_row` groups fails with
-    `compliance-site::compliance::group_overlap`, naming the rule and both
-    groups.
+  - An imposed rule or a suite in two `one_row` groups fails with
+    `compliance-site::compliance::group_overlap`, naming it and both groups.
   - Any other `written` word fails with
     `compliance-site::compliance::config_invalid`, naming `[matrix] written`.
 - The document gains `joined`, one entry per joined row: the group's path
@@ -251,11 +266,13 @@
   reach the repository, and `deciding` the members whose state it took,
   such as the one member whose result cannot be read. Without `[matrix]`
   the document has no `joined` and is the document of an earlier build.
-- Members are the counted imposed rows whose `groups` name the group, as
-  for a group's roll-up. A repository's own rules and trial rows keep their
-  own rows. A rule in a `one_row` group draws only in that row, and `rows`
+- Members are the counted imposed rows and the suites whose `groups` name
+  the group, as for a group's roll-up. A written group's row holds no
+  suite. A repository's own rules and trial rows keep their own rows. A
+  rule or suite in a `one_row` group draws only in that row, and `rows`
   still holds each member, so the Rules page and a repository's page are
-  unchanged.
+  unchanged. A cell a suite decides shows the suite's run age, or "no
+  run", under its chip.
 
 ## The files the build writes
 
@@ -281,7 +298,10 @@
     run, commit and age, and the rules table with its Kind, Checker, Shown
     and State chips. A stale report's run says how often its controls job
     runs and how old its newest run is. A repository whose newest run
-    uploaded no report names that run and its commit.
+    uploaded no report names that run and its commit. Under the header, a
+    note names each repository whose report reads `drift.behind: true`,
+    such as "owner/api drifts in another rule: it reads an older commit of
+    the imposed set. It keeps this one as the set says."
   - `#/repositories/<name>`: one repository's page. It shows its report,
     the commits on the branch since the report's run, its measured rules, its rules with nothing to measure, its suites, its
     written rules, the detail of the selected rule and a legend.
@@ -325,7 +345,10 @@
     group when it joins another group's row, such as "local docs-tree";
   - opens a panel beside it when a joined row's cell is pressed, listing
     each member that reaches the repository, failing first, with its
-    requirement, state and value, then the members that do not reach it;
+    requirement, state and value, then the members that do not reach it.
+    A suite member shows its title and the sentence the Failing or Stale
+    list gives it, and a suite of another repository is left out of the
+    members that do not reach it;
   - lists only the rows that reach two or more shown repositories. Rows ›
     All rules, `?rows=all`, lists every row. With two repositories the
     rows that reach one of them are listed beside the Failing list, and a
@@ -397,5 +420,5 @@
   with `compliance-site::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 115 kB brotli by the `compliance page`
+- The empty page is held under 116 kB brotli by the `compliance page`
   budget in `ui/package.json`.
