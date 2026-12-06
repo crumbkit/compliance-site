@@ -26,7 +26,7 @@ compliance-site build --config board:/compliance.toml --reports reports (with CO
   fails with flightdeck::compliance::no_config
   hint
 
-compliance-site fetch --config compliance.toml --reports fetched
+compliance-site fetch --config compliance.toml --reports fetched (with PATH=bin)
   fails with flightdeck::compliance::no_gh
   hint
 

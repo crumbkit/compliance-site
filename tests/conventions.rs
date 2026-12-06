@@ -137,7 +137,10 @@ const NO_RECORD: Failing<'_> = Failing::new(
 )
 .env(&[("COMPLIANCE_SITE_BOARD_PROGRAM", Some("bin/board"))]);
 
-/// `fetch` of a config with a GitHub source and no gh on PATH.
+/// `fetch` of a config with a GitHub source and no gh on PATH. PATH names
+/// only the fixture's bin/, which holds no gh, because /usr/bin holds gh
+/// on a CI runner; compliance-site reads the relative entry from the
+/// directory the run starts in.
 const NO_GH_PROGRAM: Failing<'_> = Failing::new(
     NO_GH,
     &[
@@ -147,7 +150,8 @@ const NO_GH_PROGRAM: Failing<'_> = Failing::new(
         "--reports",
         "fetched",
     ],
-);
+)
+.env(&[("PATH", Some("bin"))]);
 
 /// The command lines that start compliance-site's recovery chains.
 const STARTS: &[Failing<'_>] = &[
