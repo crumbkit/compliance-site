@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-06
 
 - compliance-site takes crumbkit 0.6.5, and its own report holds the
   eight rules of crumbkit's standard that crumbkit-standards.toml adopts.
@@ -39,3 +39,5 @@
 - The Stale list calls a stale report's rules "written rules" when every one
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
+
+[0.1.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.1.0
