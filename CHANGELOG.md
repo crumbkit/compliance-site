@@ -44,6 +44,22 @@
   `omitted.lacking` and a group's `counts.lacking` are now null in that
   case, and the page says "not checked" in the matrix, in a group cell's
   panel, on a repository's page and on the Rules page.
+- A build not given `--rules-commit` takes the imposed set's commit from the
+  newest readable report on that set, and the document's
+  `imposed.commit_from` says whether the flag or that report named it. A
+  report on another commit then reads behind. The Compliance page's last
+  line, the Rules page's header and the Source line of
+  `@crumbkit/compliance-headless` add "the rules commit of the newest
+  report" after the commit, and the Rules page draws a note for each report
+  that reads behind, also when `--rules-commit` named the commit.
+- A report's suites join the groups they name. A group's roll-up takes their
+  states, so a failing review audit makes its group fail, and each group
+  cell gains `suites`, the report's pass, fail and no-run counts. A suite in
+  a `[matrix] one_row` group draws only in that group's row, with its run's
+  age or "no run" under the cell, and the group panel lists it with its
+  title and the sentence the Failing or Stale list gives it. A suite in two
+  `one_row` groups fails the build with
+  `compliance-site::compliance::group_overlap`.
 - Each published format is frozen: a test compares its JSON Schema with a
   copy in `tests/released/`, so a changed shape takes a new id.
 - compliance-site reads only Board's `rules/report/v3`. A

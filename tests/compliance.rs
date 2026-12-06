@@ -691,6 +691,25 @@ fn rules_commit_marks_a_report_of_another_commit_behind_and_refuses_a_value_that
     assert_exit(&output, 2);
 }
 
+#[test]
+fn without_rules_commit_the_build_names_the_newest_reports_commit_and_says_so() {
+    let read = json_file(&reports().join("owner/app.json"));
+    let current = read["board"]["rules_commit"].as_str().unwrap().to_owned();
+    let output = build(&["--json"]);
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(document["data"]["imposed"]["commit"], current.as_str());
+    assert_eq!(document["data"]["imposed"]["commit_from"], "newest_report");
+    assert_eq!(
+        document["data"]["repositories"][0]["drift"]["behind"],
+        false
+    );
+    let output = build(&["--json", "--rules-commit", &current]);
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(document["data"]["imposed"]["commit_from"], "flag");
+}
+
 /// Runs `compliance-site build --json --out <dir>/site` over the
 /// fixture reports with the fixture config and `matrix` after it, and returns
 /// the output, the site directory and the line of the config that holds
@@ -848,6 +867,80 @@ fn a_rule_in_two_one_row_groups_exits_1() {
         "{failure}"
     );
     assert_eq!(site_files(&dir), 0, "nothing was written");
+}
+
+/// The fixture reports with owner/app's suite in the rust and server
+/// groups.
+fn suite_in_two_groups() -> tempfile::TempDir {
+    let dir = copied(&["app", "api", "ci"], |_| {});
+    let path = dir.path().join("owner/app.json");
+    let mut app = json_file(&path);
+    app["suites"][0]["groups"] = serde_json::json!(["/rules/groups/rust", "/rules/groups/server"]);
+    std::fs::write(&path, serde_json::to_vec(&app).unwrap()).unwrap();
+    dir
+}
+
+#[test]
+fn a_suite_in_two_one_row_groups_exits_1_and_writes_nothing() {
+    let reports = suite_in_two_groups();
+    // A rule in both groups would refuse first, so the rust group alone
+    // holds the rules here, and the suite is the one member they share.
+    let rust_only = copied(&["app", "api", "ci"], |_| {});
+    for name in ["app", "api", "ci"] {
+        let path = rust_only.path().join(format!("owner/{name}.json"));
+        let mut report = json_file(&reports.path().join(format!("owner/{name}.json")));
+        for rule in report["rules"].as_array_mut().unwrap() {
+            let groups: Vec<Value> = rule["groups"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|group| *group != "/rules/groups/server")
+                .cloned()
+                .collect();
+            rule["groups"] = Value::Array(groups);
+        }
+        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+    }
+    let (output, dir, line) = build_with_matrix_from(
+        "[matrix]\none_row = [\"/rules/groups/rust\", \"/rules/groups/server\"]\n",
+        "one_row",
+        rust_only.path(),
+    );
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::group_overlap"
+    );
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert!(
+        failure["message"].as_str().unwrap().contains(
+            "/suites/app-rust-standard is in two one_row groups, /rules/groups/rust and /rules/groups/server"
+        ),
+        "{failure}"
+    );
+    assert_eq!(site_files(&dir), 0, "nothing was written");
+}
+
+#[test]
+fn a_suite_in_one_one_row_group_builds_and_joins_that_groups_row() {
+    let reports = suite_in_two_groups();
+    let (output, _dir, _) = build_with_matrix_from(
+        "[matrix]\none_row = [\"/rules/groups/rust\"]\n",
+        "one_row",
+        reports.path(),
+    );
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let joined = &document["data"]["joined"][0];
+    assert!(
+        joined["members"]
+            .as_array()
+            .unwrap()
+            .contains(&Value::from("/suites/app-rust-standard")),
+        "{joined}"
+    );
+    assert_eq!(joined["section"], "measured", "its first member's section");
 }
 
 #[test]
