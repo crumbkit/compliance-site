@@ -18,7 +18,14 @@ import {
   type Row,
   type Section,
 } from "./document.ts";
-import { type FindingKind, type FindingPart, findingKind, findingParts } from "./findings.ts";
+import {
+  type FindingKind,
+  type FindingPart,
+  findingKind,
+  findingParts,
+  NOT_CHECKED,
+  notChecked,
+} from "./findings.ts";
 import {
   type CellValue,
   joinedCell,
@@ -142,10 +149,14 @@ function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn
   // A current cell shows its own value, such as its pin; any other cell
   // keeps its caption, a failing pin or budget in the failing colour.
   const failed = cell.state === "failing" && (cell.result === "over" || cell.result === "behind");
+  const unchecked = cell.state === "current" && notChecked(row, cell);
   const value = cell.state === "current" ? memberValue(row, cell, false) : null;
   const shown = value === null ? [] : [value];
-  const values = caption === null ? shown : [{ text: caption, bad: finding !== null || failed }];
-  const said = values.map((each) => each.text).join(", ");
+  let values: readonly CellValue[] = shown;
+  if (unchecked) values = [{ text: NOT_CHECKED, bad: false }];
+  else if (caption !== null) values = [{ text: caption, bad: finding !== null || failed }];
+  // The caption "not checked" needs its subject when it is spoken.
+  const said = unchecked ? "expressions not checked" : values.map((each) => each.text).join(", ");
   return {
     repository: column.name,
     state: cell.state,

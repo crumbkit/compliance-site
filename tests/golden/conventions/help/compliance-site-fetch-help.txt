@@ -4,7 +4,7 @@ Usage: compliance-site fetch [OPTIONS] --config <FILE> --reports <DIR>
 
 Options:
       --config <FILE>
-          The flightdeck/compliance-config/v1 file, whose sources say where each report comes from, or board:<path> for a record in the board that COMPLIANCE_SITE_BOARD names, or the personal board
+          The compliance-site/config/v1 file, whose sources say where each report comes from, or board:<path> for a record in the board that COMPLIANCE_SITE_BOARD names, or the personal board
 
       --reports <DIR>
           The directory to write each report into, at <owner>/<repo>.json, with its record at <owner>/<repo>.fetch.json

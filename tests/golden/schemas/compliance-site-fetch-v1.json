@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "flightdeck/compliance-fetch/v1",
+  "title": "compliance-site/fetch/v1",
   "description": "The record beside a report that compliance fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
   "$ref": "#/$defs/FetchRecord",
   "$defs": {
     "FetchRecord": {
-      "title": "flightdeck/compliance-fetch/v1",
+      "title": "compliance-site/fetch/v1",
       "description": "What one fetch learned of a repository's runs on its branch.",
       "type": "object",
       "properties": {
@@ -27,7 +27,7 @@
           "minimum": 0
         },
         "commits_since_code": {
-          "description": "Why a report's `commits_since` is null:\n`flightdeck::compliance::no_commit` for a report that names no\ncommit, or `flightdeck::compliance::compare_failed` when GitHub\nrefused the compare. Null otherwise.",
+          "description": "Why a report's `commits_since` is null:\n`compliance-site::compliance::no_commit` for a report that names no\ncommit, or `compliance-site::compliance::compare_failed` when GitHub\nrefused the compare. Null otherwise.",
           "type": [
             "string",
             "null"
@@ -64,7 +64,7 @@
           "type": "string"
         },
         "schema": {
-          "description": "`flightdeck/compliance-fetch/v1`.",
+          "description": "`compliance-site/fetch/v1`.",
           "type": "string"
         },
         "workflow": {

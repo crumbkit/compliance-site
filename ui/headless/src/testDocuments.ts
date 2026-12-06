@@ -144,7 +144,7 @@ export function withSuiteWithoutRun(suite: string, repository: string): Complian
 export function withInvalidReport(repository: string, field: string): ComplianceDocument {
   const document = fixtureDocument();
   const index = document.repositories.findIndex((column) => column.name === repository);
-  const code = "flightdeck::compliance::invalid_report";
+  const code = "compliance-site::compliance::invalid_report";
   const repositories = document.repositories.map((column, at) =>
     at === index
       ? {
@@ -309,7 +309,7 @@ export function withSupersededReport(
   document: ComplianceDocument = fixtureDocument(),
 ): ComplianceDocument {
   const index = document.repositories.findIndex((column) => column.name === name);
-  const code = "flightdeck::compliance::no_report";
+  const code = "compliance-site::compliance::no_report";
   const repositories = document.repositories.map((column, at) =>
     at === index
       ? {
@@ -545,7 +545,7 @@ export function withFailedBoardFetch(
   const kept = board.repositories.find((column) => column.name === name);
   const generated = kept?.generated ?? null;
   const index = board.repositories.findIndex((column) => column.name === name);
-  const code = "flightdeck::compliance::no_report";
+  const code = "compliance-site::compliance::no_report";
   const repositories = board.repositories.map((column, at) =>
     at === index
       ? {

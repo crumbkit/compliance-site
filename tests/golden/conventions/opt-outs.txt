@@ -12,7 +12,7 @@ root-verbs: compliance-site build, compliance-site fetch
   Reason: compliance-site has one product, the compliance page, so its two verbs act on the reports it names.
 
 document-name: compliance-site build
-  Declares: The command prints flightdeck/compliance/v1, where its path gives the name build.
+  Declares: The command prints compliance-site/compliance/v1, where its path gives the name build.
 
 example-precondition: compliance-site build --config compliance.toml --reports reports --built-at 2026-12-03T06:00:00Z
   Declares: The example runs only in a test run that provides reports.
@@ -21,7 +21,7 @@ example-precondition: compliance-site build --config compliance.toml --reports r
   Declares: The example runs only in a test run that provides reports.
 
 document-name: compliance-site fetch
-  Declares: The command prints flightdeck/compliance-fetched/v1, where its path gives the name fetch.
+  Declares: The command prints compliance-site/fetched/v1, where its path gives the name fetch.
 
 example-precondition: compliance-site fetch --config compliance.toml --reports reports
   Declares: The example runs only in a test run that provides gh.

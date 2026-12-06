@@ -9,6 +9,7 @@ import { placesNoun, reportsHeading } from "./board.ts";
 import { cellCaption } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import { addedRules, type DriftState, driftItems, driftState, driftWord } from "./drift.ts";
+import { NOT_CHECKED, notChecked } from "./findings.ts";
 import {
   NO_UPLOAD,
   namedRun,
@@ -254,15 +255,28 @@ function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null 
 
 /**
  * Returns the caption beside a current rule, or null for another checker or
- * a rule with nothing measured. A budget gives the most that one of its
+ * a rule with nothing measured. A contains rule names the first repository
+ * whose report did not check its expressions, and counts the rest, such as
+ * "billing-worker and 1 more: not checked". A budget gives the most that one of its
  * repositories uses, such as "largest 212". A version rule gives the version
  * its repositories pin, such as "pins 1.9.8", or the oldest of several and how
  * many more, such as "pins 1.9.8 and 2 more". It has no caption when any
  * repository's list is incomplete: a report that left pins out counts them
  * in `omitted.pins`.
  */
-function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): string | null {
+function currentCaption(
+  row: Row,
+  cells: readonly { readonly column: RepositoryColumn; readonly cell: Cell }[],
+): string | null {
   switch (checkKind(row.checker)) {
+    case "contains": {
+      const [first, ...others] = cells
+        .filter(({ cell }) => notChecked(row, cell))
+        .map(({ column }) => column.name);
+      if (first === undefined) return null;
+      const names = others.length === 0 ? first : `${first} and ${others.length} more`;
+      return `${names}: ${NOT_CHECKED}`;
+    }
     case "budget": {
       const used = cells.flatMap(({ cell }) => {
         const value = cell.facts?.used ?? null;

@@ -3,7 +3,7 @@
 # `compliance-site` for macOS, Linux and Windows, checks that each binary prints
 # the release's version, and attaches the archives to a GitHub release with
 # SHA256SUMS, each with a build provenance attestation.
-# It also packs @crumbkit/flightdeck-headless and @crumbkit/flightdeck-react
+# It also packs @crumbkit/compliance-headless and @crumbkit/compliance-react
 # at that version and checks that they install.
 #
 # A push of the tag `v<version>` releases that tag, where <version> is the
@@ -366,7 +366,7 @@ jobs:
       - run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
           cd dist
-          { grep -v ' crumbkit-flightdeck-' "$RUNNER_TEMP/SHA256SUMS" || true; sha256sum -- *.tgz; } > SHA256SUMS
+          { grep -v ' crumbkit-compliance-' "$RUNNER_TEMP/SHA256SUMS" || true; sha256sum -- *.tgz; } > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -390,8 +390,8 @@ jobs:
       - name: publish
         run: |
           for package in headless react; do
-            tarball=$(ls dist/crumbkit-flightdeck-$package-*.tgz)
-            name=@crumbkit/flightdeck-$package
+            tarball=$(ls dist/crumbkit-compliance-$package-*.tgz)
+            name=@crumbkit/compliance-$package
             version=$(tar -xzOf "$tarball" package/package.json | jq -r .version)
             if npm view "$name@$version" version > /dev/null 2>&1; then
               echo "npmjs already holds $name $version"

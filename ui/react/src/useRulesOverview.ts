@@ -3,7 +3,7 @@
 // rest, moving focus to the first rule the button reveals, and discloses the
 // imposed set's rules and, on a phone, every report.
 
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import {
   CHECKER_LABELS,
   CHECKERS,
@@ -12,7 +12,7 @@ import {
   rulesAddress,
   rulesView,
   SHOWN,
-} from "@crumbkit/flightdeck-headless/rules";
+} from "@crumbkit/compliance-headless/rules";
 import { type AddressSource, useAddressState, usePressed, useSortHeader } from "@crumbkit/ui/react";
 import { type RefCallback, useEffect, useMemo, useRef } from "react";
 import { useDisclosure } from "./disclosure.ts";

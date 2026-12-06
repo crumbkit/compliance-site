@@ -1,6 +1,6 @@
 //! The checks of a repository's source that its kind and the config's
 //! origin call for: a `board` source names a board and a board path, and a
-//! config record's `path` and `board` stay under the directory flightdeck
+//! config record's `path` and `board` stay under the directory compliance-site
 //! started in.
 
 use std::path::{Component, Path};
@@ -36,7 +36,7 @@ pub(super) fn problem(source: &Source, origin: Origin) -> Option<String> {
             && escapes(value)
         {
             return Some(format!(
-                "a config record's {key} is {value:?}, which is absolute or holds .., and a record's {key} names a place under the directory flightdeck started in"
+                "a config record's {key} is {value:?}, which is absolute or holds .., and a record's {key} names a place under the directory compliance-site started in"
             ));
         }
     }

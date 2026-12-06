@@ -23,7 +23,7 @@ fn fake_board(body: &str) -> (TempDir, PathBuf) {
 /// The board source of owner/home.
 fn source() -> Source {
     Config::parse(
-        "schema = \"flightdeck/compliance-config/v1\"\ntitle = \"Compliance\"\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n[[repositories]]\nname = \"owner/home\"\nsource = { kind = \"board\", board = \"home\" }\n",
+        "schema = \"compliance-site/config/v1\"\ntitle = \"Compliance\"\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n[[repositories]]\nname = \"owner/home\"\nsource = { kind = \"board\", board = \"home\" }\n",
     )
     .unwrap()
     .repositories
@@ -77,7 +77,7 @@ fn a_board_report_that_outlasts_its_time_limit_fails_with_board_failed_and_keeps
     );
     let record = std::fs::read_to_string(reports.path().join("owner/home.fetch.json")).unwrap();
     assert!(
-        record.contains("flightdeck::compliance::board_failed"),
+        record.contains("compliance-site::compliance::board_failed"),
         "{record}"
     );
 }

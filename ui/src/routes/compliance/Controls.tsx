@@ -3,9 +3,9 @@
 // page with each report's age, and Categories, which hides or shows each
 // part of the matrix. Each opens a panel under its button that Escape or a
 // click outside closes.
-import type { ComplianceDocument, RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
-import type { CategoryEntry } from "@crumbkit/flightdeck-headless/shown";
-import { ageWord, shortCommit } from "@crumbkit/flightdeck-headless/words";
+import type { ComplianceDocument, RepositoryColumn } from "@crumbkit/compliance-headless/document";
+import type { CategoryEntry } from "@crumbkit/compliance-headless/shown";
+import { ageWord, shortCommit } from "@crumbkit/compliance-headless/words";
 import { counted } from "@crumbkit/ui/a11y";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { StoredView } from "./stored.ts";

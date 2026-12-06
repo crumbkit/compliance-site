@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- compliance-site names its documents, failure codes, packages and stored
+  view after itself, in place of the names they had in flightdeck. To
+  upgrade from 0.1.0, change each name you use:
+
+  | Kind | 0.1.0 | Now |
+  | --- | --- | --- |
+  | Document | `flightdeck/compliance/v1` | `compliance-site/compliance/v1` |
+  | Config | `flightdeck/compliance-config/v1` | `compliance-site/config/v1` |
+  | Fetch record | `flightdeck/compliance-fetch/v1` | `compliance-site/fetch/v1` |
+  | Board fetch record | `flightdeck/compliance-board-fetch/v1` | `compliance-site/board-fetch/v1` |
+  | Fetch output | `flightdeck/compliance-fetched/v1` | `compliance-site/fetched/v1` |
+  | Failure codes | `flightdeck::compliance::<reason>` | `compliance-site::compliance::<reason>` |
+  | Failure code | `flightdeck::environment::invalid` | `compliance-site::environment::invalid` |
+  | Failure code | `flightdeck::output::over_budget` | `compliance-site::output::over_budget` |
+  | Package | `@crumbkit/flightdeck-headless` | `@crumbkit/compliance-headless` |
+  | Package | `@crumbkit/flightdeck-react` | `@crumbkit/compliance-react` |
+  | Browser storage | `flightdeck.compliance.view.<set>` | `compliance-site.view.<set>` |
+
+  - In a config, change the `schema` line to `compliance-site/config/v1`. A
+    config that names the old id fails with
+    `compliance-site::compliance::config_invalid`, and the hint names the
+    new id.
+  - Run `compliance-site fetch` again. A repository whose fetch record names
+    an old id reads `invalid_report`, and the message names the new id.
+  - The page moves a reader's stored view to the new key on their first
+    visit and removes the old key. A view the new key already holds wins,
+    and an old view that does not read is removed.
+- A report from a Board before the contains checker leaves out which
+  expressions a contains rule's files lack. compliance-site wrote that as an
+  empty list and 0, so the page said "every expression found". In
+  `compliance-site/compliance/v1` a rule's `lacking` list, its
+  `omitted.lacking` and a group's `counts.lacking` are now null in that
+  case, and the page says "not checked" in the matrix, in a group cell's
+  panel, on a repository's page and on the Rules page.
+- Each published format is frozen: a test compares its JSON Schema with a
+  copy in `tests/released/`, so a changed shape takes a new id.
 - compliance-site reads only Board's `rules/report/v3`. A
   `rules/report/v2` report, which Board 0.1.9 and earlier write, now makes
   its repository's column `invalid_report` at `$type`, as a

@@ -6,7 +6,7 @@ Options:
       --config <FILE>
           The config: a file, or board:<path>.
           
-          The flightdeck/compliance-config/v1 file, or board:<path> for a record in the board that COMPLIANCE_SITE_BOARD names, or the personal board.
+          The compliance-site/config/v1 file, or board:<path> for a record in the board that COMPLIANCE_SITE_BOARD names, or the personal board.
 
       --reports <DIR>
           The directory of the reports, one at <owner>/<repo>.json each

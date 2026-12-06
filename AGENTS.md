@@ -6,8 +6,9 @@
   `cargo nextest run --ignore-default-filter` for every test.
 - Only `src/spawn.rs` and its child modules start processes, each with the
   five items that PROC-2 lists.
-- Keep the `flightdeck/compliance*` ids, the `flightdeck::compliance::*`
-  codes, the package names and the storage key until the planned rename.
+- `tests/released/` holds a frozen copy of each released schema, which
+  `tests/released.rs` compares with the published one. Never edit a copy;
+  a changed shape takes a new id.
 - In `ui/`, run `pnpm run schemas`, `lint`, `typecheck`, `knip`, `test`,
   `build`, `size` and `acceptance` before a push, and commit the rebuilt
   `ui/dist/compliance.html`. Build `target/debug/compliance-site` first,

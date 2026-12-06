@@ -31,7 +31,7 @@ Join each repository's rules report into one compliance document
 
 - `--config <FILE>`: The config: a file, or board:\<path\>.
 
-  The flightdeck/compliance-config/v1 file, or board:\<path\> for a record in the board that COMPLIANCE\_SITE\_BOARD names, or the personal board. Required.
+  The compliance-site/config/v1 file, or board:\<path\> for a record in the board that COMPLIANCE\_SITE\_BOARD names, or the personal board. Required.
 - `--reports <DIR>`: The directory of the reports, one at \<owner\>/\<repo\>.json each. Required.
 - `--out <DIR>`: Also write \<DIR\>/compliance.json and \<DIR\>/compliance.html, the page that draws it with no server
 - `--build-run <LABEL>`: The label of the run that builds the pages
@@ -62,7 +62,7 @@ Download each repository's newest rules report
 
 ### Arguments
 
-- `--config <FILE>`: The flightdeck/compliance-config/v1 file, whose sources say where each report comes from, or board:\<path\> for a record in the board that COMPLIANCE\_SITE\_BOARD names, or the personal board. Required.
+- `--config <FILE>`: The compliance-site/config/v1 file, whose sources say where each report comes from, or board:\<path\> for a record in the board that COMPLIANCE\_SITE\_BOARD names, or the personal board. Required.
 - `--reports <DIR>`: The directory to write each report into, at \<owner\>/\<repo\>.json, with its record at \<owner\>/\<repo\>.fetch.json. Required.
 
 ### Examples
@@ -270,7 +270,7 @@ Print the JSON Schema of each document
 Print the JSON Schema of the record of a board source's fetch.
 
 ```sh
-compliance-site schemas show flightdeck/compliance-board-fetch/v1
+compliance-site schemas show compliance-site/board-fetch/v1
 ```
 
 ### Columns

@@ -36,7 +36,7 @@ note = "run_from parses with crumbkit::parse_from, the form of parse that takes 
 rule = "KIT-3"
 owners = ["src/compliance.rs", "src/lib.rs"]
 checks = ["check_recoveries and check_twins, through crumbkit_test::conventions! in tests/conventions.rs, and review of each new code's area"]
-note = "ComplianceError and EnvironmentError derive crumbkit's Failure, and each code's area is a noun, compliance or environment. The codes keep flightdeck's spelling until the planned rename."
+note = "ComplianceError and EnvironmentError derive crumbkit's Failure, and each code's area is a noun, compliance or environment."
 
 [[binding]]
 rule = "KIT-4"

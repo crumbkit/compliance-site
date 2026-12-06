@@ -69,7 +69,7 @@ export function inlinePage(html: string, read: (name: string) => Inlined | null)
 export function complianceSite(): Plugin {
   let active = false;
   return {
-    name: "flightdeck-compliance-site",
+    name: "compliance-site-inline",
     config(config, { mode }) {
       active = mode === "compliance";
       if (!active) return;

@@ -9,8 +9,8 @@
 // then stores it; a stored view the address lacks is written into the
 // address in place of its history entry. A repository added back on this
 // visit is tinted until the next one, and its addition can be undone.
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import { CATEGORIES, type Category } from "@crumbkit/flightdeck-headless/shown";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import { CATEGORIES, type Category } from "@crumbkit/compliance-headless/shown";
 import { useEffect, useState } from "react";
 import { type ComplianceView, canKeepView, clearView, readView, writeView } from "@/storage";
 

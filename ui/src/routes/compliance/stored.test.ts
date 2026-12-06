@@ -5,7 +5,7 @@ import { sampleDocument } from "../../../tests/fixtures/compliance/sample.ts";
 import { KEPT, NOT_KEPT, useStoredView, viewAddress } from "./stored.ts";
 
 /** The stored view's key for the sample's imposed set. */
-const KEY = "flightdeck.compliance.view.platform-standard";
+const KEY = "compliance-site.view.platform-standard";
 
 /** Stores `removed` and `hidden` as the reader's view, as an earlier visit would. */
 function store(removed: readonly string[], hidden: readonly string[] = []) {

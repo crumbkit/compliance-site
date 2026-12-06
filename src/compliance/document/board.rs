@@ -56,8 +56,8 @@ impl Machine {
 /// The newest board fetch of a column, which Board refused.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FetchFailure {
-    /// Board's code, such as `board::query::timeout`, or flightdeck's own,
-    /// such as `flightdeck::output::over_budget`.
+    /// Board's code, such as `board::query::timeout`, or compliance-site's own,
+    /// such as `compliance-site::output::over_budget`.
     pub code: String,
     /// When the refused fetch ran, in UTC.
     pub fetched_at: String,

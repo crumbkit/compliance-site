@@ -3,9 +3,9 @@
 // chip or a no-report chip under it (signed artboard 54); on a grouped page
 // the name stands alone (artboards 66 to 74). Both carry the column's
 // options menu, which shows when the header is pointed at or focused.
-import type { ComplianceView } from "@crumbkit/flightdeck-headless/compliance";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import { shortName } from "@crumbkit/flightdeck-headless/words";
+import type { ComplianceView } from "@crumbkit/compliance-headless/compliance";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import { shortName } from "@crumbkit/compliance-headless/words";
 import { ColumnMenu } from "./ColumnMenu.tsx";
 import type { PanelPlace } from "./Matrix.tsx";
 import { repositoryHash, StateChip } from "./parts.tsx";

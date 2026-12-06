@@ -175,7 +175,7 @@ fn read(
         SpawnError::Start(inner) => no_board(format!("{words}: {inner}")),
         SpawnError::Run(inner) => Failed::new(
             BOARD_FAILED,
-            format!("flightdeck could not follow {words} to its end: {inner}"),
+            format!("compliance-site could not follow {words} to its end: {inner}"),
         ),
     })?;
     match (finished.exit(), finished.stdout()) {
@@ -186,7 +186,7 @@ fn read(
         (_, Stdout::OverLimit) => Err(Failed::new(
             OVER_BUDGET,
             format!(
-                "{words} printed more than the {} MiB that flightdeck reads",
+                "{words} printed more than the {} MiB that compliance-site reads",
                 REPORT_STDOUT_LIMIT / (1024 * 1024)
             ),
         )),

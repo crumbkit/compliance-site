@@ -3,10 +3,10 @@
 // the detail of the rule the address selects, how the states are read, and
 // where the report came from.
 
-import { boardTag } from "@crumbkit/flightdeck-headless/board";
-import { namedRun } from "@crumbkit/flightdeck-headless/runs";
-import { ageWord, moment, shortCommit } from "@crumbkit/flightdeck-headless/words";
-import { useRepositoryCompliance } from "@crumbkit/flightdeck-react/useRepositoryCompliance";
+import { boardTag } from "@crumbkit/compliance-headless/board";
+import { namedRun } from "@crumbkit/compliance-headless/runs";
+import { ageWord, moment, shortCommit } from "@crumbkit/compliance-headless/words";
+import { useRepositoryCompliance } from "@crumbkit/compliance-react/useRepositoryCompliance";
 import { useMemo } from "react";
 import { placeHash } from "@/compliance-site/address";
 import type { PageProps } from "./CompliancePage.tsx";

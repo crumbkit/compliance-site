@@ -23,7 +23,7 @@ Options:
           Print help (see a summary with '-h')
 
 Examples:
-  compliance-site schemas show flightdeck/compliance-board-fetch/v1
+  compliance-site schemas show compliance-site/board-fetch/v1
           Print the JSON Schema of the record of a board source's fetch
 
 Columns:

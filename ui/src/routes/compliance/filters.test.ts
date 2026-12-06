@@ -1,4 +1,4 @@
-import { matrixRows } from "@crumbkit/flightdeck-headless/matrix";
+import { matrixRows } from "@crumbkit/compliance-headless/matrix";
 import { describe, expect, it } from "vitest";
 import { sampleDocument } from "../../../tests/fixtures/compliance/sample.ts";
 import { filtersAddress, groupsOf, shownColumns, shownRows, shownTrialRows } from "./filters.ts";

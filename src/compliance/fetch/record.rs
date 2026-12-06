@@ -1,8 +1,8 @@
 //! The records that `compliance-site fetch` writes beside a
 //! repository's report as `<owner>/<repo>.fetch.json`, which the build
-//! reads. A `flightdeck/compliance-fetch/v1` record says what the fetch
+//! reads. A `compliance-site/fetch/v1` record says what the fetch
 //! learned of the repository's GitHub runs. A
-//! `flightdeck/compliance-board-fetch/v1` record says that Board refused the
+//! `compliance-site/board-fetch/v1` record says that Board refused the
 //! newest report of a `board` source, so the report beside it, when there is
 //! one, is the last one a fetch read.
 //!
@@ -21,10 +21,16 @@ use serde::{Deserialize, Serialize};
 use crate::compliance::report::Unread;
 
 /// The id that a record of GitHub runs holds in `schema`.
-pub(crate) const SCHEMA: &str = "flightdeck/compliance-fetch/v1";
+pub(crate) const SCHEMA: &str = "compliance-site/fetch/v1";
 
 /// The id that a record of a refused board report holds in `schema`.
-pub(crate) const BOARD_SCHEMA: &str = "flightdeck/compliance-board-fetch/v1";
+pub(crate) const BOARD_SCHEMA: &str = "compliance-site/board-fetch/v1";
+
+/// The ids that compliance-site 0.1.0 wrote in a record's `schema`.
+const SCHEMAS_0_1_0: &[&str] = &[
+    "flightdeck/compliance-fetch/v1",
+    "flightdeck/compliance-board-fetch/v1",
+];
 
 /// The start of every run's address that a record may hold: a page on
 /// GitHub, which the pages link to.
@@ -36,9 +42,9 @@ const RECORD_LIMIT: u64 = 1024 * 1024;
 
 /// What one fetch learned of a repository's runs on its branch.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[schemars(title = "flightdeck/compliance-fetch/v1")]
+#[schemars(title = "compliance-site/fetch/v1")]
 pub struct FetchRecord {
-    /// `flightdeck/compliance-fetch/v1`.
+    /// `compliance-site/fetch/v1`.
     pub schema: String,
     /// The repository, `owner/repo`.
     pub repository: String,
@@ -62,19 +68,19 @@ pub struct FetchRecord {
     /// counted.
     pub commits_since: Option<u64>,
     /// Why a report's `commits_since` is null:
-    /// `flightdeck::compliance::no_commit` for a report that names no
-    /// commit, or `flightdeck::compliance::compare_failed` when GitHub
+    /// `compliance-site::compliance::no_commit` for a report that names no
+    /// commit, or `compliance-site::compliance::compare_failed` when GitHub
     /// refused the compare. Null otherwise.
     pub commits_since_code: Option<String>,
 }
 
 /// A board fetch, written beside the report: one that read the report, or
-/// one that Board refused or whose report flightdeck could not take, beside
+/// one that Board refused or whose report compliance-site could not take, beside
 /// the report it kept.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[schemars(title = "flightdeck/compliance-board-fetch/v1")]
+#[schemars(title = "compliance-site/board-fetch/v1")]
 pub struct BoardFetchRecord {
-    /// `flightdeck/compliance-board-fetch/v1`.
+    /// `compliance-site/board-fetch/v1`.
     pub schema: String,
     /// The repository, `owner/repo`, whose name the board's origin gives.
     pub repository: String,
@@ -82,8 +88,8 @@ pub struct BoardFetchRecord {
     pub fetched_at: String,
     /// The board path the report covers, such as `/`.
     pub path: String,
-    /// Board's code, such as `board::query::timeout`, or flightdeck's own,
-    /// such as `flightdeck::output::over_budget`; left out when the fetch
+    /// Board's code, such as `board::query::timeout`, or compliance-site's own,
+    /// such as `compliance-site::output::over_budget`; left out when the fetch
     /// read the report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
@@ -192,14 +198,35 @@ pub(crate) fn read(path: &Path, expected: &str) -> Result<Option<Record>, Unread
 /// run's `url` does not start with [`RUN_URL_PREFIX`].
 pub(crate) fn parse(bytes: &[u8], expected: &str) -> Result<Record, Unread> {
     let head: Option<Head> = serde_json::from_slice(bytes).ok();
-    let record = if head.and_then(|head| head.schema).as_deref() == Some(BOARD_SCHEMA) {
-        let record: BoardFetchRecord = typed(bytes)?;
-        check_repository(&record.repository, expected)?;
-        Record::from(record)
+    match head.and_then(|head| head.schema).as_deref() {
+        Some(BOARD_SCHEMA) => {
+            let record: BoardFetchRecord = typed(bytes)?;
+            check_repository(&record.repository, expected)?;
+            Ok(Record::from(record))
+        }
+        // A record without a readable `schema` fails in `parse_runs` at the
+        // field that is missing or of the wrong type.
+        Some(SCHEMA) | None => Ok(Record::Runs(Box::new(parse_runs(bytes, expected)?))),
+        Some(other) => Err(unknown_schema(other)),
+    }
+}
+
+/// Refuses a record whose `schema` is `other`. A record that compliance-site
+/// 0.1.0 wrote names the fetch that writes it again under the new id.
+fn unknown_schema(other: &str) -> Unread {
+    let message = if SCHEMAS_0_1_0.contains(&other) {
+        format!(
+            "the fetch record's schema is {other}, which compliance-site 0.1.0 wrote; compliance-site reads {SCHEMA} or {BOARD_SCHEMA}, so run compliance-site fetch again"
+        )
     } else {
-        Record::Runs(Box::new(parse_runs(bytes, expected)?))
+        format!(
+            "the fetch record's schema is {other}, and compliance-site reads {SCHEMA} or {BOARD_SCHEMA}"
+        )
     };
-    Ok(record)
+    Unread::Invalid {
+        field: Some("schema".to_owned()),
+        message,
+    }
 }
 
 /// Reads `bytes` as `T`, or says which field is wrong.
@@ -231,15 +258,6 @@ fn check_repository(repository: &str, expected: &str) -> Result<(), Unread> {
 /// Reads a record of GitHub runs of the repository `expected` from `bytes`.
 fn parse_runs(bytes: &[u8], expected: &str) -> Result<FetchRecord, Unread> {
     let record: FetchRecord = typed(bytes)?;
-    if record.schema != SCHEMA {
-        return Err(Unread::Invalid {
-            field: Some("schema".to_owned()),
-            message: format!(
-                "the fetch record's schema is {}, and flightdeck reads {SCHEMA} or {BOARD_SCHEMA}",
-                record.schema
-            ),
-        });
-    }
     check_repository(&record.repository, expected)?;
     for (field, run) in [
         ("newest_run.url", record.newest_run.as_ref()),

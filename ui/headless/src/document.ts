@@ -1,6 +1,6 @@
-// The `flightdeck/compliance/v1` document that `flightdeck compliance build`
+// The `compliance-site/compliance/v1` document that `compliance-site build`
 // writes to compliance.json, as the zod schemas and the types they parse to.
-// The schemas are generated from the JSON Schema that flightdeck publishes
+// The schemas are generated from the JSON Schema that compliance-site publishes
 // (api/generated/compliance.ts), so the Rust types stay their one home. A
 // field the build adds later is dropped here until the pages read it.
 import {
@@ -124,7 +124,7 @@ export class InvalidDocument extends Error {
 /**
  * Returns the document that `json`, the parsed compliance.json, holds. It
  * throws InvalidDocument, with the zod error as its cause, when the schema
- * is not `flightdeck/compliance/v1` or a field does not parse, so a page
+ * is not `compliance-site/compliance/v1` or a field does not parse, so a page
  * never renders half a document.
  */
 export function parseDocument(json: unknown): ComplianceDocument {

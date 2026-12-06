@@ -19,7 +19,7 @@ const grouped = pageWith(groupedSampleJson());
 const degraded = pageWith(degradedSampleJson());
 
 /** The stored view's key for the grouped sample's imposed set. */
-const VIEW_KEY = `flightdeck.compliance.view.${GROUPED_SET}`;
+const VIEW_KEY = `compliance-site.view.${GROUPED_SET}`;
 
 /** The nine repositories artboard 66 leaves off the page, by their full names. */
 const OFF = OTHERS.map((name) => `crumbkit/${name}`);
@@ -508,7 +508,7 @@ test("a column whose newest report cannot be read says no report and stays, and 
   await expect(budgets.locator(".cs-chip")).toHaveText(["failing", "no report"]);
   await expect(rustCode.locator(".cs-chip").last()).toHaveText("no report");
   await expect(matrix(page)).toContainText(
-    "crumbkit/service-contracts: the newest report could not be read (flightdeck::compliance::invalid_report at rows[4].result). It stays on this page for your next visit until you remove it.",
+    "crumbkit/service-contracts: the newest report could not be read (compliance-site::compliance::invalid_report at rows[4].result). It stays on this page for your next visit until you remove it.",
   );
 });
 

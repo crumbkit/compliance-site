@@ -9,9 +9,10 @@
 //! The types copy only the fields the build uses. A field of the wrong type
 //! fails the report, and [`read`] names the field's path. A rule's `result`
 //! that v3 does not list, which a later Board may add in place, reads as
-//! unknown and never fails the report. Two lists come from Board's contains
-//! checker, a rule's `lacking` and the `lacking` counts, which a Board on
-//! main before that checker leaves out; they read as empty and 0.
+//! unknown and never fails the report. A rule's `lacking` list and the
+//! `lacking` counts come from Board's contains checker, and a Board before
+//! that checker leaves them out; they then read as null, so the document
+//! says that no expression was checked.
 
 pub(crate) mod facts;
 
@@ -172,10 +173,10 @@ pub(crate) struct RuleRow {
     pub(crate) broken_links: Vec<BrokenLink>,
     /// The repository, when an exists or contains rule found no file there.
     pub(crate) missing: Vec<String>,
-    /// Each expression of a contains rule that its files lack; empty from a
-    /// Board on main before the contains checker.
+    /// Each expression of a contains rule that its files lack; `None` when a
+    /// Board before the contains checker left the list out.
     #[serde(default)]
-    pub(crate) lacking: Vec<Lack>,
+    pub(crate) lacking: Option<Vec<Lack>>,
     /// How many items each list left out.
     pub(crate) omitted: OmittedRead,
     /// What a zero rule's suite's latest run reported, or null.
@@ -185,7 +186,7 @@ pub(crate) struct RuleRow {
 impl RuleRow {
     /// Returns the facts a cell copies. A finding keeps its text only when
     /// the rule's checker quotes `pattern`. Board's `match-only` hides only
-    /// the expression and still quotes what matched; Flightdeck drops the
+    /// the expression and still quotes what matched; compliance-site drops the
     /// matched text too, as its own policy, so the document never holds it.
     pub(crate) fn facts(&self) -> RuleFacts {
         let quotes = self
@@ -469,7 +470,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
         _ => Err(Unread::Invalid {
             field: Some("$type".to_owned()),
             message: format!(
-                "$type is {}, and flightdeck reads {REPORT_TYPE}",
+                "$type is {}, and compliance-site reads {REPORT_TYPE}",
                 head.kind
                     .map_or_else(|| "missing".to_owned(), |kind| kind.to_string())
             ),
@@ -499,6 +500,6 @@ pub(crate) fn older_message(found: &str, board_version: Option<&str>) -> String 
         |version| format!("Board {version}"),
     );
     format!(
-        "the report is {found} from {from}, and flightdeck reads {REPORT_TYPE}; Board {FIRST_V3_BOARD} is the first release to write {REPORT_TYPE}; run a Board that writes {REPORT_TYPE} where the report is made"
+        "the report is {found} from {from}, and compliance-site reads {REPORT_TYPE}; Board {FIRST_V3_BOARD} is the first release to write {REPORT_TYPE}; run a Board that writes {REPORT_TYPE} where the report is made"
     )
 }

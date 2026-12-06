@@ -6,7 +6,7 @@
 //!
 //! [`build`] reads the config, then the report of each repository at
 //! `<reports>/<owner>/<repo>.json` and the fetch record beside it, when
-//! there is one, and returns the `flightdeck/compliance/v1` document. A
+//! there is one, and returns the `compliance-site/compliance/v1` document. A
 //! missing or invalid report gives its column a code, and the other columns
 //! still render. With `--out`,
 //! [`write_out`] writes the document to `<out>/compliance.json` through a
@@ -17,7 +17,7 @@
 //! build and the fetch read with `board get` from the board that
 //! `COMPLIANCE_SITE_BOARD` names, or the personal board. A config read from a
 //! file needs no Board, network or token. A config record's `path` sources
-//! and `board` directories are read from the directory flightdeck started
+//! and `board` directories are read from the directory compliance-site started
 //! in, because a record has no directory of its own.
 
 mod config;
@@ -60,36 +60,36 @@ pub use self::report::{
 pub use self::state::CellState;
 
 /// The code of a config that cannot be read or used.
-pub const CONFIG_INVALID: Code = Code::from_spelling("flightdeck::compliance::config_invalid");
+pub const CONFIG_INVALID: Code = Code::from_spelling("compliance-site::compliance::config_invalid");
 
 /// The code of a config whose `[imposed] trial` is not a folder under its
 /// `[imposed] root`.
 pub const TRIAL_OUTSIDE_ROOT: Code =
-    Code::from_spelling("flightdeck::compliance::trial_outside_root");
+    Code::from_spelling("compliance-site::compliance::trial_outside_root");
 
 /// The code of a config whose `[matrix] one_row` names a group that no
 /// report carries.
-pub const GROUP_UNKNOWN: Code = Code::from_spelling("flightdeck::compliance::group_unknown");
+pub const GROUP_UNKNOWN: Code = Code::from_spelling("compliance-site::compliance::group_unknown");
 
 /// The code of a config whose `[matrix] one_row` names two groups that share
 /// a rule.
-pub const GROUP_OVERLAP: Code = Code::from_spelling("flightdeck::compliance::group_overlap");
+pub const GROUP_OVERLAP: Code = Code::from_spelling("compliance-site::compliance::group_overlap");
 
 /// The code of an `--out` directory that the document cannot be written
 /// into.
-pub const OUT_FAILED: Code = Code::from_spelling("flightdeck::compliance::out_failed");
+pub const OUT_FAILED: Code = Code::from_spelling("compliance-site::compliance::out_failed");
 
 /// The code of a binary whose embedded page has no place for the
 /// document, so `--out` writes only `compliance.json`.
-pub const NO_PAGE: Code = Code::from_spelling("flightdeck::compliance::no_page");
+pub const NO_PAGE: Code = Code::from_spelling("compliance-site::compliance::no_page");
 
 /// The code of a config record that the board does not hold, or that Board
 /// refused to read.
-pub const NO_CONFIG: Code = Code::from_spelling("flightdeck::compliance::no_config");
+pub const NO_CONFIG: Code = Code::from_spelling("compliance-site::compliance::no_config");
 
 /// The code of a config record, or a `board` source, whose Board cannot be
 /// found or started.
-pub const NO_BOARD: Code = Code::from_spelling("flightdeck::compliance::no_board");
+pub const NO_BOARD: Code = Code::from_spelling("compliance-site::compliance::no_board");
 
 /// The prefix of `--config` that names a record in the board.
 pub const BOARD_CONFIG_PREFIX: &str = "board:";
@@ -99,7 +99,7 @@ pub const OUT_FILE: &str = "compliance.json";
 
 /// The document that `compliance-site build` prints.
 pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Document::new(
-    "flightdeck",
+    "compliance-site",
     "compliance",
     1,
     "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
@@ -108,8 +108,8 @@ pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Documen
 /// The config file that `compliance-site build --config` reads.
 pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
     Document::<config::ConfigFile>::new(
-        "flightdeck",
-        "compliance-config",
+        "compliance-site",
+        "config",
         1,
         "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.",
     ),
@@ -153,6 +153,18 @@ pub enum ComplianceError {
     ConfigInvalid {
         /// The line, from 1, or `None` when the problem has no place.
         line: Option<usize>,
+        /// What is wrong.
+        message: String,
+    },
+    /// The config names the id that compliance-site 0.1.0 read.
+    #[failure(
+        code = CONFIG_INVALID,
+        hint = "write schema = \"compliance-site/config/v1\" at the line named, then run the command again; nothing was written",
+        field(line = u64::try_from(*line).unwrap_or(u64::MAX)),
+    )]
+    ConfigOldSchema {
+        /// The line of `schema`, from 1.
+        line: usize,
         /// What is wrong.
         message: String,
     },
@@ -207,7 +219,7 @@ pub enum ComplianceError {
     /// only `compliance.json` was written.
     #[failure(
         code = NO_PAGE,
-        hint = "run `pnpm run build` in ui/, which writes the page with its marker, then build flightdeck again; compliance.json was written",
+        hint = "run `pnpm run build` in ui/, which writes the page with its marker, then build compliance-site again; compliance.json was written",
     )]
     NoPage,
     /// The board does not hold the config record, or Board refused to read
@@ -252,6 +264,9 @@ impl fmt::Display for ComplianceError {
                 line: Some(line),
                 message,
             } => write!(f, "the config is invalid at line {line}: {message}"),
+            Self::ConfigOldSchema { line, message } => {
+                write!(f, "the config is invalid at line {line}: {message}")
+            }
             Self::ConfigInvalid {
                 line: None,
                 message,
@@ -283,7 +298,7 @@ impl fmt::Display for ComplianceError {
             Self::OutFailed { message } => write!(f, "cannot write the site: {message}"),
             Self::NoPage => write!(
                 f,
-                "the page embedded in flightdeck has no place for the document, so only {OUT_FILE} was written"
+                "the page embedded in compliance-site has no place for the document, so only {OUT_FILE} was written"
             ),
             Self::NoGh { message } => write!(f, "gh does not start: {message}"),
             Self::NoConfig { message, .. } => f.write_str(message),
@@ -294,7 +309,7 @@ impl fmt::Display for ComplianceError {
 
 impl std::error::Error for ComplianceError {}
 
-/// Returns the digest of the name of the machine flightdeck runs on, which
+/// Returns the digest of the name of the machine compliance-site runs on, which
 /// a board fetch records and a build compares with its own, or `None` when
 /// the name cannot be read. The digest keeps the name, which often holds
 /// its owner's name, out of the reports directory.

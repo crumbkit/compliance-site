@@ -2,12 +2,12 @@
 // rule lives in the page address. Choosing a rule moves focus to its detail,
 // so a keyboard or screen reader user lands on what they opened.
 
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import {
   type RepositoryView,
   repositoryAddress,
   repositoryView,
-} from "@crumbkit/flightdeck-headless/repository";
+} from "@crumbkit/compliance-headless/repository";
 import { type AddressSource, useAddressState } from "@crumbkit/ui/react";
 import { type RefCallback, useCallback, useEffect, useId, useMemo, useRef } from "react";
 

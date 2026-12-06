@@ -1,5 +1,5 @@
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import type { ComplianceSource } from "@crumbkit/compliance-headless/source";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -70,7 +70,7 @@ describe("the Compliance site", () => {
     const page = document.implementation.createHTMLDocument("empty");
     const { container } = render(<Site source={inlineSource(page)} />);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/^flightdeck::compliance::no_document: /);
+    expect(alert.textContent).toMatch(/^compliance-site::compliance::no_document: /);
     expect(container.children).toHaveLength(1);
   });
 
@@ -83,7 +83,7 @@ describe("the Compliance site", () => {
     const { container } = render(<Site source={sourceOf(broken)} />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(
-      /^flightdeck::compliance::invalid_document: data\.rows\.0\.section/,
+      /^compliance-site::compliance::invalid_document: data\.rows\.0\.section/,
     );
     expect(container.querySelectorAll("table")).toHaveLength(0);
   });
@@ -438,7 +438,7 @@ describe("a document with a refused report and an unknown checker", () => {
     const head = within(matrix()).getByRole("link", { name: /^legacy-cron, invalid report/ });
     expect(present(head.closest("th") ?? undefined)).toHaveTextContent("invalid_report");
     const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
-    expect(missing).toHaveTextContent("flightdeck::compliance::invalid_report");
+    expect(missing).toHaveTextContent("compliance-site::compliance::invalid_report");
     const row = within(matrix())
       .getAllByRole("row")
       .find((each) => each.textContent?.includes("Python file stays"));
@@ -724,7 +724,7 @@ describe("the tiles' counts while a tile narrows the matrix", () => {
     await drawAt("#/");
     const before = Number(tileCount(/^Failing/));
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] }),
     );
     cleanup();
@@ -850,7 +850,7 @@ describe("Add repository's options (artboard 67)", () => {
 
   it("tints every cell of the column it adds, as artboard 68 does", async () => {
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
     );
     const user = userEvent.setup();
@@ -868,7 +868,7 @@ describe("Add repository's options (artboard 67)", () => {
 
   it("says when each option's report was read, and at which commit", async () => {
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
     );
     const user = userEvent.setup();
@@ -888,7 +888,7 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     hidden: readonly string[] = [],
   ) {
     window.localStorage.setItem(
-      `flightdeck.compliance.view.${GROUPED_SET}`,
+      `compliance-site.view.${GROUPED_SET}`,
       JSON.stringify({ v: 1, removed, hidden }),
     );
     return drawAt("#/", groupedSampleJson());
@@ -1023,7 +1023,7 @@ describe("the lists over the repositories the reader keeps", () => {
   /** Draws the sample with `removed` stored as the reader's choice. */
   async function drawWithout(removed: readonly string[]) {
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed, hidden: [] }),
     );
     return drawAt("#/");

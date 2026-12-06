@@ -1,6 +1,6 @@
 # The config of the compliance build's tests. The reports under reports/
 # come from tests/fixtures/board/make-reports.sh; owner/gone has none.
-schema = "flightdeck/compliance-config/v1"
+schema = "compliance-site/config/v1"
 title = "Compliance"
 stale_after_days = 7
 

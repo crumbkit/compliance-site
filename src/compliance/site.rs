@@ -18,7 +18,7 @@ pub const FLARE_CAP: u64 = 4 * 1024 * 1024;
 /// build still succeeds; the text output's note and the JSON output's
 /// `site.warnings` carry it.
 pub const OVER_FLARE_CAP: crumbkit::Code =
-    crumbkit::Code::from_spelling("flightdeck::compliance::over_flare_cap");
+    crumbkit::Code::from_spelling("compliance-site::compliance::over_flare_cap");
 
 /// The comment in the built page that the document replaces.
 pub const MARKER: &str = "<!--flightdeck:compliance-document-->";

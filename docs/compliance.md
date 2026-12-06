@@ -18,7 +18,7 @@
     `https://github.com/`, and the build reads a record holding such an
     address as `invalid_report`.
   - It writes the report to `<DIR>/<owner>/<repo>.json`, and a
-    `flightdeck/compliance-fetch/v1` record to
+    `compliance-site/fetch/v1` record to
     `<DIR>/<owner>/<repo>.fetch.json`. The record names the newest run,
     the run the report came from, and the commits on the branch since the
     report's commit, which `gh api .../compare` counts.
@@ -42,24 +42,24 @@
   directory, and `path` is the board path, `/` for the board itself when
   left out. `src/spawn/board/report.rs` states the run's limits.
   - A board source with no `board`, or a `path` that does not start with
-    `/`, fails the whole config with `flightdeck::compliance::config_invalid`
+    `/`, fails the whole config with `compliance-site::compliance::config_invalid`
     and the repository's line, so the build fails too.
   - On success, when the output is a JSON object whose `$type` starts with
     `rules/report/`, it writes the report and a
-    `flightdeck/compliance-board-fetch/v1` record beside it with no code
+    `compliance-site/board-fetch/v1` record beside it with no code
     and `host_digest`, the first 16 hex digits of the SHA-256 of the name
     of the machine it ran on, so the name itself never reaches the reports
     directory. The row reads `reported`. When that record cannot be
     written, the fetch removes any older record, so an earlier refusal
     does not sit beside the new report.
   - On any failure it keeps the older report and writes a
-    `flightdeck/compliance-board-fetch/v1` record beside it, with the code
+    `compliance-site/board-fetch/v1` record beside it, with the code
     and the time, and `report_host_digest`, the machine that read the kept
     report, from the record it replaces. A Board that does not start fails the row with
-    `flightdeck::compliance::no_board`; a run that times out, prints no
+    `compliance-site::compliance::no_board`; a run that times out, prints no
     rules report, or refuses with no `code:` line with
-    `flightdeck::compliance::board_failed`; a report over 16 MiB with
-    `flightdeck::output::over_budget`; and any other refusal with Board's
+    `compliance-site::compliance::board_failed`; a report over 16 MiB with
+    `compliance-site::output::over_budget`; and any other refusal with Board's
     code. When the record cannot be written, it removes the older report,
     so the build reads no report. When the owner's directory cannot be
     written at all, neither can happen: the row fails with both messages
@@ -72,17 +72,20 @@
   config is invalid when one is absolute or holds `..`, because a record is
   shared. Only a config record reads `COMPLIANCE_SITE_*` variables for the
   build. A path
-  that is not in the board fails with `flightdeck::compliance::no_config`,
-  and a Board that does not start with `flightdeck::compliance::no_board`.
+  that is not in the board fails with `compliance-site::compliance::no_config`,
+  and a Board that does not start with `compliance-site::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,
   because the report of the second is the record of the first.
 - It prints one row per repository, with the failed rows first. A failed
   row makes the command exit with 1. When any source is `github-artifact`
   and `gh` does not start, the command fails with
-  `flightdeck::compliance::no_gh` and writes nothing.
+  `compliance-site::compliance::no_gh` and writes nothing.
 - A source may set `every_hours`, how often its controls job runs. The
   pages use it in sentences such as "Its controls job runs daily".
 - The build reads each record beside its report:
+  - A record written by compliance-site 0.1.0 names an old id, such as
+    `flightdeck/compliance-fetch/v1`, and makes its repository read
+    `invalid_report`; a new fetch writes the record under the new id.
   - A record whose newest run uploaded no report makes the repository read
     `no_report`. Its cells read `no_report` where the earlier run's report
     held the rule, so the Rules page counts those rules as stale.
@@ -126,9 +129,9 @@
   Board's schema asks of a reader.
 - A pattern finding keeps its matched text only when the rule's checker
   quotes `pattern`. Board's `match-only` hides only the expression and
-  still quotes what matched. Flightdeck drops the matched text of a rule
-  that quotes `match-only` or names no quote as its own policy, and keeps
-  the file and line, so the page never shows that text.
+  still quotes what matched. compliance-site drops the matched text of a
+  rule that quotes `match-only` or names no quote as its own policy, and
+  keeps the file and line, so the page never shows that text.
 - A pattern, doc-tree, exists or contains rule from a v3 report that
   reaches a file is a measured rule, whichever column comes first. One
   whose only target is `body` stays a written rule.
@@ -138,21 +141,26 @@
   and `url`. Each cell's facts gain `pins`, every version a version rule
   found, passing or not, with its file and line. Each refusal keeps its
   `severity`. Each group's `counts` gain `matched`, `unlinked`, `missing`
-  and `lacking`; a report from a Board before the contains checker gives
-  `lacking` as 0.
+  and `lacking`. A report from a Board before the contains checker leaves
+  `lacking` out, and the document then writes null for a group's
+  `counts.lacking`, a rule's `lacking` list and its `omitted.lacking`.
 - Two reports can give one rule different `targets`, `judged_by` or
   `owed_by`, such as reports made on different commits of the imposed set.
   The report of the first repository by name decides. Only a report whose
   cells the page draws takes part, so a report from a run older than the
   newest run does not. A null decides like any value, so a later report
   that names a suite or a record raises the warning. The build still
-  succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
+  succeeds, and writes a `compliance-site::compliance::reports_disagree` entry
   in the document's `warnings`, naming the rule, the field and both
   reports. The text output prints each one as a `Warning` line on standard
   error.
 - The Compliance page captions a failing v3 cell under its chip: "2
   matches", "missing", "3 unlinked", "1 over level", "1 too deep" or "2
   lacking". A key under the matrix says what each caption it draws means.
+  A contains rule that is current in a report that left `lacking` out says
+  "not checked" under its chip and in a group cell's panel, because Board
+  did not check its expressions, and the Rules page names those
+  repositories, as "billing-worker: not checked".
   The Failing and Trial lists give the sentence behind it, such as the
   first match's file and line, or a doc and its level's budget. An exists
   rule's sentence names no path, because a v3 report does not name the
@@ -174,7 +182,7 @@
 - The config's `[imposed]` table may name the folder as `trial`. When it
   is left out, the folder is `<root>/imposed/trial`, such as
   `/rules/imposed/trial`. A `trial` that is not a folder under `root` fails
-  the build with `flightdeck::compliance::trial_outside_root` and the
+  the build with `compliance-site::compliance::trial_outside_root` and the
   line of the key, and nothing is written.
 - An imposed rule whose path is under the folder is a trial row, and the
   document gives it `trial: true`. A repository's own rule at such a path
@@ -226,16 +234,16 @@
     rules as one row.
 - The build checks the table before it writes anything:
   - A `one_row` group that no report carries, neither in its `groups` nor
-    in a rule's `groups`, fails with `flightdeck::compliance::group_unknown`
+    in a rule's `groups`, fails with `compliance-site::compliance::group_unknown`
     and the line that names it. When a configured repository sent a report
     the build cannot read, such as a rules/report/v1 report or one that is
     not JSON, that report may carry the group, so the build writes the page
     and names that report instead.
   - An imposed rule in two `one_row` groups fails with
-    `flightdeck::compliance::group_overlap`, naming the rule and both
+    `compliance-site::compliance::group_overlap`, naming the rule and both
     groups.
   - Any other `written` word fails with
-    `flightdeck::compliance::config_invalid`, naming `[matrix] written`.
+    `compliance-site::compliance::config_invalid`, naming `[matrix] written`.
 - The document gains `joined`, one entry per joined row: the group's path
   and title, `by` (`one_row` or `written`), the matrix section of its first
   member, its members' ids, and one cell per repository. A cell's `state`
@@ -253,7 +261,7 @@
 
 `compliance-site build --out <DIR>` writes two files:
 
-- `compliance.json`: the `flightdeck/compliance/v1` document.
+- `compliance.json`: the `compliance-site/compliance/v1` document.
 - `compliance.html`: one page that draws that document with no server.
 
 ## The page
@@ -341,7 +349,7 @@
   address, as `#/?removed=owner%2Fa,owner%2Fb&hidden=suites,written`, so a
   reload, a bookmark or a link keeps them in every browser. It also keeps
   them in the browser's `localStorage`, under
-  `flightdeck.compliance.view.<imposed set name>`, as
+  `compliance-site.view.<imposed set name>`, as
   `{"v":1,"removed":[...],"hidden":[...]}`, for a visit that opens the page
   with no view in its address; the page then writes the stored view into
   the address. A view in the address wins over the stored one, and the
@@ -349,14 +357,17 @@
   does not decode, an empty name or an unknown category is ignored whole,
   as is a stored value that fails its shape. A removed repository the
   config no longer lists is dropped, and a repository the config adds later
-  shows. A browser that refuses storage, such as a private window or a
+  shows. A view that compliance-site 0.1.0 stored under
+  `flightdeck.compliance.view.<imposed set name>` moves to the new key on
+  the first visit, unless the new key already holds one, and the old key is
+  removed. A browser that refuses storage, such as a private window or a
   Flare share's frame, keeps the choices in the address only, and the page
   says "Not kept: this browser does not let the page store it".
 - The page follows the system's light or dark appearance.
 - Links to the build run and to each report's GitHub Actions run open in
   a new tab. The page itself makes no request for them.
 - When the document is missing or does not match the schema, the page draws
-  one line: `flightdeck::compliance::<code>: <message>`. The codes are
+  one line: `compliance-site::compliance::<code>: <message>`. The codes are
   `no_document`, `invalid_document` and `source_failed`.
 
 ## Building it
@@ -364,13 +375,13 @@
 - The page's source is `ui/compliance.html` and `ui/src/compliance-site/`.
 - `pnpm run build` in `ui/` writes `ui/dist/compliance.html`, which the
   binary embeds. Its words and views come from
-  `@crumbkit/flightdeck-headless` and `@crumbkit/flightdeck-react`
+  `@crumbkit/compliance-headless` and `@crumbkit/compliance-react`
   ([packages.md](packages.md)).
 - `compliance build --out` puts the document in the embedded page, in a
   `<script type="application/json" id="compliance-document">` element, with
   every `<` written as `\u003c`.
 - When the embedded page has no marker for the document, the command fails
-  with `flightdeck::compliance::no_page` after it writes `compliance.json`.
+  with `compliance-site::compliance::no_page` after it writes `compliance.json`.
 - With `--json`, the printed document's `site` names both files, the page's
   size and the codes of any warnings about the page.
 
@@ -378,7 +389,7 @@
 
 - Flare, the host that shares one HTML file, takes a file up to 4 MiB.
 - When `compliance.html` is over 4 MiB, the command reports the warning
-  `flightdeck::compliance::over_flare_cap` in its text output's note and in
+  `compliance-site::compliance::over_flare_cap` in its text output's note and in
   `site.warnings`, and the warning leaves the exit code at 0.
 - compliance-site prints at most 1 MiB on standard output. A document too large
   to print, which every document in a page over 4 MiB is in `--json`, fails

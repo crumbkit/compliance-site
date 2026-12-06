@@ -2,14 +2,14 @@
 // control live in the page address. Following a control to another group
 // it is in opens that group with the control marked, and moves focus to it.
 
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import {
   type GroupEntry,
   type GroupsView,
   groupsAddress,
   groupsView,
   type MemberEntry,
-} from "@crumbkit/flightdeck-headless/groups";
+} from "@crumbkit/compliance-headless/groups";
 import { type AddressSource, useAddressState } from "@crumbkit/ui/react";
 import { type RefCallback, useCallback, useEffect, useId, useMemo, useRef } from "react";
 

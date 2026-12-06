@@ -4,10 +4,10 @@
 import type { CellState, Checker, ReportState } from "./document.ts";
 
 /** The code of a column whose repository has no report file. */
-export const NO_REPORT = "flightdeck::compliance::no_report";
+export const NO_REPORT = "compliance-site::compliance::no_report";
 
 /** The code of a column whose report file is not a report the build reads. */
-export const INVALID_REPORT = "flightdeck::compliance::invalid_report";
+export const INVALID_REPORT = "compliance-site::compliance::invalid_report";
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
