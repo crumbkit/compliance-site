@@ -12,7 +12,14 @@
 import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import { CATEGORIES, type Category } from "@crumbkit/compliance-headless/shown";
 import { useEffect, useState } from "react";
-import { type ComplianceView, canKeepView, clearView, readView, writeView } from "@/storage";
+import {
+  type ComplianceView,
+  canKeepView,
+  clearView,
+  forgetOldView,
+  readView,
+  writeView,
+} from "@/storage";
 
 /** What the page says about where the choices are kept. */
 export const KEPT = "Kept for your next visit.";
@@ -153,6 +160,7 @@ export function useStoredView(document: ComplianceDocument, place: ViewPlace) {
     if (!inAddress && !isWhole(view)) navigate(address, { replace: true });
   }, [set, address, inAddress]);
   const change = (next: ComplianceView) => {
+    if (isWhole(next)) forgetOldView(set);
     setStored(next);
     navigate(viewAddress.format(next));
   };

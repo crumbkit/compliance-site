@@ -8,7 +8,8 @@ import { z } from "@/api/zod";
 // some private windows and a Flare share's frame do, gives the whole page,
 // and a view lasts only for the visit. compliance-site 0.1.0 kept the view
 // under a flightdeck key, which the first read moves to the new key and
-// removes.
+// removes. A page opened at an address that names a view does not read, so
+// a reader who goes back to the whole page removes the old key as well.
 
 /** The Compliance page's view key for the imposed set `set`. */
 function viewKey(set: string): string {
@@ -111,7 +112,22 @@ export function canKeepView(): boolean {
   }
 }
 
-/** Forgets the stored view of the imposed set `set`, as Reset does. */
+/**
+ * Forgets the view that compliance-site 0.1.0 kept for the imposed set `set`.
+ * Only a reader's own change to the whole page calls this: a page can also
+ * show the whole matrix because the move was refused, and a later visit then
+ * still needs the old view.
+ */
+export function forgetOldView(set: string): void {
+  try {
+    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
+    localStorage.removeItem(oldViewKey(set));
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+/** Removes the view stored under the new key for the imposed set `set`, when the page shows the whole matrix. */
 export function clearView(set: string): void {
   try {
     // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)

@@ -359,8 +359,9 @@
   config no longer lists is dropped, and a repository the config adds later
   shows. A view that compliance-site 0.1.0 stored under
   `flightdeck.compliance.view.<imposed set name>` moves to the new key on
-  the first visit, unless the new key already holds one, and the old key is
-  removed. A browser that refuses storage, such as a private window or a
+  the first visit with no view in the address, unless the new key already
+  holds one, and the old key is removed. Reset also removes the old key. A
+  browser that refuses storage, such as a private window or a
   Flare share's frame, keeps the choices in the address only, and the page
   says "Not kept: this browser does not let the page store it".
 - The page follows the system's light or dark appearance.
