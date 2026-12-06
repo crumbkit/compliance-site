@@ -1,6 +1,7 @@
 //! Unit tests of the imposed set's commit: `--rules-commit` names it, and
 //! without the flag the newest readable report on the config's imposed set
-//! names it, so each report on another commit reads behind.
+//! names it, so each report on another commit reads behind. A report that
+//! names no commit reads neither behind nor current.
 
 use serde_json::{Value, json};
 
@@ -95,6 +96,46 @@ fn rules_commit_names_the_commit_from_the_flag() {
     assert_eq!(document.imposed.commit, Some(older()));
     assert_eq!(document.imposed.commit_from, Some(CommitFrom::Flag));
     assert_eq!(behind(&document), [Some(false), Some(true)]);
+}
+
+#[test]
+fn a_report_that_names_no_commit_has_a_null_behind_with_and_without_rules_commit() {
+    let mut app = value(APP);
+    app["board"]["rules_commit"] = Value::Null;
+    let api = on_commit(API, &newer(), 2);
+    let document = of_two(&app, &api, &at_hours(3));
+    assert_eq!(document.imposed.commit, Some(newer()));
+    assert_eq!(
+        behind(&document),
+        [None, Some(false)],
+        "the twin that names the commit reads it"
+    );
+    for (flag, api_behind) in [(newer(), false), (older(), true)] {
+        let inputs = Inputs {
+            rules_commit: Some(flag),
+            ..at_hours(3)
+        };
+        assert_eq!(
+            behind(&of_two(&app, &api, &inputs)),
+            [None, Some(api_behind)]
+        );
+    }
+}
+
+#[test]
+fn a_report_that_names_no_commit_counts_no_drift_for_it_and_one_on_another_commit_counts_one() {
+    let mut unnamed = value(APP);
+    unnamed["board"]["rules_commit"] = Value::Null;
+    let other = on_commit(APP, &older(), 0);
+    let api = on_commit(API, &newer(), 2);
+    let count = |app: &Value| {
+        of_two(app, &api, &at_hours(3)).repositories[0]
+            .drift
+            .as_ref()
+            .unwrap()
+            .count()
+    };
+    assert_eq!(count(&other), count(&unnamed) + 1);
 }
 
 #[test]

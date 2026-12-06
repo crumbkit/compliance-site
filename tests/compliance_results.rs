@@ -1,7 +1,9 @@
-//! scripts/compliance-results.sh, which turns the `lane` job's result into
-//! the trew/results/v1 document that CI's `compliance` job reports with.
-//! Each crumbkit rule that the lane's Clippy and tests check takes the
-//! job's result, and the script refuses a command line it cannot judge.
+//! scripts/compliance-results.sh, which turns the results of CI's `lane`,
+//! `contract` and `ui` jobs into the trew/results/v1 document that CI's
+//! `compliance` job reports with. Each crumbkit rule that the `lane` job's
+//! Clippy and tests check takes that job's result, each case of the suite
+//! `gates` takes its own job's, and the script refuses a command line it
+//! cannot judge.
 
 #![cfg(test)]
 // The script is a POSIX shell script, which CI runs on Linux, so the tests
@@ -28,18 +30,26 @@ const LANE_RULES: [&str; 6] = [
     "crumbkit/KIT-PROC-1",
 ];
 
+/// The jobs whose results the script takes, each a case of the suite
+/// `gates`, in the order the script prints them.
+const JOBS: [&str; 3] = ["lane", "contract", "ui"];
+
+/// A command line on which each job succeeded.
+const PASSED: [&str; 3] = ["lane=success", "contract=success", "ui=success"];
+
 /// The repository's root.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
 }
 
-/// Runs the script with `args`. `result_lane` is set in its environment,
-/// which the script ignores, so only the arguments give a lane's result.
+/// Runs the script with `args`. A `result_<job>` is set in its environment
+/// for each job, which the script ignores, so only the arguments give a
+/// job's result.
 fn script(args: &[&str]) -> Output {
     Command::new("sh")
         .arg(root().join("scripts/compliance-results.sh"))
         .args(args)
-        .env("result_lane", "success")
+        .envs(JOBS.map(|job| (format!("result_{job}"), "success")))
         .output()
         .unwrap()
 }
@@ -63,68 +73,199 @@ fn assert_refused(args: &[&str]) {
     assert!(stderr.starts_with("compliance-results: "), "{stderr}");
 }
 
-/// Returns the ids of the rules the document judges, in order.
-fn ids(document: &Value) -> Vec<&str> {
+/// Returns the entries of `document` whose id starts with `prefix`, in
+/// order.
+fn entries<'a>(document: &'a Value, prefix: &str) -> Vec<&'a Value> {
     document["rules"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|entry| entry["id"].as_str().unwrap())
+        .filter(|entry| entry["id"].as_str().unwrap().starts_with(prefix))
         .collect()
+}
+
+/// Returns the ids of the entries of `document` that start with `prefix`,
+/// in order.
+fn ids(document: &Value, prefix: &str) -> Vec<String> {
+    entries(document, prefix)
+        .iter()
+        .map(|entry| entry["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// Asserts that `entry` says what a job that finished with `result` gives.
+fn assert_judged(entry: &Value, result: &str) {
+    let (expected, code) = match result {
+        "success" => ("pass", None),
+        "failure" => ("fail", None),
+        "cancelled" => ("not_run", Some("trew::lanes::cancelled")),
+        "skipped" => ("not_run", Some("trew::lanes::skipped")),
+        other => panic!("no job finishes with {other}"),
+    };
+    assert_eq!(entry["result"], expected, "{result}: {entry}");
+    assert_eq!(
+        entry.get("code").and_then(Value::as_str),
+        code,
+        "{result}: {entry}"
+    );
+    assert_eq!(entry["message"].is_string(), code.is_some(), "{entry}");
+    assert_eq!(entry["output"].is_string(), result == "failure", "{entry}");
 }
 
 #[test]
 fn each_result_of_the_lane_job_judges_every_rule_it_checks() {
-    for (result, expected, code) in [
-        ("success", "pass", None),
-        ("failure", "fail", None),
-        ("cancelled", "not_run", Some("trew::lanes::cancelled")),
-        ("skipped", "not_run", Some("trew::lanes::skipped")),
-    ] {
-        let document = document_of(&[&format!("lane={result}")]);
+    for result in ["success", "failure", "cancelled", "skipped"] {
+        let document = document_of(&[&format!("lane={result}"), "contract=success", "ui=success"]);
         assert_eq!(document["schema"], "trew/results/v1", "{document}");
-        assert_eq!(ids(&document), LANE_RULES, "{document}");
-        for entry in document["rules"].as_array().unwrap() {
-            assert_eq!(entry["result"], expected, "{result}: {entry}");
-            match code {
-                Some(code) => {
-                    assert_eq!(entry["code"], code, "{result}: {entry}");
-                    assert!(entry["message"].is_string(), "{result}: {entry}");
-                }
-                None => assert!(entry.get("code").is_none(), "{result}: {entry}"),
-            }
-            if result == "failure" {
-                assert!(entry["output"].is_string(), "{entry}");
+        assert_eq!(ids(&document, "crumbkit/"), LANE_RULES, "{document}");
+        for entry in entries(&document, "crumbkit/") {
+            assert_judged(entry, result);
+        }
+    }
+}
+
+#[test]
+fn each_case_of_the_gates_suite_takes_its_own_jobs_result() {
+    for judged in JOBS {
+        for result in ["success", "failure", "cancelled", "skipped"] {
+            // The other two jobs finish otherwise, so a case that took
+            // another job's result would show.
+            let others = if result == "success" {
+                "failure"
+            } else {
+                "success"
+            };
+            let of = |job: &str| if job == judged { result } else { others };
+            let args = JOBS.map(|job| format!("{job}={}", of(job)));
+            let document = document_of(&args.each_ref().map(String::as_str));
+            let cases = entries(&document, "gates/");
+            assert_eq!(cases.len(), JOBS.len(), "{document}");
+            for (job, entry) in JOBS.iter().zip(cases) {
+                assert_eq!(entry["id"], format!("gates/{job}"));
+                assert_judged(entry, of(job));
             }
         }
     }
 }
 
 #[test]
-fn the_script_refuses_a_missing_lane_and_admits_its_twin_that_names_it() {
+fn the_jobs_order_on_the_command_line_does_not_change_the_document() {
+    assert_eq!(
+        document_of(&["ui=skipped", "lane=success", "contract=failure"]),
+        document_of(&["lane=success", "contract=failure", "ui=skipped"])
+    );
+}
+
+#[test]
+fn the_script_refuses_a_missing_job_and_admits_its_twin_that_names_each() {
     assert_refused(&[]);
-    document_of(&["lane=success"]);
+    for missing in 0..PASSED.len() {
+        let mut args = PASSED.to_vec();
+        args.remove(missing);
+        assert_refused(&args);
+    }
+    document_of(&PASSED);
 }
 
 #[test]
-fn the_script_refuses_a_repeated_lane_and_admits_each_lane_once() {
-    assert_refused(&["lane=success", "lane=success"]);
-    document_of(&["lane=success"]);
+fn the_script_refuses_a_repeated_job_and_admits_each_job_once() {
+    for repeated in PASSED {
+        let mut args = PASSED.to_vec();
+        args.push(repeated);
+        assert_refused(&args);
+    }
+    document_of(&PASSED);
 }
 
 #[test]
-fn the_script_refuses_an_unknown_lane_and_admits_a_known_one() {
-    assert_refused(&["contract=success"]);
-    assert_refused(&["lane=success", "contract=success"]);
-    document_of(&["lane=success"]);
+fn the_script_refuses_an_unknown_job_and_admits_the_known_ones() {
+    let mut args = PASSED.to_vec();
+    args.push("windows=success");
+    assert_refused(&args);
+    document_of(&PASSED);
 }
 
 #[test]
 fn the_script_refuses_an_unknown_result_and_admits_a_known_one() {
-    assert_refused(&["lane=passed"]);
-    assert_refused(&["lane="]);
-    assert_refused(&["lane"]);
-    document_of(&["lane=failure"]);
+    for ui in ["ui=passed", "ui=", "ui"] {
+        assert_refused(&["lane=success", "contract=success", ui]);
+    }
+    document_of(&["lane=success", "contract=success", "ui=failure"]);
+}
+
+/// Returns standards.toml.
+fn standards() -> toml::Table {
+    let text = std::fs::read_to_string(root().join("standards.toml")).unwrap();
+    toml::from_str(&text).unwrap()
+}
+
+/// Returns the lines of the job `job` in ci.yml, trimmed and without
+/// comments: the lines after its key, which is indented by two spaces, up
+/// to the next line indented by less than four.
+///
+/// This reads lines because compliance-site has no YAML parser among its
+/// dependencies. It misses a job key in quotes and any other indentation. A
+/// YAML dev-dependency replaces it once a test needs more of the file.
+fn job_lines(job: &str) -> Vec<String> {
+    let text = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+    let key = format!("  {job}:");
+    text.lines()
+        .skip_while(|line| *line != key)
+        .skip(1)
+        .take_while(|line| line.is_empty() || line.starts_with("    "))
+        .map(|line| line.trim().to_owned())
+        .filter(|line| !line.starts_with('#'))
+        .collect()
+}
+
+#[test]
+fn the_gates_suites_cases_are_the_jobs_that_the_script_judges_and_gate_and_results_need() {
+    let standards = standards();
+    let [suite] = standards["suite"].as_array().unwrap().as_slice() else {
+        panic!("one suite");
+    };
+    assert_eq!(suite["name"].as_str(), Some("gates"));
+    let cases: Vec<&str> = suite["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| case.as_str().unwrap())
+        .collect();
+    assert_eq!(cases, JOBS);
+    assert_eq!(
+        ids(&document_of(&PASSED), "gates/"),
+        JOBS.map(|job| format!("gates/{job}"))
+    );
+    let needs = format!("needs: [{}]", JOBS.join(", "));
+    for job in ["gate", "results"] {
+        assert!(job_lines(job).contains(&needs), "{job} has no `{needs}`");
+    }
+}
+
+#[test]
+fn the_results_job_passes_each_jobs_own_result_to_the_script() {
+    let lines = job_lines("results");
+    for job in JOBS {
+        let name = job.to_uppercase();
+        let variable = format!("{name}: ${{{{ needs.{job}.result }}}}");
+        assert!(lines.contains(&variable), "no `{variable}` in {lines:#?}");
+        let argument = format!("\"{job}=${name}\"");
+        assert!(
+            lines.iter().any(|line| line.contains(&argument)),
+            "no {argument} in {lines:#?}"
+        );
+    }
+}
+
+#[test]
+fn each_job_of_the_gates_suite_runs_on_every_event_that_compliance_runs_on() {
+    for job in JOBS {
+        let condition = job_lines(job)
+            .into_iter()
+            .take_while(|line| line != "steps:")
+            .find(|line| line.starts_with("if:"));
+        assert_eq!(condition, None, "{job} would be skipped in some runs");
+    }
 }
 
 /// Returns the crumbkit rules that crumbkit-standards.toml binds.
@@ -143,9 +284,7 @@ fn bound_rules() -> Vec<String> {
 
 /// Returns the rules that a `[[review]]` of standards.toml judges.
 fn reviewed_rules() -> Vec<String> {
-    let text = std::fs::read_to_string(root().join("standards.toml")).unwrap();
-    let standards: toml::Table = toml::from_str(&text).unwrap();
-    standards
+    standards()
         .get("review")
         .and_then(toml::Value::as_array)
         .map(|reviews| {
@@ -159,8 +298,7 @@ fn reviewed_rules() -> Vec<String> {
 
 #[test]
 fn every_bound_crumbkit_rule_takes_the_lane_jobs_result_or_a_review_and_never_both() {
-    let document = document_of(&["lane=success"]);
-    let judged: Vec<String> = ids(&document).into_iter().map(str::to_owned).collect();
+    let judged = ids(&document_of(&PASSED), "crumbkit/");
     let reviewed = reviewed_rules();
     for rule in &reviewed {
         assert!(

@@ -99,9 +99,11 @@
     `board.rules_commit` of the newest readable report, by `generated`,
     that read the config's imposed set (the same `rules_from` and root),
     with `commit_from` `newest_report`; a tie goes to the config's first
-    repository. With neither, both are null. Each report on a different
-    commit from `imposed.commit` reads `drift.behind: true`; without the
-    flag that commit need not be older than the chosen one. The pages add
+    repository. With neither, both are null. Each report that names a
+    different commit from `imposed.commit` reads `drift.behind: true`;
+    without the flag that commit need not be older than the chosen one. A
+    report that names no commit, such as one from trew 0.2.0 or earlier,
+    reads `drift.behind: null`, which counts as no difference. The pages add
     ", the rules commit of the newest report" after a commit that
     `newest_report` gave.
   - A board source's column has `place: "board"` and its `board_path`.
@@ -190,6 +192,27 @@
   audit" under a written rule that `/suites/review` judges; and "owed by
   pull request #1460", "owed by a review" or "owed by a decision" under an
   obligation.
+
+### trew's report
+
+- `tests/fixtures/trew/report.json` is a byte-for-byte copy of
+  `crates/trew-cli/tests/golden/report.json` in crumbkit/trew, which trew's
+  own test compares with the report trew writes. `tests/trew_report.rs`
+  builds the document and the page from it.
+- `scripts/check-trew-report.sh` downloads trew's file at the commit that
+  `.github/workflows/ci.yml` pins for trew's `compliance.yml`, and CI's
+  `contract` job fails when the copy differs. A pull request that moves the
+  pin therefore also refreshes the copy:
+
+  ```sh
+  curl -sSfL -o tests/fixtures/trew/report.json \
+    "https://raw.githubusercontent.com/crumbkit/trew/<commit>/crates/trew-cli/tests/golden/report.json"
+  sh scripts/check-trew-report.sh
+  cargo nextest run --test trew_report
+  ```
+
+  When a test then fails because trew's example changed, change what the
+  test expects; when the page no longer reads the report, change the page.
 
 ## Rules in trial
 
