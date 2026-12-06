@@ -280,13 +280,13 @@ pub struct RepositoryColumn {
     /// read.
     pub code: Option<String>,
     /// The path of the field that made the report invalid, such as
-    /// `rules[0].result`, or `$type` for a `rules/report/v1` report or one
-    /// of another `$type`; null otherwise.
+    /// `rules[0].result`, or `$type` for a `rules/report/v1` or
+    /// `rules/report/v2` report or one of another `$type`; null otherwise.
     pub field: Option<String>,
-    /// What made the report invalid, which for a `rules/report/v1` report
-    /// names its `$type`, the Board that wrote it, the version the build
-    /// reads, `rules/report/v3`, and the first Board that writes it; null
-    /// otherwise.
+    /// What made the report invalid, which for a `rules/report/v1` or
+    /// `rules/report/v2` report names its `$type`, the Board that wrote it,
+    /// the version the build reads, `rules/report/v3`, and the first Board
+    /// that writes it; null otherwise.
     pub message: Option<String>,
     /// When the report was made; null without a readable report.
     pub generated: Option<String>,
