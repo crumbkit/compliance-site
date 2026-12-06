@@ -1,7 +1,7 @@
 // Writes a zod module from a JSON Schema (draft 2020-12) that another program
 // publishes, so the wire type keeps one home (BASE-21).
 //
-// BASE-32: no maintained generator reads flightdeck's schemas with the
+// BASE-32: no maintained generator reads compliance-site's schemas with the
 // workspace's TypeScript 7. zod's own z.fromJSONSchema, which zod 4.6.7
 // exports, builds a schema at run time and returns an untyped ZodType, so it
 // cannot give the package its z.infer types and does not replace this file.
@@ -11,7 +11,7 @@
 // JSON pointer, so a new schema fails loudly here instead of losing a check.
 // It misses three things. `format` is skipped, so the integer ranges uint32
 // and uint64 are not enforced. `oneOf` is read as `anyOf`, which is exact
-// only while the branches are disjoint, as flightdeck's are by a `kind`
+// only while the branches are disjoint, as compliance-site's are by a `kind`
 // constant. A `$ref` back into a schema it sits inside becomes `z.unknown()`,
 // so a recursive value is checked one level deep. A maintained generator that
 // runs under TypeScript 7 and reads `$anchor` replaces this file.

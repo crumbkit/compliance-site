@@ -147,7 +147,7 @@ pub const TOOL: Tool = Tool::new().help(
             crumbkit_starmap::list_leaf(&["self", "environment", "list"]),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
-                    &["flightdeck/compliance-board-fetch/v1"],
+                    &["compliance-site/board-fetch/v1"],
                     "Print the JSON Schema of the record of a board source's fetch",
                 )])
                 .effects(Effects::read_only())
@@ -210,7 +210,7 @@ pub(crate) enum EnvironmentVerb {
 /// The arguments of `compliance-site fetch`.
 #[derive(Debug, Args)]
 pub(crate) struct FetchArgs {
-    /// The flightdeck/compliance-config/v1 file, whose sources say where
+    /// The compliance-site/config/v1 file, whose sources say where
     /// each report comes from, or board:<path> for a record in the board
     /// that COMPLIANCE_SITE_BOARD names, or the personal board.
     #[arg(long, value_name = "FILE")]
@@ -227,7 +227,7 @@ pub(crate) struct FetchArgs {
 pub(crate) struct BuildArgs {
     /// The config: a file, or board:<path>.
     ///
-    /// The flightdeck/compliance-config/v1 file, or board:<path> for a
+    /// The compliance-site/config/v1 file, or board:<path> for a
     /// record in the board that COMPLIANCE_SITE_BOARD names, or the personal
     /// board.
     #[arg(long, value_name = "FILE")]

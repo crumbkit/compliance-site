@@ -18,11 +18,11 @@ use serde_json::Value;
 
 /// The documents whose schemas have a golden copy, by their ids.
 const IDS: &[&str] = &[
-    "flightdeck/compliance/v1",
-    "flightdeck/compliance-config/v1",
-    "flightdeck/compliance-fetch/v1",
-    "flightdeck/compliance-fetched/v1",
-    "flightdeck/compliance-board-fetch/v1",
+    "compliance-site/compliance/v1",
+    "compliance-site/config/v1",
+    "compliance-site/fetch/v1",
+    "compliance-site/fetched/v1",
+    "compliance-site/board-fetch/v1",
 ];
 
 /// Returns the JSON Schema that `compliance-site schemas show` prints for

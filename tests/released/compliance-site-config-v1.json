@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "flightdeck/compliance-config/v1",
+  "title": "compliance-site/config/v1",
   "description": "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.",
   "$ref": "#/$defs/ConfigFile",
   "$defs": {
@@ -66,8 +66,8 @@
       ]
     },
     "ConfigFile": {
-      "title": "flightdeck/compliance-config/v1",
-      "description": "A `flightdeck/compliance-config/v1` file, as a person writes it.",
+      "title": "compliance-site/config/v1",
+      "description": "A `compliance-site/config/v1` file, as a person writes it.",
       "type": "object",
       "properties": {
         "audits": {
@@ -115,7 +115,7 @@
           }
         },
         "schema": {
-          "description": "`flightdeck/compliance-config/v1`.",
+          "description": "`compliance-site/config/v1`.",
           "type": "string"
         },
         "source": {

@@ -3,10 +3,10 @@
 // rules behind a button (signed artboard 60). A grouped page folds the
 // section into one line, "In trial, warns only · 3 rows", whose Show button
 // draws its rows (artboards 66, 69 and 70).
-import type { ComplianceView } from "@crumbkit/flightdeck-headless/compliance";
-import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
-import { shortName } from "@crumbkit/flightdeck-headless/words";
-import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
+import type { ComplianceView } from "@crumbkit/compliance-headless/compliance";
+import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
+import { shortName } from "@crumbkit/compliance-headless/words";
+import type { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
 import { type ReactNode, useId, useState } from "react";
 

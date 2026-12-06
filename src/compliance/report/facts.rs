@@ -80,9 +80,10 @@ pub struct ResultCounts {
     pub unlinked: u64,
     /// Exists and contains rules with no file in the repository.
     pub missing: u64,
-    /// Contains rules whose files lack an expression; 0 from a Board on
-    /// main before the contains checker.
-    pub lacking: u64,
+    /// Contains rules whose files lack an expression, or null when the
+    /// report left the count out, as a Board before the contains checker
+    /// does.
+    pub lacking: Option<u64>,
     /// Rules the report does not measure.
     pub written: u64,
     /// Rules found `unmeasured`, which Board no longer writes.
@@ -132,7 +133,7 @@ pub struct Finding {
     pub line: u64,
     /// What matched, for a rule whose checker quotes `pattern`; null for a
     /// rule that quotes `match-only` or names no quote. Board's `match-only`
-    /// hides only the expression; Flightdeck drops the matched text too, as
+    /// hides only the expression; compliance-site drops the matched text too, as
     /// its own policy, so a page shows it only for a `pattern` rule.
     pub text: Option<String>,
 }
@@ -204,14 +205,14 @@ pub struct Omitted {
     pub unreached: u64,
     /// Links left out of `broken_links`.
     pub broken_links: u64,
-    /// Expressions left out of `lacking`; 0 from a Board on main before the
-    /// contains checker.
-    pub lacking: u64,
+    /// Expressions left out of `lacking`, or null when the report left the
+    /// count out, as a Board before the contains checker does.
+    pub lacking: Option<u64>,
 }
 
 /// [`ResultCounts`] as a report holds them, where `lacking` may be absent.
-// The document's types publish `lacking` as required, so the default that
-// a Board on main before the contains checker needs lives here alone.
+// The document's types publish `lacking` as required and nullable, so the
+// default that a report without it needs lives here alone.
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub(crate) struct CountsRead {
     pub(super) within: u64,
@@ -226,7 +227,7 @@ pub(crate) struct CountsRead {
     pub(super) unlinked: u64,
     pub(super) missing: u64,
     #[serde(default)]
-    pub(super) lacking: u64,
+    pub(super) lacking: Option<u64>,
     pub(super) written: u64,
     pub(super) unmeasured: u64,
     pub(super) unreadable: u64,
@@ -267,7 +268,7 @@ pub(crate) struct OmittedRead {
     pub(super) unreached: u64,
     pub(super) broken_links: u64,
     #[serde(default)]
-    pub(super) lacking: u64,
+    pub(super) lacking: Option<u64>,
 }
 
 impl From<OmittedRead> for Omitted {
@@ -345,8 +346,10 @@ pub struct RuleFacts {
     /// The repository, by its name, when an exists or contains rule found no
     /// file of its paths there; empty otherwise.
     pub missing: Vec<String>,
-    /// Each expression of a contains rule that its files lack, at most 20.
-    pub lacking: Vec<Lack>,
+    /// Each expression of a contains rule that its files lack, at most 20,
+    /// or null when the report left the list out, as a Board before the
+    /// contains checker does, so no expression was checked.
+    pub lacking: Option<Vec<Lack>>,
     /// How many items each list above left out.
     pub omitted: Omitted,
     /// What a zero rule's suite's latest run reported, or null.

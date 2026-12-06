@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "flightdeck/compliance/v1",
+  "title": "compliance-site/compliance/v1",
   "description": "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
   "type": "object",
   "properties": {
@@ -622,7 +622,7 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "flightdeck/compliance/v1"
+      "const": "compliance-site/compliance/v1"
     }
   },
   "required": [
@@ -742,7 +742,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "`flightdeck::compliance::reports_disagree`.",
+          "description": "`compliance-site::compliance::reports_disagree`.",
           "type": "string"
         },
         "field": {
@@ -1099,7 +1099,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "Board's code, such as `board::query::timeout`, or flightdeck's own,\nsuch as `flightdeck::output::over_budget`.",
+          "description": "Board's code, such as `board::query::timeout`, or compliance-site's own,\nsuch as `compliance-site::output::over_budget`.",
           "type": "string"
         },
         "fetched_at": {
@@ -1171,7 +1171,7 @@
           "minimum": 0
         },
         "text": {
-          "description": "What matched, for a rule whose checker quotes `pattern`; null for a\nrule that quotes `match-only` or names no quote. Board's `match-only`\nhides only the expression; Flightdeck drops the matched text too, as\nits own policy, so a page shows it only for a `pattern` rule.",
+          "description": "What matched, for a rule whose checker quotes `pattern`; null for a\nrule that quotes `match-only` or names no quote. Board's `match-only`\nhides only the expression; compliance-site drops the matched text too, as\nits own policy, so a page shows it only for a `pattern` rule.",
           "type": [
             "string",
             "null"
@@ -1516,8 +1516,11 @@
           "minimum": 0
         },
         "lacking": {
-          "description": "Expressions left out of `lacking`; 0 from a Board on main before the\ncontains checker.",
-          "type": "integer",
+          "description": "Expressions left out of `lacking`, or null when the report left the\ncount out, as a Board before the contains checker does.",
+          "type": [
+            "integer",
+            "null"
+          ],
           "format": "uint64",
           "minimum": 0
         },
@@ -1764,7 +1767,7 @@
           ]
         },
         "code": {
-          "description": "`flightdeck::compliance::no_report` or\n`flightdeck::compliance::invalid_report`; null when the report was\nread.",
+          "description": "`compliance-site::compliance::no_report` or\n`compliance-site::compliance::invalid_report`; null when the report was\nread.",
           "type": [
             "string",
             "null"
@@ -1787,7 +1790,7 @@
           "minimum": 0
         },
         "commits_since_code": {
-          "description": "Why a read report's `commits_since` is absent, such as\n`flightdeck::compliance::compare_failed`; absent otherwise.",
+          "description": "Why a read report's `commits_since` is absent, such as\n`compliance-site::compliance::compare_failed`; absent otherwise.",
           "type": [
             "string",
             "null"
@@ -1980,8 +1983,11 @@
           "minimum": 0
         },
         "lacking": {
-          "description": "Contains rules whose files lack an expression; 0 from a Board on\nmain before the contains checker.",
-          "type": "integer",
+          "description": "Contains rules whose files lack an expression, or null when the\nreport left the count out, as a Board before the contains checker\ndoes.",
+          "type": [
+            "integer",
+            "null"
+          ],
           "format": "uint64",
           "minimum": 0
         },
@@ -2249,8 +2255,11 @@
           }
         },
         "lacking": {
-          "description": "Each expression of a contains rule that its files lack, at most 20.",
-          "type": "array",
+          "description": "Each expression of a contains rule that its files lack, at most 20,\nor null when the report left the list out, as a Board before the\ncontains checker does, so no expression was checked.",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "$ref": "#/$defs/Lack"
           }
@@ -2493,7 +2502,7 @@
           "minimum": 0
         },
         "warnings": {
-          "description": "The codes of the warnings about the page, such as\n`flightdeck::compliance::over_flare_cap` for a page over Flare's\n4 MiB cap. A warning leaves the exit code at 0.",
+          "description": "The codes of the warnings about the page, such as\n`compliance-site::compliance::over_flare_cap` for a page over Flare's\n4 MiB cap. A warning leaves the exit code at 0.",
           "type": "array",
           "items": {
             "type": "string"

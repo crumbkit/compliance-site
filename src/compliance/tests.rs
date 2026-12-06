@@ -773,11 +773,34 @@ fn the_fixture_config_reads_with_its_defaults_applied() {
 #[test]
 fn a_config_of_another_schema_is_refused_at_its_line() {
     let text = CONFIG.replace(
-        "schema = \"flightdeck/compliance-config/v1\"",
-        "schema = \"flightdeck/compliance-config/v2\"",
+        "schema = \"compliance-site/config/v1\"",
+        "schema = \"compliance-site/config/v2\"",
     );
     let problem = Config::parse(&text).unwrap_err();
     assert_eq!(problem.line, Some(3), "{}", problem.message);
+}
+
+#[test]
+fn a_config_naming_the_id_compliance_site_0_1_0_read_is_refused_and_names_the_new_id() {
+    let text = CONFIG.replace(
+        "schema = \"compliance-site/config/v1\"",
+        "schema = \"flightdeck/compliance-config/v1\"",
+    );
+    let problem = Config::parse(&text).unwrap_err();
+    assert_eq!(problem.line, Some(3), "{}", problem.message);
+    assert!(
+        problem
+            .message
+            .contains("compliance-site reads compliance-site/config/v1"),
+        "{}",
+        problem.message
+    );
+}
+
+#[test]
+fn a_config_naming_the_new_id_reads() {
+    assert!(CONFIG.contains("schema = \"compliance-site/config/v1\""));
+    assert!(Config::parse(CONFIG).is_ok());
 }
 
 #[test]
@@ -826,8 +849,7 @@ fn a_repository_name_that_leaves_the_reports_directory_is_refused() {
 
 #[test]
 fn a_config_that_is_not_toml_is_refused_at_its_line() {
-    let problem =
-        Config::parse("schema = \"flightdeck/compliance-config/v1\"\ntitle = \n").unwrap_err();
+    let problem = Config::parse("schema = \"compliance-site/config/v1\"\ntitle = \n").unwrap_err();
     assert_eq!(problem.line, Some(2), "{}", problem.message);
 }
 
@@ -1092,6 +1114,39 @@ fn a_fetch_record_of_another_repository_is_refused_at_its_repository() {
         panic!("a record of owner/app read as owner/ci's");
     };
     assert_eq!(field.as_deref(), Some("repository"));
+}
+
+#[test]
+fn a_fetch_record_naming_an_id_compliance_site_0_1_0_wrote_is_refused_and_names_the_new_id() {
+    for (old, new) in [
+        ("flightdeck/compliance-fetch/v1", fetch_record::SCHEMA),
+        (
+            "flightdeck/compliance-board-fetch/v1",
+            fetch_record::BOARD_SCHEMA,
+        ),
+    ] {
+        let mut record = serde_json::to_value(board_refused("board::query::timeout")).unwrap();
+        if new == fetch_record::SCHEMA {
+            record = serde_json::to_value(fetched("owner/ci", None, None, None)).unwrap();
+        }
+        record["schema"] = json!(old);
+        let bytes = serde_json::to_vec(&record).unwrap();
+        let Err(Unread::Invalid { field, message }) = fetch_record::parse(&bytes, "owner/ci")
+        else {
+            panic!("a record of {old} was read");
+        };
+        assert_eq!(field.as_deref(), Some("schema"));
+        assert!(message.contains(new), "{message}");
+        assert!(message.contains("fetch again"), "{message}");
+    }
+}
+
+#[test]
+fn a_fetch_record_naming_a_new_id_reads() {
+    let record = fetched("owner/ci", None, None, None);
+    assert!(fetch_record::parse(&serde_json::to_vec(&record).unwrap(), "owner/ci").is_ok());
+    let board = board_refused("board::query::timeout");
+    assert!(fetch_record::parse(&serde_json::to_vec(&board).unwrap(), "owner/ci").is_ok());
 }
 
 #[test]

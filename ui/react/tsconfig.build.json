@@ -13,7 +13,7 @@
     "allowImportingTsExtensions": false,
     "rootDir": "src",
     "outDir": "dist",
-    "paths": { "@crumbkit/flightdeck-headless/*": ["../headless/dist/*.d.ts"] }
+    "paths": { "@crumbkit/compliance-headless/*": ["../headless/dist/*.d.ts"] }
   },
   "include": [],
   "files": [

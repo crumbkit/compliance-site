@@ -61,7 +61,7 @@ serde_json = { version = "1.0.151", default-features = false, features = ["std"]
 # jiff reads the `generated` time of each rules report, and the build writes
 # `built_at` with it. crumbkit already depends on it with these features.
 jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
-# toml reads the flightdeck/compliance-config/v1 file, with the span of each
+# toml reads the compliance-site/config/v1 file, with the span of each
 # value so a refusal names its line.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # serde_path_to_error names the field, such as `rules[0].result`, that makes

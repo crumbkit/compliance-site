@@ -32,9 +32,8 @@ pub use crate::cli::{Cli, TOOL};
 use crate::environment::Environment;
 
 /// The code of a variable that compliance-site reads whose value
-/// starmap.toml refuses. It keeps the spelling it had in flightdeck until
-/// the codes move to compliance-site's own names.
-pub const ENVIRONMENT_INVALID: Code = Code::from_spelling("flightdeck::environment::invalid");
+/// starmap.toml refuses.
+pub const ENVIRONMENT_INVALID: Code = Code::from_spelling("compliance-site::environment::invalid");
 
 /// Every failure code that compliance-site declares, in one list for each
 /// error type.

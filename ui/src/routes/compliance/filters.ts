@@ -5,9 +5,9 @@
 // group, and Rows, which keeps the rows that reach two or more shown
 // repositories or every row. All three live in the page's address.
 
-import { columnOrder } from "@crumbkit/flightdeck-headless/board";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
+import { columnOrder } from "@crumbkit/compliance-headless/board";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
 
 /** The tiles that narrow the matrix. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../tests/fixtures/compliance/compliance.json" with { type: "json" };
-import schema from "../../../tests/golden/schemas/flightdeck-compliance-v1.json" with {
+import schema from "../../../tests/golden/schemas/compliance-site-compliance-v1.json" with {
   type: "json",
 };
 import { CELL_STATES_WORST_FIRST, InvalidDocument, parseDocument } from "./document.ts";
@@ -23,7 +23,7 @@ describe("parseDocument", () => {
   });
 
   it("refuses a document of another schema with invalid_document at the schema field", () => {
-    const wrong = { ...fixture, schema: "flightdeck/compliance/v2" };
+    const wrong = { ...fixture, schema: "compliance-site/compliance/v2" };
     expect(() => parseDocument(wrong)).toThrow(InvalidDocument);
     try {
       parseDocument(wrong);

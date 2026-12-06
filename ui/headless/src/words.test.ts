@@ -60,8 +60,8 @@ describe("every state has a word (BASE-6)", () => {
   });
 
   it("calls a cell of a column with no report by that, and an absent cell a dash it speaks", () => {
-    expect(cellWord("not_readable", "flightdeck::compliance::no_report")).toBe("no report");
-    expect(cellWord("not_readable", "flightdeck::compliance::invalid_report")).toBe(
+    expect(cellWord("not_readable", "compliance-site::compliance::no_report")).toBe("no report");
+    expect(cellWord("not_readable", "compliance-site::compliance::invalid_report")).toBe(
       "invalid report",
     );
     expect(cellWord("not_readable", "board::ref::dangling")).toBe("not readable");

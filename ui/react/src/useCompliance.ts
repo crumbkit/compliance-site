@@ -11,8 +11,8 @@ import {
   complianceView,
   SHOW_WORDS,
   type Tile,
-} from "@crumbkit/flightdeck-headless/compliance";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
+} from "@crumbkit/compliance-headless/compliance";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import { type AddressSource, useAddressState, useGrid, usePressed } from "@crumbkit/ui/react";
 import { useId, useMemo } from "react";
 import { useDisclosure } from "./disclosure.ts";

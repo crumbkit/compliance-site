@@ -4,12 +4,12 @@
 #
 # Usage: scripts/check-packages/check.sh <version> <dir>
 #
-# <dir> holds crumbkit-flightdeck-headless-<version>.tgz and
-# crumbkit-flightdeck-react-<version>.tgz. ui/ must be installed, because
+# <dir> holds crumbkit-compliance-headless-<version>.tgz and
+# crumbkit-compliance-react-<version>.tgz. ui/ must be installed, because
 # the check packs @crumbkit/ui from the tag that ui/pnpm-lock.yaml pins.
 #
 # 1. Each tarball holds dist/ and no src/, carries <version> and its
-#    @crumbkit/flightdeck-* name, and names every dependency by an exact
+#    @crumbkit/compliance-* name, and names every dependency by an exact
 #    version, so pnpm's default blockExoticSubdeps accepts it.
 # 2. A project in a temporary directory, with pnpm's default settings,
 #    minimumReleaseAge: 10080 and exact react, react-dom and typescript pins,
@@ -51,20 +51,20 @@ trap cleanup EXIT
 
 # 1. The tarballs themselves.
 for package in headless react; do
-  tarball=$dir/crumbkit-flightdeck-$package-$version.tgz
+  tarball=$dir/crumbkit-compliance-$package-$version.tgz
   [ -f "$tarball" ] || fail "$tarball is missing"
   files=$(tar -tzf "$tarball")
   grep -q '^package/dist/.*\.js$' <<< "$files" || fail "$tarball holds no dist/*.js"
   grep -q '^package/dist/.*\.d\.ts$' <<< "$files" || fail "$tarball holds no dist/*.d.ts"
   if grep -q '^package/src/' <<< "$files"; then fail "$tarball holds src/"; fi
   tar -xzOf "$tarball" package/package.json > "$work/$package.json"
-  node "$here/manifest.mjs" "$work/$package.json" "@crumbkit/flightdeck-$package" "$version" ||
+  node "$here/manifest.mjs" "$work/$package.json" "@crumbkit/compliance-$package" "$version" ||
     fail "$tarball's package.json is not one an adopter can install"
 done
 
 # 2. The registry, seeded with the two tarballs and the tag's @crumbkit/ui.
 mkdir "$work/registry" "$work/consumer"
-cp "$dir/crumbkit-flightdeck-headless-$version.tgz" "$dir/crumbkit-flightdeck-react-$version.tgz" "$work/registry/"
+cp "$dir/crumbkit-compliance-headless-$version.tgz" "$dir/crumbkit-compliance-react-$version.tgz" "$work/registry/"
 installed_ui=$ui/headless/node_modules/@crumbkit/ui
 [ -f "$installed_ui/package.json" ] || fail "ui/ is not installed; run pnpm install --frozen-lockfile in ui/"
 npm pack --silent --ignore-scripts --pack-destination "$work/registry" "$installed_ui" > /dev/null
@@ -97,7 +97,7 @@ EOF
 cat > .npmrc << EOF
 @crumbkit:registry=http://127.0.0.1:$port/
 EOF
-pnpm add "@crumbkit/flightdeck-headless@$version" "@crumbkit/flightdeck-react@$version" ||
+pnpm add "@crumbkit/compliance-headless@$version" "@crumbkit/compliance-react@$version" ||
   fail "pnpm could not install the tarballs with its default settings"
 
 # 3. One copy of @crumbkit/ui.

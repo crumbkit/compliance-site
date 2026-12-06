@@ -1,4 +1,4 @@
-//! The `flightdeck/compliance/v1` document: one column per repository, one
+//! The `compliance-site/compliance/v1` document: one column per repository, one
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
@@ -19,7 +19,7 @@
 //! Board refused the newest report, the fetch leaves a record of Board's
 //! code beside the last report: the column reads `no_report` with that code
 //! and the last report's time, its rules still make rows, and each of its
-//! cells reads not readable with `flightdeck::compliance::no_report`. A
+//! cells reads not readable with `compliance-site::compliance::no_report`. A
 //! repository's column and a config read from a file add no field, so their
 //! document is as it was before board columns, byte for byte.
 //!
@@ -27,7 +27,7 @@
 //! run the report came from and the commits since. A report from a run
 //! older than the newest one reads `no_report`, with the newest run named:
 //! its rules still make rows, and each of its cells reads not readable with
-//! the code `flightdeck::compliance::no_report`. A fetch record that found
+//! the code `compliance-site::compliance::no_report`. A fetch record that found
 //! no report leaves a report beside it unread.
 //!
 //! A rule's `targets`, `judged_by` and `owed_by` come from the first read
@@ -61,14 +61,14 @@ use self::board::place;
 pub use self::board::{FetchFailure, Machine, Place};
 
 /// The code of a column whose repository has no report file.
-pub const NO_REPORT: &str = "flightdeck::compliance::no_report";
+pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
 
 /// The code of a column whose report file is not a report the build reads.
-pub const INVALID_REPORT: &str = "flightdeck::compliance::invalid_report";
+pub const INVALID_REPORT: &str = "compliance-site::compliance::invalid_report";
 
 /// The code of a warning that two reports give one rule different
 /// `targets`, `judged_by` or `owed_by`.
-pub const REPORTS_DISAGREE: &str = "flightdeck::compliance::reports_disagree";
+pub const REPORTS_DISAGREE: &str = "compliance-site::compliance::reports_disagree";
 
 /// The seconds in a day.
 const DAY_S: u64 = 24 * 60 * 60;
@@ -133,7 +133,7 @@ pub struct ComplianceDocument {
 /// Two reports that give one rule different values of one field.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct BuildWarning {
-    /// `flightdeck::compliance::reports_disagree`.
+    /// `compliance-site::compliance::reports_disagree`.
     pub code: String,
     /// The rule's path.
     pub rule: String,
@@ -157,7 +157,7 @@ pub struct SiteFiles {
     /// How many bytes `compliance.html` holds.
     pub page_bytes: u64,
     /// The codes of the warnings about the page, such as
-    /// `flightdeck::compliance::over_flare_cap` for a page over Flare's
+    /// `compliance-site::compliance::over_flare_cap` for a page over Flare's
     /// 4 MiB cap. A warning leaves the exit code at 0.
     pub warnings: Vec<String>,
 }
@@ -275,8 +275,8 @@ pub struct RepositoryColumn {
     pub group: Option<String>,
     /// What the repository's report reads as.
     pub report: ReportState,
-    /// `flightdeck::compliance::no_report` or
-    /// `flightdeck::compliance::invalid_report`; null when the report was
+    /// `compliance-site::compliance::no_report` or
+    /// `compliance-site::compliance::invalid_report`; null when the report was
     /// read.
     pub code: Option<String>,
     /// The path of the field that made the report invalid, such as
@@ -332,7 +332,7 @@ pub struct RepositoryColumn {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commits_since: Option<u64>,
     /// Why a read report's `commits_since` is absent, such as
-    /// `flightdeck::compliance::compare_failed`; absent otherwise.
+    /// `compliance-site::compliance::compare_failed`; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commits_since_code: Option<String>,
     /// The hours between two runs of the repository's job, from its source

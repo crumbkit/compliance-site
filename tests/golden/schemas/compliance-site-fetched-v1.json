@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "flightdeck/compliance-fetched/v1",
+  "title": "compliance-site/fetched/v1",
   "description": "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
   "type": "object",
   "properties": {
@@ -37,7 +37,7 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "flightdeck/compliance-fetched/v1"
+      "const": "compliance-site/fetched/v1"
     }
   },
   "required": [

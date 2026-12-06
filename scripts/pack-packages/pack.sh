@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds and packs @crumbkit/flightdeck-headless and @crumbkit/flightdeck-react
+# Builds and packs @crumbkit/compliance-headless and @crumbkit/compliance-react
 # at a release's version.
 #
 # Usage: scripts/pack-packages/pack.sh <version> <out-dir> [--registry require|warn]
 #
-# It writes <out-dir>/crumbkit-flightdeck-headless-<version>.tgz and
-# <out-dir>/crumbkit-flightdeck-react-<version>.tgz. ui/ must be installed
+# It writes <out-dir>/crumbkit-compliance-headless-<version>.tgz and
+# <out-dir>/crumbkit-compliance-react-<version>.tgz. ui/ must be installed
 # with `pnpm install --frozen-lockfile`.
 #
 # The committed manifests stay at 0.0.0 and name @crumbkit/ui by its git
@@ -105,7 +105,7 @@ for package in headless react; do
     npm pkg set "version=$version" "dependencies.@crumbkit/ui=$ui_version"
     pnpm pack --pack-destination "$out" > /dev/null
   )
-  [ -f "$out/crumbkit-flightdeck-$package-$version.tgz" ] ||
-    fail "pnpm pack wrote no crumbkit-flightdeck-$package-$version.tgz"
+  [ -f "$out/crumbkit-compliance-$package-$version.tgz" ] ||
+    fail "pnpm pack wrote no crumbkit-compliance-$package-$version.tgz"
 done
 echo "pack-packages: packed $version into $out, naming @crumbkit/ui $ui_version"

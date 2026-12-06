@@ -22,7 +22,7 @@
     {
       "declaration": "document-name",
       "applies_to": "compliance-site build",
-      "declares": "The command prints flightdeck/compliance/v1, where its path gives the name build."
+      "declares": "The command prints compliance-site/compliance/v1, where its path gives the name build."
     },
     {
       "declaration": "example-precondition",
@@ -37,7 +37,7 @@
     {
       "declaration": "document-name",
       "applies_to": "compliance-site fetch",
-      "declares": "The command prints flightdeck/compliance-fetched/v1, where its path gives the name fetch."
+      "declares": "The command prints compliance-site/fetched/v1, where its path gives the name fetch."
     },
     {
       "declaration": "example-precondition",

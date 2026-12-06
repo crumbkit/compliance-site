@@ -145,9 +145,11 @@ fn compliance_build_json_prints_the_sample_document_that_matches_its_published_s
     assert_exit(&output, 0);
     golden("tests/fixtures/compliance/compliance.json", &output.stdout);
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(document["schema"], "flightdeck/compliance/v1");
+    assert_eq!(document["schema"], "compliance-site/compliance/v1");
     assert_valid(
-        &json_file(&here("tests/golden/schemas/flightdeck-compliance-v1.json")),
+        &json_file(&here(
+            "tests/golden/schemas/compliance-site-compliance-v1.json",
+        )),
         &document,
     );
 }
@@ -196,7 +198,7 @@ fn two_reports_that_give_a_rule_different_targets_print_one_warning_and_still_bu
     assert_eq!(
         warnings,
         [
-            "Warning flightdeck::compliance::reports_disagree: the reports of owner/api and owner/app give the rule /rules/rust/server different targets; owner/api's, first by repository name, decides"
+            "Warning compliance-site::compliance::reports_disagree: the reports of owner/api and owner/app give the rule /rules/rust/server different targets; owner/api's, first by repository name, decides"
         ],
         "{stderr}"
     );
@@ -253,7 +255,7 @@ fn out_into_a_missing_directory_fails_with_out_failed() {
     let output = build(&["--json", "--out", missing.to_str().unwrap()]);
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::out_failed");
+    assert_eq!(failure["code"], "compliance-site::compliance::out_failed");
 }
 
 #[cfg(unix)]
@@ -270,17 +272,16 @@ fn a_failed_write_leaves_the_earlier_compliance_json_unchanged() {
     std::fs::set_permissions(out.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::out_failed");
+    assert_eq!(failure["code"], "compliance-site::compliance::out_failed");
     assert_eq!(std::fs::read(&earlier).unwrap(), b"earlier\n");
 }
 
 #[test]
 fn a_config_of_another_schema_fails_with_config_invalid_and_its_line() {
     let dir = tempfile::tempdir().unwrap();
-    let text = std::fs::read_to_string(config()).unwrap().replace(
-        "flightdeck/compliance-config/v1",
-        "flightdeck/compliance-config/v9",
-    );
+    let text = std::fs::read_to_string(config())
+        .unwrap()
+        .replace("compliance-site/config/v1", "compliance-site/config/v9");
     let path = dir.path().join("compliance.toml");
     std::fs::write(&path, text).unwrap();
     let reports = reports();
@@ -294,8 +295,63 @@ fn a_config_of_another_schema_fails_with_config_invalid_and_its_line() {
     ]);
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::config_invalid");
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::config_invalid"
+    );
     assert_eq!(failure["fields"]["line"], 3, "{failure}");
+}
+
+/// Builds with the fixture config, its schema `id`, into an empty directory,
+/// and returns the output and whether the build wrote a file there.
+fn build_with_schema(id: &str) -> (Output, bool) {
+    let dir = tempfile::tempdir().unwrap();
+    let text = std::fs::read_to_string(config())
+        .unwrap()
+        .replace("compliance-site/config/v1", id);
+    let path = dir.path().join("compliance.toml");
+    std::fs::write(&path, text).unwrap();
+    let out = dir.path().join("site");
+    std::fs::create_dir(&out).unwrap();
+    let output = flightdeck(&[
+        "build",
+        "--config",
+        path.to_str().unwrap(),
+        "--reports",
+        reports().to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--json",
+    ]);
+    let written = std::fs::read_dir(&out).unwrap().next().is_some();
+    (output, written)
+}
+
+#[test]
+fn a_config_of_the_old_id_fails_with_a_hint_that_names_the_new_id_and_writes_nothing() {
+    let (output, written) = build_with_schema("flightdeck/compliance-config/v1");
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::config_invalid"
+    );
+    assert_eq!(failure["fields"]["line"], 3, "{failure}");
+    assert_eq!(failure["recovery"]["kind"], "hint", "{failure}");
+    assert!(
+        failure["recovery"]
+            .to_string()
+            .contains("compliance-site/config/v1"),
+        "{failure}"
+    );
+    assert!(!written);
+}
+
+#[test]
+fn a_config_of_the_new_id_builds_and_writes_the_site() {
+    let (output, written) = build_with_schema("compliance-site/config/v1");
+    assert_exit(&output, 0);
+    assert!(written);
 }
 
 #[test]
@@ -329,7 +385,7 @@ fn a_trial_folder_outside_the_imposed_root_fails_with_trial_outside_root_and_its
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
         failure["code"],
-        "flightdeck::compliance::trial_outside_root"
+        "compliance-site::compliance::trial_outside_root"
     );
     assert_eq!(failure["fields"]["line"], line, "{failure}");
     assert_eq!(
@@ -380,7 +436,7 @@ fn an_invalid_report_fails_only_its_own_column() {
     assert!(
         message.contains("rules/report/v1")
             && message.contains("Board 0.1.10")
-            && message.contains("flightdeck reads rules/report/v3;"),
+            && message.contains("compliance-site reads rules/report/v3;"),
         "{message}"
     );
 }
@@ -448,7 +504,7 @@ fn a_v2_report_reads_invalid_at_its_type_and_asks_for_board_0_1_10() {
     let message = api["message"].as_str().unwrap();
     assert!(
         message.contains("rules/report/v2 from Board 0.1.9")
-            && message.contains("flightdeck reads rules/report/v3;")
+            && message.contains("compliance-site reads rules/report/v3;")
             && message.contains("Board 0.1.10"),
         "{message}"
     );
@@ -478,7 +534,7 @@ fn a_report_of_another_type_reads_invalid_and_names_the_version_flightdeck_reads
     assert_eq!(api["field"], "$type");
     let message = api["message"].as_str().unwrap();
     assert!(
-        message.contains("flightdeck reads rules/report/v3")
+        message.contains("compliance-site reads rules/report/v3")
             && !message.contains("rules/report/v2"),
         "{message}"
     );
@@ -547,9 +603,7 @@ fn the_fixture_config_validates_against_the_published_config_schema() {
     let text = std::fs::read_to_string(config()).unwrap();
     let config: Value = toml::from_str(&text).unwrap();
     assert_valid(
-        &json_file(&here(
-            "tests/golden/schemas/flightdeck-compliance-config-v1.json",
-        )),
+        &json_file(&here("tests/golden/schemas/compliance-site-config-v1.json")),
         &config,
     );
 }
@@ -701,7 +755,10 @@ fn an_unknown_one_row_group_exits_1_and_writes_nothing() {
     );
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::group_unknown");
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::group_unknown"
+    );
     assert_eq!(failure["fields"]["line"], line, "{failure}");
     assert!(
         failure["message"]
@@ -764,7 +821,9 @@ fn a_known_group_builds() {
     assert_eq!(joined[0]["group"], "/rules/groups/rust", "{joined}");
     assert_eq!(joined[0]["by"], "one_row");
     assert_valid(
-        &json_file(&here("tests/golden/schemas/flightdeck-compliance-v1.json")),
+        &json_file(&here(
+            "tests/golden/schemas/compliance-site-compliance-v1.json",
+        )),
         &written,
     );
 }
@@ -777,7 +836,10 @@ fn a_rule_in_two_one_row_groups_exits_1() {
     );
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::group_overlap");
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::group_overlap"
+    );
     assert_eq!(failure["fields"]["line"], line, "{failure}");
     assert!(
         failure["message"].as_str().unwrap().contains(
@@ -793,7 +855,10 @@ fn an_unknown_written_word_exits_1_with_config_invalid_naming_the_field() {
     let (output, dir, line) = build_with_matrix("[matrix]\nwritten = \"per-team\"\n", "written");
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::config_invalid");
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::config_invalid"
+    );
     assert_eq!(failure["fields"]["line"], line, "{failure}");
     assert!(
         failure["message"]

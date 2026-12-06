@@ -4,17 +4,17 @@
 // under its chip, a line for each hidden category, and the trial rows of
 // signed artboard 60. A joined row's cell opens the group panel; any other
 // cell links to its rule on the repository's page.
-import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/flightdeck-headless/board";
-import { captionKey } from "@crumbkit/flightdeck-headless/compliance";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
+import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/compliance-headless/board";
+import { captionKey } from "@crumbkit/compliance-headless/compliance";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
 import {
   type Category,
   type MatrixLayout,
   sharedHeading,
-} from "@crumbkit/flightdeck-headless/shown";
-import { shortName } from "@crumbkit/flightdeck-headless/words";
-import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
+} from "@crumbkit/compliance-headless/shown";
+import { shortName } from "@crumbkit/compliance-headless/words";
+import type { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useState } from "react";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";

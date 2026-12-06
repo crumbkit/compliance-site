@@ -1,7 +1,7 @@
 // The source of the site's document: the `<script type="application/json">`
-// element that `flightdeck compliance build` writes into compliance.html.
+// element that `compliance-site build` writes into compliance.html.
 // Reading it makes no request.
-import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
+import type { ComplianceSource } from "@crumbkit/compliance-headless/source";
 
 /** The id of the element that holds the document, as src/compliance/site.rs writes it. */
 export const DOCUMENT_ID = "compliance-document";

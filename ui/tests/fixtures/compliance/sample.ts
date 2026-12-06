@@ -7,7 +7,7 @@ import {
   parseDocument,
   type Row,
   type RuleFacts,
-} from "@crumbkit/flightdeck-headless/document";
+} from "@crumbkit/compliance-headless/document";
 import {
   withBoardColumn,
   withEmptyBoard,
@@ -53,7 +53,7 @@ export function refusedSampleJson(): unknown {
     name: "legacy-cron",
     group: null,
     report: "invalid_report",
-    code: "flightdeck::compliance::invalid_report",
+    code: "compliance-site::compliance::invalid_report",
     field: "rules[0].result",
     message: "unknown variant `sideways`",
     newest_run: null,
@@ -65,7 +65,7 @@ export function refusedSampleJson(): unknown {
     row.cells.push({
       repository: "legacy-cron",
       state: "not_readable",
-      code: "flightdeck::compliance::invalid_report",
+      code: "compliance-site::compliance::invalid_report",
       result: null,
       facts: null,
       run: null,
@@ -355,5 +355,73 @@ export function v3SampleJson(): unknown {
     ),
   ];
   const data = withTrial(V3_TRIAL, { ...document, rows: [...document.rows, ...rows] });
+  return { schema: sample.schema, failures: sample.failures, data };
+}
+
+/** The facts of a contains cell whose report a Board without the contains checker wrote. */
+const UNCHECKED_FACTS: RuleFacts = {
+  ...NO_FACTS,
+  lacking: null,
+  omitted: { ...NO_FACTS.omitted, lacking: null },
+};
+
+/** The repository whose contains cells `uncheckedSampleJson` leaves unchecked. */
+export const UNCHECKED_REPOSITORY = "billing-worker";
+
+/**
+ * Returns the sample with the two contains rules of the signed mockup of an
+ * unchecked contains rule. UNCHECKED_REPOSITORY's report came from a Board
+ * without the contains checker, so its expressions were not checked, and
+ * web-portal's README lacks two expressions.
+ */
+export function uncheckedSampleJson(): unknown {
+  const document = sampleDocument();
+  const contains = (id: string, requirement: string, reaches: readonly string[] | null): Row => {
+    const row = v3Row(
+      document,
+      { id, requirement, checker: { check: "contains", file: "/patterns/docs.txt", each: true } },
+      {},
+    );
+    return {
+      ...row,
+      cells: row.cells.map((cell) => {
+        if (reaches !== null && !reaches.includes(cell.repository)) {
+          return { ...cell, state: "absent", result: null, facts: null };
+        }
+        if (cell.repository === UNCHECKED_REPOSITORY) return { ...cell, facts: UNCHECKED_FACTS };
+        return cell;
+      }),
+    };
+  };
+  const sections = contains(
+    "/rules/docs/readme-sections",
+    "Each README holds the Install, Usage and License sections",
+    null,
+  );
+  const readme: Row = {
+    ...sections,
+    cells: sections.cells.map((cell) =>
+      cell.repository === "web-portal"
+        ? {
+            ...cell,
+            state: "failing",
+            result: "lacking",
+            facts: {
+              ...NO_FACTS,
+              lacking: [
+                { line: 1, files: ["/README.md"], omitted: 0 },
+                { line: 3, files: ["/README.md"], omitted: 0 },
+              ],
+            },
+          }
+        : cell,
+    ),
+  };
+  const commands = contains(
+    "/rules/docs/agents-commands",
+    "Each AGENTS.md holds a Commands section",
+    ["payments-api", UNCHECKED_REPOSITORY, "data-pipeline"],
+  );
+  const data = { ...document, rows: [...document.rows, readme, commands] };
   return { schema: sample.schema, failures: sample.failures, data };
 }

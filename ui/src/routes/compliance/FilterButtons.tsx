@@ -2,7 +2,7 @@
 // the states it names, Group, which keeps one group's repositories, and
 // Rows, which keeps the rows that reach two or more shown repositories or
 // every row (the owner's answer d1ee). Each is a group of toggle buttons.
-import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
+import type { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import type { Filters } from "./filters.ts";
 
 /** The Show filter; `wide` hides it at phone width, as artboard 73 does. */

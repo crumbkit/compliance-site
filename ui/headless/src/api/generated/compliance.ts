@@ -1,5 +1,5 @@
 // This file is generated. Do not edit it by hand.
-// ui/scripts/schemas/zodFromJsonSchema.ts wrote it from tests/golden/schemas/flightdeck-compliance-v1.json.
+// ui/scripts/schemas/zodFromJsonSchema.ts wrote it from tests/golden/schemas/compliance-site-compliance-v1.json.
 // Change the source and run `pnpm run schemas` in ui/ to write it again.
 import { z } from "../../zod.ts";
 
@@ -66,7 +66,7 @@ export const OmittedSchema = z.object({
   broken_links: z.number().int().nonnegative(),
   files: z.number().int().nonnegative(),
   findings: z.number().int().nonnegative(),
-  lacking: z.number().int().nonnegative(),
+  lacking: z.number().int().nonnegative().nullable(),
   over: z.number().int().nonnegative(),
   over_level: z.number().int().nonnegative(),
   pins: z.number().int().nonnegative(),
@@ -116,7 +116,7 @@ export const RuleFactsSchema = z.object({
   broken_links: z.array(BrokenLinkSchema),
   files: z.array(z.string()),
   findings: z.array(FindingSchema),
-  lacking: z.array(LackSchema),
+  lacking: z.array(LackSchema).nullable(),
   max: z.number().int().nonnegative().nullable(),
   missing: z.array(z.string()),
   omitted: OmittedSchema,
@@ -180,7 +180,7 @@ export const StateCountsSchema = z.object({
  * counts them. */
 export const ResultCountsSchema = z.object({
   behind: z.number().int().nonnegative(),
-  lacking: z.number().int().nonnegative(),
+  lacking: z.number().int().nonnegative().nullable(),
   matched: z.number().int().nonnegative(),
   missing: z.number().int().nonnegative(),
   missing_measure: z.number().int().nonnegative(),
@@ -548,5 +548,5 @@ export const ComplianceEnvelopeSchema = z.object({
     sentence: z.string().optional(),
     url: z.string().optional(),
   })),
-  schema: z.literal("flightdeck/compliance/v1"),
+  schema: z.literal("compliance-site/compliance/v1"),
 });

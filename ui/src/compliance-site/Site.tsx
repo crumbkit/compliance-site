@@ -2,10 +2,10 @@
 // the page the hash names, all drawn from the document inlined in the file.
 // A document that is missing or fails the schema draws one line with its
 // code and nothing else.
-import { snapshotOf } from "@crumbkit/flightdeck-headless/snapshot";
-import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
-import { shortMoment } from "@crumbkit/flightdeck-headless/words";
-import { useComplianceDocument } from "@crumbkit/flightdeck-react/useComplianceDocument";
+import { snapshotOf } from "@crumbkit/compliance-headless/snapshot";
+import type { ComplianceSource } from "@crumbkit/compliance-headless/source";
+import { shortMoment } from "@crumbkit/compliance-headless/words";
+import { useComplianceDocument } from "@crumbkit/compliance-react/useComplianceDocument";
 import { useMemo } from "react";
 import { CompliancePage } from "@/routes/compliance/CompliancePage";
 import { OutLink } from "@/routes/compliance/parts";
@@ -27,7 +27,7 @@ function codeOf(error: unknown): string | null {
 export function failureLine(error: Error): string {
   const cause = error.cause;
   const inner = cause instanceof Error && codeOf(cause) !== null ? cause : error;
-  return `flightdeck::compliance::${codeOf(inner) ?? "invalid_document"}: ${inner.message}`;
+  return `compliance-site::compliance::${codeOf(inner) ?? "invalid_document"}: ${inner.message}`;
 }
 
 /** The build run the hero names: a link to its run when the build knows the address, or its label. */

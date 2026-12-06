@@ -3,10 +3,10 @@
 // requirement in full, its state and its value, then the members that do
 // not reach it. Another cell replaces its content, and the matrix stays
 // usable.
-import { CELL_STATES_WORST_FIRST, type Cell } from "@crumbkit/flightdeck-headless/document";
-import { memberDetail } from "@crumbkit/flightdeck-headless/joined";
-import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
-import { cellWord, requirementPhrase, shortName } from "@crumbkit/flightdeck-headless/words";
+import { CELL_STATES_WORST_FIRST, type Cell } from "@crumbkit/compliance-headless/document";
+import { memberDetail } from "@crumbkit/compliance-headless/joined";
+import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
+import { cellWord, requirementPhrase, shortName } from "@crumbkit/compliance-headless/words";
 import { PhraseText, repositoryHash, StateChip } from "./parts.tsx";
 
 /** The verb of a joined cell's summary, by its state and how many members decide it. */

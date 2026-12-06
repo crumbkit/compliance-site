@@ -9,7 +9,7 @@ import type {
   RepositoryColumn,
   Row,
   RuleFacts,
-} from "@crumbkit/flightdeck-headless/document";
+} from "@crumbkit/compliance-headless/document";
 import { withJoined, withTrial } from "../../../headless/src/testDocuments.ts";
 import sample from "./sample.json" with { type: "json" };
 import { sampleDocument } from "./sample.ts";
@@ -484,7 +484,7 @@ export function degradedSampleJson(): unknown {
   const shortNames = ["multiverse", "flare", "service-contracts"];
   const document = groupedDocument(shortNames);
   const index = 2;
-  const code = "flightdeck::compliance::invalid_report";
+  const code = "compliance-site::compliance::invalid_report";
   const repositories = document.repositories.map((each, at) =>
     at === index
       ? {
@@ -524,4 +524,36 @@ export function degradedSampleJson(): unknown {
     plain,
   );
   return { schema: sample.schema, failures: sample.failures, data: joined };
+}
+
+/**
+ * Returns the grouped sample with Documentation budgets' AGENTS.md member a
+ * contains rule whose expressions no report checked, because each report came
+ * from a Board without the contains checker.
+ */
+export function uncheckedGroupedSampleJson(): unknown {
+  const document = groupedDocument();
+  const rows = document.rows.map((row) =>
+    row.id === "/rules/standards/agents-md"
+      ? {
+          ...row,
+          checker: { check: "contains", file: "/patterns/agents.txt", each: true },
+          cells: row.cells.map((cell) =>
+            cell.state === "absent"
+              ? cell
+              : {
+                  ...cell,
+                  state: "current" as const,
+                  result: "within" as const,
+                  facts: {
+                    ...NO_FACTS,
+                    lacking: null,
+                    omitted: { ...NO_FACTS.omitted, lacking: null },
+                  },
+                },
+          ),
+        }
+      : row,
+  );
+  return { schema: sample.schema, failures: sample.failures, data: { ...document, rows } };
 }

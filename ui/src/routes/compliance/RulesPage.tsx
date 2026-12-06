@@ -4,17 +4,17 @@
 // sortable table of rules and the counts by checker, by when an agent is
 // shown a rule and by kind.
 
-import { boardTag } from "@crumbkit/flightdeck-headless/board";
-import type { RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
-import type { RuleEntry } from "@crumbkit/flightdeck-headless/rules";
-import { shortCommit } from "@crumbkit/flightdeck-headless/words";
+import { boardTag } from "@crumbkit/compliance-headless/board";
+import type { RepositoryColumn } from "@crumbkit/compliance-headless/document";
+import type { RuleEntry } from "@crumbkit/compliance-headless/rules";
+import { shortCommit } from "@crumbkit/compliance-headless/words";
 import {
   CHECKER_CHIPS,
   KIND_CHIPS,
   SHOWN_CHIPS,
   STATE_CHIPS,
   useRulesOverview,
-} from "@crumbkit/flightdeck-react/useRulesOverview";
+} from "@crumbkit/compliance-react/useRulesOverview";
 import { counted } from "@crumbkit/ui/a11y";
 import type { PressedButtonProps } from "@crumbkit/ui/react";
 import { useId, useMemo, useRef } from "react";

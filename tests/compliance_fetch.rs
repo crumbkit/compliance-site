@@ -39,7 +39,7 @@ fn here(relative: &str) -> PathBuf {
 
 /// The config of the fetch tests: the recorded repositories, a path source
 /// and a url source.
-const CONFIG: &str = r#"schema = "flightdeck/compliance-config/v1"
+const CONFIG: &str = r#"schema = "compliance-site/config/v1"
 title = "Compliance"
 
 [source]
@@ -209,7 +209,7 @@ fn fetch_writes_the_report_and_its_fetch_record_for_a_run_that_uploaded() {
         "the report is written unchanged"
     );
     let record = place.json("owner/ci.fetch.json");
-    assert_eq!(record["schema"], "flightdeck/compliance-fetch/v1");
+    assert_eq!(record["schema"], "compliance-site/fetch/v1");
     assert_eq!(record["repository"], "owner/ci");
     assert_eq!(record["newest_run"]["run_number"], 7);
     assert_eq!(record["newest_run"]["uploaded"], true);
@@ -250,7 +250,7 @@ fn fetch_names_the_newest_run_when_only_an_earlier_run_uploaded() {
     assert_eq!(record["commits_since"], Value::Null);
     assert_eq!(
         record["commits_since_code"],
-        "flightdeck::compliance::compare_failed"
+        "compliance-site::compliance::compare_failed"
     );
     let rows = rows(&output);
     assert_eq!(row(&rows, "owner/app")["state"], "no_report");
@@ -281,7 +281,7 @@ fn a_refused_run_list_fails_its_row_with_ghs_message_and_leaves_its_old_files() 
     let rows = rows(&output);
     let gone = row(&rows, "owner/gone");
     assert_eq!(gone["state"], "failed");
-    assert_eq!(gone["code"], "flightdeck::compliance::gh_failed");
+    assert_eq!(gone["code"], "compliance-site::compliance::gh_failed");
     assert!(
         gone["message"].as_str().unwrap().contains("HTTP 404"),
         "{gone}"
@@ -316,7 +316,7 @@ fn a_path_source_is_copied_and_a_url_source_is_refused() {
     assert_eq!(web["state"], "failed");
     assert_eq!(
         web["code"],
-        "flightdeck::compliance::url_source_unsupported"
+        "compliance-site::compliance::url_source_unsupported"
     );
     assert!(!place.report("owner/web.json").exists());
 }
@@ -388,7 +388,7 @@ fn without_gh_on_path_fetch_fails_with_no_gh_and_writes_nothing() {
     let output = place.fetch(false);
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(failure["code"], "flightdeck::compliance::no_gh");
+    assert_eq!(failure["code"], "compliance-site::compliance::no_gh");
     assert_eq!(std::fs::read_dir(place.reports()).unwrap().count(), 0);
 }
 
@@ -410,7 +410,10 @@ fn a_failed_write_fails_its_row_and_leaves_the_old_files_intact() {
     assert_exit(&output, 1);
     let rows = rows(&output);
     let ci = row(&rows, "owner/ci");
-    assert_eq!(ci["code"], "flightdeck::compliance::write_failed", "{ci}");
+    assert_eq!(
+        ci["code"], "compliance-site::compliance::write_failed",
+        "{ci}"
+    );
     assert_eq!(
         std::fs::read_to_string(place.report("owner/ci.json")).unwrap(),
         "old report\n"
@@ -476,13 +479,16 @@ fn a_build_over_the_fetched_reports_names_each_columns_runs_and_the_rules_branch
     assert_eq!(handlers["cells"][app_index]["state"], "not_readable");
     assert_eq!(
         handlers["cells"][app_index]["code"],
-        "flightdeck::compliance::no_report"
+        "compliance-site::compliance::no_report"
     );
     let api = column("owner/api");
     assert_eq!(api["report"], "no_report");
     assert_eq!(api["newest_run"]["uploaded"], false);
     let schema: Value = serde_json::from_slice(
-        &std::fs::read(here("tests/golden/schemas/flightdeck-compliance-v1.json")).unwrap(),
+        &std::fs::read(here(
+            "tests/golden/schemas/compliance-site-compliance-v1.json",
+        ))
+        .unwrap(),
     )
     .unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
@@ -530,7 +536,7 @@ fn a_run_whose_address_is_not_a_github_page_fails_its_row_and_writes_nothing() {
     let rows = rows(&output);
     let bad = row(&rows, "owner/bad");
     assert_eq!(bad["state"], "failed");
-    assert_eq!(bad["code"], "flightdeck::compliance::gh_failed");
+    assert_eq!(bad["code"], "compliance-site::compliance::gh_failed");
     assert!(
         bad["message"]
             .as_str()
@@ -553,7 +559,10 @@ fn a_record_that_cannot_be_written_puts_the_old_report_back() {
     let rows = rows(&output);
     let ci = row(&rows, "owner/ci");
     assert_eq!(ci["state"], "failed", "{ci}");
-    assert_eq!(ci["code"], "flightdeck::compliance::write_failed", "{ci}");
+    assert_eq!(
+        ci["code"], "compliance-site::compliance::write_failed",
+        "{ci}"
+    );
     assert_eq!(
         std::fs::read_to_string(place.report("owner/ci.json")).unwrap(),
         "old report\n"
@@ -617,7 +626,7 @@ fn fetch_removes_the_temporary_files_a_killed_fetch_left_in_an_owners_directory(
 /// The config of the board tests: owner/home's board, a board whose report
 /// times out, a board that prints more than flightdeck reads, and a path
 /// source. Each board's directory is named from the config's directory.
-const BOARD_CONFIG: &str = r#"schema = "flightdeck/compliance-config/v1"
+const BOARD_CONFIG: &str = r#"schema = "compliance-site/config/v1"
 title = "Compliance"
 
 [imposed]
@@ -762,7 +771,7 @@ fn a_board_source_runs_rules_report_on_its_board_with_stdin_closed_and_writes_th
         "the report is written unchanged"
     );
     let record = place.json("owner/home.fetch.json");
-    assert_eq!(record["schema"], "flightdeck/compliance-board-fetch/v1");
+    assert_eq!(record["schema"], "compliance-site/board-fetch/v1");
     assert!(
         record.get("code").is_none(),
         "a report that was read leaves no record of a failure: {record}"
@@ -800,7 +809,7 @@ fn a_board_that_refuses_the_report_fails_its_row_with_boards_code_and_keeps_the_
         "old report\n"
     );
     let record = place.json("owner/slow.fetch.json");
-    assert_eq!(record["schema"], "flightdeck/compliance-board-fetch/v1");
+    assert_eq!(record["schema"], "compliance-site/board-fetch/v1");
     assert_eq!(record["repository"], "owner/slow");
     assert_eq!(record["path"], "/");
     assert_eq!(record["code"], "board::query::timeout");
@@ -817,7 +826,7 @@ fn without_board_on_path_a_board_row_fails_with_no_board_and_the_other_rows_fetc
     for name in ["owner/home", "owner/slow", "owner/huge"] {
         assert_eq!(
             row(&rows, name)["code"],
-            "flightdeck::compliance::no_board",
+            "compliance-site::compliance::no_board",
             "{name}"
         );
     }
@@ -834,7 +843,7 @@ fn a_report_over_the_output_limit_fails_its_row_with_over_budget_and_keeps_the_o
     let rows = rows(&output);
     assert_eq!(
         row(&rows, "owner/huge")["code"],
-        "flightdeck::output::over_budget"
+        "compliance-site::output::over_budget"
     );
     assert_eq!(
         std::fs::read_to_string(place.report("owner/huge.json")).unwrap(),
@@ -856,7 +865,7 @@ fn a_board_report_that_cannot_be_written_fails_its_row_and_leaves_the_old_report
     let rows = rows(&output);
     assert_eq!(
         row(&rows, "owner/home")["code"],
-        "flightdeck::compliance::write_failed"
+        "compliance-site::compliance::write_failed"
     );
     assert_eq!(
         std::fs::read_to_string(place.report("owner/home.json")).unwrap(),
@@ -935,7 +944,7 @@ fn a_config_record_the_board_does_not_hold_fails_with_no_config_and_writes_nothi
         assert_exit(&output, 1);
         let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(
-            failure["code"], "flightdeck::compliance::no_config",
+            failure["code"], "compliance-site::compliance::no_config",
             "{failure}"
         );
         assert!(
@@ -956,7 +965,7 @@ fn a_config_record_without_board_on_path_fails_with_no_board_and_writes_nothing(
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
-        failure["code"], "flightdeck::compliance::no_board",
+        failure["code"], "compliance-site::compliance::no_board",
         "{failure}"
     );
     assert_eq!(std::fs::read_dir(place.reports()).unwrap().count(), 0);
@@ -966,7 +975,7 @@ fn a_config_record_without_board_on_path_fails_with_no_board_and_writes_nothing(
 /// `source`.
 fn one_board(source: &str) -> String {
     format!(
-        "schema = \"flightdeck/compliance-config/v1\"\ntitle = \"Compliance\"\n\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n\n[[repositories]]\nname = \"owner/home\"\nsource = {source}\n"
+        "schema = \"compliance-site/config/v1\"\ntitle = \"Compliance\"\n\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n\n[[repositories]]\nname = \"owner/home\"\nsource = {source}\n"
     )
 }
 
@@ -984,7 +993,7 @@ fn a_board_that_answers_without_a_rules_report_fails_its_row_with_board_failed_a
         let home = row(&rows, "owner/home");
         assert_eq!(home["state"], "failed", "{board}: {home}");
         assert_eq!(
-            home["code"], "flightdeck::compliance::board_failed",
+            home["code"], "compliance-site::compliance::board_failed",
             "{board}: {home}"
         );
         assert_eq!(
@@ -994,7 +1003,7 @@ fn a_board_that_answers_without_a_rules_report_fails_its_row_with_board_failed_a
         );
         let record = place.json("owner/home.fetch.json");
         assert_eq!(
-            record["code"], "flightdeck::compliance::board_failed",
+            record["code"], "compliance-site::compliance::board_failed",
             "{board}"
         );
     }
@@ -1027,7 +1036,7 @@ fn a_board_source_whose_path_or_board_is_not_usable_fails_the_whole_config_and_w
             assert_exit(&output, 1);
             let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(
-                failure["code"], "flightdeck::compliance::config_invalid",
+                failure["code"], "compliance-site::compliance::config_invalid",
                 "{source}: {failure}"
             );
             // The line of the repository whose source it is.

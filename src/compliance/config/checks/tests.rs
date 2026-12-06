@@ -3,7 +3,7 @@ use crate::compliance::config::{Config, Origin, ProblemKind};
 /// A config whose one repository's source is `source`.
 fn config(source: &str) -> String {
     format!(
-        "schema = \"flightdeck/compliance-config/v1\"\ntitle = \"Compliance\"\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n[[repositories]]\nname = \"owner/home\"\nsource = {source}\n"
+        "schema = \"compliance-site/config/v1\"\ntitle = \"Compliance\"\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n[[repositories]]\nname = \"owner/home\"\nsource = {source}\n"
     )
 }
 
