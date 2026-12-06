@@ -108,23 +108,15 @@
 
 ## Reading the reports
 
-- The build reads `rules/report/v3`, which Board main writes and Board
-  0.1.10 is the first release to write. Until the owner's board runs Board
-  0.1.10, it also reads the `rules/report/v2` that Board 0.1.9 and earlier
-  write, and columns of both versions can sit on one page. A v2 report
-  reads as Flightdeck 0.5 read it: its cells keep the results and facts it
-  gives, v3's lists read empty and 0, and its groups count 0 for v3's
-  results. A v2 report measures no pattern rule, so each of its rules but
-  a budget, version or zero rule is a written rule. When a v3 report
-  beside it puts a pattern rule with the measured rules, the v2 cell's
-  measure reads `written`. The v2 reader is removed once the owner's board
-  runs Board 0.1.10.
-- A `rules/report/v1` report makes the repository's column
-  `invalid_report` at the field `$type`, with a message that names the
-  type, the Board version the report names, both versions the build reads
-  and Board 0.1.10. Any other `$type` makes the column `invalid_report`
-  with a message that names `rules/report/v2` and `rules/report/v3`. A
-  field of the wrong type does the same, with the field's path in `field`.
+- The build reads only `rules/report/v3`, which Board 0.1.10 is the first
+  release to write.
+- A `rules/report/v1` or `rules/report/v2` report, which Board 0.1.9 and
+  earlier write, makes the repository's column `invalid_report` at the
+  field `$type`, with a message that names the type, the Board version the
+  report names, `rules/report/v3` and Board 0.1.10. Any other `$type` makes
+  the column `invalid_report` with a message that names `rules/report/v3`.
+  A field of the wrong type does the same, with the field's path in
+  `field`.
 - A v3 report gives pattern, doc-tree, exists and contains rules results
   of their own: `matched`, `unlinked`, `missing` and `lacking`. Each reads
   `failing`, and its cell's facts gain the lists behind it: `findings`,

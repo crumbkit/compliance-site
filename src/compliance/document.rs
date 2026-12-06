@@ -51,7 +51,7 @@ use super::groups::{self, Group};
 use super::joined::{self, JoinedRow};
 use super::report::{
     self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
-    SuiteRun, Target, Unread, Version,
+    SuiteRun, Target, Unread,
 };
 use super::state::{self, CellState};
 
@@ -280,13 +280,13 @@ pub struct RepositoryColumn {
     /// read.
     pub code: Option<String>,
     /// The path of the field that made the report invalid, such as
-    /// `rules[0].result`, or `$type` for a `rules/report/v1` report or one
-    /// of another `$type`; null otherwise.
+    /// `rules[0].result`, or `$type` for a `rules/report/v1` or
+    /// `rules/report/v2` report or one of another `$type`; null otherwise.
     pub field: Option<String>,
-    /// What made the report invalid, which for a `rules/report/v1` report
-    /// names its `$type`, the Board that wrote it, the two versions the
-    /// build reads, `rules/report/v2` and `rules/report/v3`, and a Board
-    /// that writes each; null otherwise.
+    /// What made the report invalid, which for a `rules/report/v1` or
+    /// `rules/report/v2` report names its `$type`, the Board that wrote it,
+    /// the version the build reads, `rules/report/v3`, and the first Board
+    /// that writes it; null otherwise.
     pub message: Option<String>,
     /// When the report was made; null without a readable report.
     pub generated: Option<String>,
@@ -659,24 +659,15 @@ fn utc(at: Timestamp) -> String {
 type RowKey = (String, Option<RuleSource>);
 
 /// Returns the section of a rule whose checker is `checker`, which applies
-/// to `targets`, from a report of `version`. A pattern rule that reaches no
-/// file, only a body such as a pull request's, is one the report lists as
-/// written. A v2 report measures no pattern rule and holds no tree, exists
-/// or contains rule, so each of its rules but a budget, version or zero
-/// rule is written, as Flightdeck 0.5 drew it.
-fn section_of(
-    checker: Option<&serde_json::Value>,
-    targets: &[Target],
-    version: Version,
-) -> Section {
+/// to `targets`. A pattern rule that reaches no file, only a body such as a
+/// pull request's, is one the report lists as written.
+fn section_of(checker: Option<&serde_json::Value>, targets: &[Target]) -> Section {
     match checker
         .and_then(|checker| checker.get("check"))
         .and_then(serde_json::Value::as_str)
     {
         Some("budget" | "version") => Section::Measured,
-        Some("pattern" | "tree" | "exists" | "contains")
-            if version == Version::V3 && targets.contains(&Target::File) =>
-        {
+        Some("pattern" | "tree" | "exists" | "contains") if targets.contains(&Target::File) => {
             Section::Measured
         }
         Some("zero") => Section::Zero,
@@ -685,33 +676,12 @@ fn section_of(
 }
 
 /// Returns a row for each rule and suite of `reports`, which come in the
-/// order whose first report that holds a rule describes its row, each with
-/// whether the columns draw its cells; a superseded report's are not.
-fn rows_of<'a>(reports: impl Iterator<Item = (&'a Report, bool)>) -> BTreeMap<RowKey, Row> {
+/// order whose first report that holds a rule describes its row.
+fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Row> {
     let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
-    // The rows a v2 rule made Written that a v3 report would measure, whose
-    // section a later v3 report that measures the rule decides.
-    let mut v2_written: BTreeSet<RowKey> = BTreeSet::new();
-    for (report, drawn) in reports {
+    for report in reports {
         for rule in &report.rules {
             let key = (rule.id.clone(), Some(rule.source));
-            let measured_by_v3 =
-                section_of(rule.checker.as_ref(), &rule.targets, Version::V3) == Section::Measured;
-            if !rows.contains_key(&key) && rule.version == Version::V2 && measured_by_v3 {
-                v2_written.insert(key.clone());
-            }
-            // A v2 report measures no pattern, tree, exists or contains rule,
-            // so a v3 report that measures one puts its row with the
-            // measured rules, whichever column comes first. A superseded
-            // report draws no cell, so it moves no row.
-            if drawn
-                && rule.version == Version::V3
-                && measured_by_v3
-                && v2_written.remove(&key)
-                && let Some(row) = rows.get_mut(&key)
-            {
-                row.section = Section::Measured;
-            }
             let row = rows.entry(key).or_insert_with(|| empty_rule_row(rule));
             if row.paths.is_none() {
                 row.paths.clone_from(&rule.paths);
@@ -758,13 +728,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
-    let mut rows = rows_of(
-        current
-            .into_iter()
-            .chain(others)
-            .map(|report| (report, true))
-            .chain(superseded.map(|report| (report, false))),
-    );
+    let mut rows = rows_of(current.into_iter().chain(others).chain(superseded));
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {
@@ -953,7 +917,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
 fn empty_rule_row(rule: &RuleRow) -> Row {
     Row {
         id: rule.id.clone(),
-        section: section_of(rule.checker.as_ref(), &rule.targets, rule.version),
+        section: section_of(rule.checker.as_ref(), &rule.targets),
         source: Some(rule.source),
         trial: false,
         requirement: rule.requirement.clone(),

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- compliance-site reads only Board's `rules/report/v3`. A
+  `rules/report/v2` report, which Board 0.1.9 and earlier write, now makes
+  its repository's column `invalid_report` at `$type`, as a
+  `rules/report/v1` report already did, with a message that names Board
+  0.1.10 as the first release that writes `rules/report/v3`.
+
 ## [0.1.0] - 2026-12-06
 
 - compliance-site takes crumbkit 0.6.5, and its own report holds the

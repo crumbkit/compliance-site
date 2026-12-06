@@ -15,7 +15,6 @@ use super::state::{self, CellState};
 
 mod joined;
 mod trial;
-mod v2;
 mod v3;
 
 /// The config of the fixtures.
@@ -1711,8 +1710,6 @@ fn a_failed_board_fetch_beside_a_report_reads_no_report_with_boards_code_and_the
 
 #[test]
 fn a_failed_board_fetch_beside_a_v1_report_reads_an_invalid_report_at_its_type() {
-    // A v2 report reads until the owner's board runs Board 0.1.10, so v1 is
-    // the version older than any the build reads.
     let mut older = value(CI);
     older["$type"] = json!("rules/report/v1");
     let document = board_built(Read {
