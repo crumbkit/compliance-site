@@ -220,7 +220,7 @@ describe("a board's own page (artboard 63's board column, opened)", () => {
     const view = repositoryView(document, "owner/ci", repositoryAddress.parse(""));
     expect(view?.selected?.recheck).toEqual({
       argv: ["board", "rules", "report", "--path", "/"],
-      hint: "Run it in the board, then run flightdeck compliance fetch and build again. The next snapshot shows the new report.",
+      hint: "Run it in the board, then run compliance-site fetch and compliance-site build again. The next snapshot shows the new report.",
     });
   });
 

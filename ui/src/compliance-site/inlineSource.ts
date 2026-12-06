@@ -11,7 +11,7 @@ export class NoDocument extends Error {
   readonly code = "no_document";
 
   constructor() {
-    super("the page holds no compliance document; build it with flightdeck compliance build --out");
+    super("the page holds no compliance document; build it with compliance-site build --out");
     this.name = "NoDocument";
   }
 }

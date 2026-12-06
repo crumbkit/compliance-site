@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "compliance-site/fetch/v1",
-  "description": "The record beside a report that compliance fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
+  "description": "The record beside a report that compliance-site fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
   "$ref": "#/$defs/FetchRecord",
   "$defs": {
     "FetchRecord": {

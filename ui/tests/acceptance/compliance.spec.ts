@@ -611,7 +611,9 @@ test("the board's own page checks the board again with its own command", async (
   await page.goto(`${pathToFileURL(boardSample).href}#/repositories/${BOARD_COLUMN}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("pre.cs-code")).toHaveText("board rules report --path /");
-  await expect(page.locator("pre.cs-code + .cs-cap")).toContainText("flightdeck compliance fetch");
+  await expect(page.locator("pre.cs-code + .cs-cap")).toContainText(
+    "compliance-site fetch and compliance-site build",
+  );
   await page.goto(`${pathToFileURL(boardSample).href}#/repositories/data-pipeline`);
   await expect(page.locator("pre.cs-code")).toHaveText(
     "board rules report --path /repos/data-pipeline",

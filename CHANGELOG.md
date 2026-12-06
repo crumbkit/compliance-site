@@ -29,6 +29,14 @@
   - The page moves a reader's stored view to the new key on their first
     visit and removes the old key. A view the new key already holds wins,
     and an old view that does not read is removed.
+- The page's top bar reads "compliance-site" in place of "flightdeck". The
+  hint for checking a board's report again names `compliance-site fetch` and
+  `compliance-site build`, and the error of a page with no document names
+  `compliance-site build --out`. The Rules page no longer says "Flightdeck
+  stores nothing.", because the page keeps a reader's view in the browser.
+- The descriptions of `compliance-site/fetch/v1` and
+  `compliance-site/board-fetch/v1` that `compliance-site schemas list` prints
+  name the command `compliance-site fetch`.
 - A report from a Board before the contains checker leaves out which
   expressions a contains rule's files lack. compliance-site wrote that as an
   empty list and 0, so the page said "every expression found". In

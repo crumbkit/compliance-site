@@ -138,7 +138,7 @@ export function recheck(column: RepositoryColumn, next: "snapshot" | "read"): Re
   if (isBoard(column)) {
     return {
       argv: ["board", "rules", "report", "--path", column.board_path ?? "/"],
-      hint: `Run it in the board, then run flightdeck compliance fetch and build again. The next ${next} shows the new report.`,
+      hint: `Run it in the board, then run compliance-site fetch and compliance-site build again. The next ${next} shows the new report.`,
     };
   }
   const short = shortName(column.name);

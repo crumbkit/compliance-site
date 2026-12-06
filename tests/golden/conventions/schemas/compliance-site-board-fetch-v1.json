@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "compliance-site/board-fetch/v1",
-  "description": "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
+  "description": "The record beside a board source's last report that compliance-site fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
   "$ref": "#/$defs/BoardFetchRecord",
   "$defs": {
     "BoardFetchRecord": {
