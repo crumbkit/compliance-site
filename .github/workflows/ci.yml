@@ -366,14 +366,23 @@ jobs:
   # merge queue: a push, a run started by hand and both schedules.
   # compliance-site's fetch reads the newest finished run of ci.yml on main,
   # so a scheduled run that uploaded nothing would make the column read
-  # no_report. Nothing waits for it. `trew report` exits with 0 whatever
-  # state the rules are in, so the job fails only when standards.toml, an
-  # index or an input is invalid.
+  # no_report. It runs whatever the results of `lane` and `results` are, but
+  # not in a run that was cancelled: without `!cancelled()` GitHub adds an
+  # implicit success(), which is false once any earlier job failed, so a
+  # failing lane would leave the column at no_report. When `results` did not
+  # succeed there is no results file, so the job passes none and the six lane
+  # rules read no_run. Nothing waits for it. `trew report` exits with 0
+  # whatever state the rules are in, so the job fails only when
+  # standards.toml, an index or an input is invalid.
   compliance:
     needs: [results]
-    if: github.event_name != 'pull_request' && github.event_name != 'merge_group' && github.ref == 'refs/heads/main'
+    if: >-
+      !cancelled()
+      && github.event_name != 'pull_request'
+      && github.event_name != 'merge_group'
+      && github.ref == 'refs/heads/main'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
     uses: crumbkit/trew/.github/workflows/compliance.yml@0a812e558920213f93bbbf21a1cfdac56d73bdbe # v0.2.0
     with:
-      results-artifact: compliance-results
+      results-artifact: ${{ needs.results.result == 'success' && 'compliance-results' || '' }}
