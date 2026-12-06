@@ -24,7 +24,7 @@ mod tests;
 /// its code, such as `  code:  board::query::timeout`.
 const CODE_LINE: &str = "code:";
 
-/// The prefix of a rules report's `$type`, such as `rules/report/v2`.
+/// The prefix of a rules report's `$type`, such as `rules/report/v3`.
 const REPORT_TYPE: &str = "rules/report/";
 
 /// Runs the board source's report within `limits` and writes it into

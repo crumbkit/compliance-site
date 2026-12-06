@@ -1,6 +1,5 @@
 //! Unit tests of the `rules/report/v3` reader: the results, findings and
-//! counts it adds, and the older and other reports it refuses. The
-//! `rules/report/v2` reader beside it is tested in `v2.rs`.
+//! counts it adds, and the older and other reports it refuses.
 
 use serde_json::{Value, json};
 
@@ -185,8 +184,8 @@ fn a_report_from_a_board_before_lacking_reads_with_nothing_lacking() {
 }
 
 #[test]
-fn a_v1_report_is_an_older_report_that_names_both_versions_and_board_0_1_10() {
-    for (kind, version) in [("rules/report/v1", "0.1.2")] {
+fn a_v1_or_v2_report_is_an_older_report_that_names_v3_and_board_0_1_10() {
+    for (kind, version) in [("rules/report/v1", "0.1.2"), ("rules/report/v2", "0.1.9")] {
         let mut app = value(APP);
         app["$type"] = json!(kind);
         app["board"]["version"] = json!(version);
@@ -211,11 +210,12 @@ fn a_v1_report_is_an_older_report_that_names_both_versions_and_board_0_1_10() {
             kind,
             &format!("Board {version}"),
             "Board 0.1.10",
-            "rules/report/v2 or rules/report/v3",
-            "run a Board that writes rules/report/v2 or rules/report/v3",
+            "flightdeck reads rules/report/v3;",
+            "run a Board that writes rules/report/v3",
         ] {
             assert!(message.contains(words), "{message}");
         }
+        assert!(!message.contains("or rules/report/v3"), "{message}");
         assert_eq!(document.repositories[1].report, ReportState::Current);
     }
 }
@@ -243,17 +243,17 @@ fn a_v3_report_is_not_an_older_report() {
 }
 
 #[test]
-fn another_type_is_an_invalid_report_that_names_both_versions_flightdeck_reads() {
+fn another_type_is_an_invalid_report_that_names_the_one_version_flightdeck_reads() {
     for kind in [json!("rules/report/v4"), json!("rules/check/v1"), json!(3)] {
         let mut app = value(APP);
         app["$type"] = kind.clone();
         let unread = read(&app).unwrap_err();
         assert!(
-            invalid_at(
-                &unread,
-                "$type",
-                "flightdeck reads rules/report/v2 or rules/report/v3"
-            ),
+            invalid_at(&unread, "$type", "flightdeck reads rules/report/v3"),
+            "{kind}: {unread:?}"
+        );
+        assert!(
+            !invalid_at(&unread, "$type", "rules/report/v2"),
             "{kind}: {unread:?}"
         );
     }
