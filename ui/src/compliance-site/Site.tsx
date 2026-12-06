@@ -57,7 +57,7 @@ export function Site({ source }: { readonly source: ComplianceSource }) {
     <div className="cs-page">
       <header className="cs-top">
         <div className="cs-row cs-nowrap" style={{ gap: 18 }}>
-          <span className="cs-brand">flightdeck</span>
+          <span className="cs-brand">compliance-site</span>
           <nav className="cs-tabs" aria-label="Pages">
             <a href={placeHash({ page: "compliance" })} aria-current={onRules ? undefined : "page"}>
               Compliance

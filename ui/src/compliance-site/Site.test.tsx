@@ -12,6 +12,7 @@ import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/com
 import {
   BOARD_COLUMN,
   boardJson,
+  boardSampleJson,
   REFUSAL_CODE,
   refusedSampleJson,
   sampleDocument,
@@ -104,6 +105,31 @@ describe("the Compliance site", () => {
   it("names the snapshot's time in the top bar", async () => {
     await drawAt("#/");
     expect(screen.getByRole("banner")).toHaveTextContent("Snapshot of 25 Nov 2026, 06:00 UTC");
+  });
+
+  it("names compliance-site in the top bar", async () => {
+    await drawAt("#/");
+    expect(within(screen.getByRole("banner")).getByText("compliance-site")).toHaveClass("cs-brand");
+  });
+
+  // The samples name no repository flightdeck, so the word could only come
+  // from the page's own text.
+  it.each([
+    ["the Compliance page", "#/", sampleJson],
+    ["the Rules page", "#/rules", sampleJson],
+    ["a repository's page", "#/repositories/data-pipeline", sampleJson],
+    ["the board's own page", `#/repositories/${BOARD_COLUMN}`, boardSampleJson()],
+  ])("does not say flightdeck on %s", async (_, hash, json) => {
+    const { container } = await drawAt(hash, json);
+    expect(container.textContent).not.toMatch(/flightdeck/i);
+  });
+
+  it("names its own build command, and not flightdeck, when the page holds no document", async () => {
+    const page = document.implementation.createHTMLDocument("empty");
+    render(<Site source={inlineSource(page)} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("build it with compliance-site build --out");
+    expect(alert.textContent).not.toMatch(/flightdeck/i);
   });
 });
 

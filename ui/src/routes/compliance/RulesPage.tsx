@@ -368,7 +368,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
       <div className="cs-cap">
         Read from the newest report of each repository that the build's config names. Each report is
         the output of <span className="cs-mono">board rules report</span> in that repository's main
-        run. Flightdeck stores nothing.
+        run.
       </div>
     </>
   );

@@ -132,7 +132,7 @@ pub(crate) const COMPLIANCE_BOARD_FETCH_RECORD: FileFormat = FileFormat::new(Doc
     "compliance-site",
     "board-fetch",
     1,
-    "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
+    "The record beside a board source's last report that compliance-site fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
 ));
 
 /// The record that `compliance-site fetch` writes beside each report
@@ -142,7 +142,7 @@ pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
         "compliance-site",
         "fetch",
         1,
-        "The record beside a report that compliance fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
+        "The record beside a report that compliance-site fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
     ),
 );
 

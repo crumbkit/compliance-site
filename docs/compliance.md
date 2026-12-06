@@ -92,7 +92,7 @@
   - The document's columns gain `newest_run`, `report_run`,
     `commits_since`, `commits_since_code` and `every_hours`, and each row
     gains the `paths` its rule applies to.
-  - `compliance build --rules-branch <NAME>` writes the imposed set's
+  - `compliance-site build --rules-branch <NAME>` writes the imposed set's
     branch as `imposed.branch`.
   - A board source's column has `place: "board"` and its `board_path`.
     A board-fetch record with a code gives it `fetch_failure`, with the
@@ -378,7 +378,7 @@
   binary embeds. Its words and views come from
   `@crumbkit/compliance-headless` and `@crumbkit/compliance-react`
   ([packages.md](packages.md)).
-- `compliance build --out` puts the document in the embedded page, in a
+- `compliance-site build --out` puts the document in the embedded page, in a
   `<script type="application/json" id="compliance-document">` element, with
   every `<` written as `\u003c`.
 - When the embedded page has no marker for the document, the command fails
