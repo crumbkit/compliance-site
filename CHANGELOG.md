@@ -51,7 +51,9 @@
   line, the Rules page's header and the Source line of
   `@crumbkit/compliance-headless` add "the rules commit of the newest
   report" after the commit, and the Rules page draws a note for each report
-  that reads behind, also when `--rules-commit` named the commit.
+  that reads behind, also when `--rules-commit` named the commit. A report
+  that names no rules commit, such as one from trew 0.2.0 or earlier, has a
+  null `drift.behind` and gets no note.
 - A report's suites join the groups they name. A group's roll-up takes their
   states, so a failing review audit makes its group fail, and each group
   cell gains `suites`, the report's pass, fail and no-run counts. A suite in
@@ -60,6 +62,9 @@
   title and the sentence the Failing or Stale list gives it. A suite in two
   `one_row` groups fails the build with
   `compliance-site::compliance::group_overlap`.
+- compliance-site's own report holds the suite `gates`, with the results of
+  CI's `lane`, `contract` and `ui` jobs, and the crumbkit/standards commit
+  of its indexes.
 - Each published format is frozen: a test compares its JSON Schema with a
   copy in `tests/released/`, so a changed shape takes a new id.
 - compliance-site reads only Board's `rules/report/v3`. A

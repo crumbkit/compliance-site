@@ -1095,7 +1095,7 @@ fn cell_of(
 
 /// Returns the column of the repository `name`, under `group`, which draws
 /// `report`, with `counts` its cells' counts. Its drift reads behind when
-/// its report read another commit than `inputs.rules_commit`, the imposed
+/// its report names another commit than `inputs.rules_commit`, the imposed
 /// set's.
 fn column_of(
     name: String,

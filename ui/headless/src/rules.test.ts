@@ -420,6 +420,17 @@ describe("rulesView's drift notes (artboard 75)", () => {
     ]);
   });
 
+  it("notes no report that names no commit", () => {
+    const document = fixtureDocument();
+    const unnamed = {
+      ...document,
+      repositories: document.repositories.map((column) =>
+        column.drift === null ? column : { ...column, drift: { ...column.drift, behind: null } },
+      ),
+    };
+    expect(rulesView(unnamed, rulesAddress.parse("")).commitNotes).toEqual([]);
+  });
+
   it("notes none when every report reads the imposed commit", () => {
     expect(rulesView(fixtureDocument(), rulesAddress.parse("")).commitNotes).toEqual([]);
   });

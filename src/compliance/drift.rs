@@ -4,7 +4,7 @@
 //! repository's extra rules, the imposed rules it holds with other fields,
 //! and the imposed rules that reach none of its files. The build copies
 //! those and adds the two facts that need the config: whether the report
-//! read another set, and whether it read a different commit of the set
+//! read another set, and whether it names a different commit of the set
 //! from the one the build chose.
 //! Drift sits beside a repository's cells and never changes their state.
 
@@ -35,7 +35,7 @@ pub struct Drift {
     /// `imposed.commit`, which `--rules-commit` or the newest report on the
     /// set names. Without `--rules-commit` the chosen commit is the newest
     /// report's, so a report that reads true need not have read an older
-    /// commit. Null when the document names no commit.
+    /// commit. Null when the document or the report names no commit.
     pub behind: Option<bool>,
 }
 
@@ -45,8 +45,9 @@ impl Drift {
     pub(crate) fn of(report: &Report, imposed: &Imposed, rules_commit: Option<&str>) -> Self {
         let other_set = report.board.rules_from.as_deref() != Some(imposed.from.as_str())
             || report.imposed.root != imposed.root;
-        let behind =
-            rules_commit.map(|commit| report.board.rules_commit.as_deref() != Some(commit));
+        let behind = rules_commit
+            .zip(report.board.rules_commit.as_deref())
+            .map(|(current, read)| read != current);
         Self {
             extra: report.drift.extra.clone(),
             differs: report.drift.differs.clone(),
