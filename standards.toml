@@ -42,10 +42,10 @@ index = "standards/crumbkit.toml"
 
 [[review]]
 rule = "crumbkit/KIT-1"
-by = "the review report of crumbkit/compliance-site#PR"
-on = 2026-12-05
+by = "the review report of crumbkit/compliance-site#9"
+on = 2026-12-06
 
 [[review]]
 rule = "crumbkit/KIT-3"
-by = "the review report of crumbkit/compliance-site#PR"
-on = 2026-12-05
+by = "the review report of crumbkit/compliance-site#9"
+on = 2026-12-06
