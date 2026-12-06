@@ -1,0 +1,30 @@
+compliance-site has 1 opt-out from the conventions.
+
+listings/list-pages: compliance-site self environment list
+  Reason: crumbkit-starmap mounts the command with its own arguments, and the list holds the few variables starmap.toml declares and those crumbkit reads, so it never needs a page.
+  Cost: An agent cannot bound the rows that the command prints, so one run can fill its context.
+  Cost: An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal.
+
+compliance-site has 7 declarations.
+
+root-verbs: compliance-site build, compliance-site fetch
+  Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
+  Reason: compliance-site has one product, the compliance page, so its two verbs act on the reports it names.
+
+document-name: compliance-site build
+  Declares: The command prints flightdeck/compliance/v1, where its path gives the name build.
+
+example-precondition: compliance-site build --config compliance.toml --reports reports --built-at 2026-12-03T06:00:00Z
+  Declares: The example runs only in a test run that provides reports.
+
+example-precondition: compliance-site build --config compliance.toml --reports reports --out site --built-at 2026-12-03T06:00:00Z
+  Declares: The example runs only in a test run that provides reports.
+
+document-name: compliance-site fetch
+  Declares: The command prints flightdeck/compliance-fetched/v1, where its path gives the name fetch.
+
+example-precondition: compliance-site fetch --config compliance.toml --reports reports
+  Declares: The example runs only in a test run that provides gh.
+
+example-precondition: compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports
+  Declares: The example runs only in a test run that provides board.

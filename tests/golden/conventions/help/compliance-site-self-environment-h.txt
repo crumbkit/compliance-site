@@ -1,0 +1,12 @@
+Explore the environment variables that compliance-site reads
+
+Usage: compliance-site self environment [OPTIONS] <COMMAND>
+
+Commands:
+  list  List the variables that compliance-site and crumbkit read, with their rules and values
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `compliance-site self environment --help` describes them.
+Next: compliance-site self environment <COMMAND> -h

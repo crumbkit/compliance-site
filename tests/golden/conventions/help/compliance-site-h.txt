@@ -1,0 +1,21 @@
+Build a compliance page from the rules reports of many repositories
+
+Usage: compliance-site [OPTIONS] <COMMAND>
+
+Verbs
+  build       Join each repository's rules report into one compliance document
+  fetch       Download each repository's newest rules report
+
+Commands
+  commands    Explore compliance-site's commands
+  completion  Set up compliance-site's completion in a shell
+  schemas     Explore the JSON documents that compliance-site prints
+  self        Review compliance-site itself
+
+Options:
+  -h, --help     Print help (see more with '--help')
+  -V, --version  Print version
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `compliance-site --help` describes them.
+Topics: exit-codes. `compliance-site help <TOPIC>` prints one.
+Next: compliance-site <COMMAND> -h

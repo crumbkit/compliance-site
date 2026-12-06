@@ -1,0 +1,72 @@
+# compliance-site's adoption map of crumbkit's standard
+# (docs/standards/adoption.md of https://github.com/crumbkit/crumbkit).
+# `standards` names the crumbkit version that Cargo.toml names and that
+# version's release tag commit, which is also the commit of the committed
+# index, standards/crumbkit.toml. Taking a new crumbkit release moves
+# Cargo.lock, this table and the index together.
+
+schema = "crumbkit/adoption/v1"
+standards = { version = "0.6.5", commit = "345875840f1149c9655afd554b6c69e1a499e551" }
+
+# Cargo.toml names crumbkit, and crumbkit-test as a dev-dependency, which
+# the crumbkit profile covers, and crumbkit-process. crumbkit-starmap has no
+# profile, and no dependency names crumbkit-durable or crumbkit-skills
+# (KIT-7).
+profiles = ["crumbkit", "crumbkit-process"]
+
+# One binding for each rule of the adopted profiles, so `trew report` lists
+# each rule with where compliance-site meets it.
+
+[[binding]]
+rule = "KIT-1"
+owners = ["src/lib.rs", "src/cli.rs"]
+checks = [
+  "check_mounts, through crumbkit_test::conventions! in tests/conventions.rs",
+  "`compliance-site commands list --json --full --all --no-input`, `compliance-site schemas list --json --full --all --no-input` and `compliance-site schemas show --json --no-input -- <id>...` exit with 0, and `flightdeck open compliance-site` loads compliance-site",
+]
+note = "compliance-site mounts crumbkit's commands list, schemas list and schemas show at their fixed paths, with crumbkit's argument types and documents."
+
+[[binding]]
+rule = "KIT-2"
+owners = ["src/lib.rs"]
+checks = ["check_help, check_document_ids and check_listings, through crumbkit_test::conventions! in tests/conventions.rs"]
+note = "run_from parses with crumbkit::parse_from, the form of parse that takes the arguments main.rs reads, and prints every result through crumbkit::finish. `self environment list` is crumbkit-starmap's listing, which takes no page; tests/golden/conventions/opt-outs.txt gives the reason."
+
+[[binding]]
+rule = "KIT-3"
+owners = ["src/compliance.rs", "src/lib.rs"]
+checks = ["check_recoveries and check_twins, through crumbkit_test::conventions! in tests/conventions.rs, and review of each new code's area"]
+note = "ComplianceError and EnvironmentError derive crumbkit's Failure, and each code's area is a noun, compliance or environment. The codes keep flightdeck's spelling until the planned rename."
+
+[[binding]]
+rule = "KIT-4"
+owners = ["tests/golden/conventions/schemas", "tests/golden/schemas"]
+checks = [
+  "check_schema_goldens, through crumbkit_test::conventions! in tests/conventions.rs",
+  "tests/schemas.rs, which compares each published schema with its copy in tests/golden/schemas, the copy ui's zod schemas are generated from",
+]
+note = "Each document's schema is pinned in a golden file under tests/golden/conventions/schemas and tests/golden/schemas."
+
+[[binding]]
+rule = "KIT-5"
+owners = ["src/cli.rs"]
+checks = ["check_help, check_effects and check_examples, through crumbkit_test::conventions! in tests/conventions.rs"]
+note = "TOOL's Help gives every visible leaf an example, its effects and its document. `build --out` and `fetch` write files; both are additive and idempotent, so neither needs --yes."
+
+[[binding]]
+rule = "KIT-6"
+owners = ["tests/conventions.rs"]
+checks = ["crumbkit_test::conventions! runs every crumbkit-test check, and check_opt_outs pins the opt-outs in tests/golden/conventions/opt-outs.txt"]
+note = "One Suite holds every check's inputs, and each opt-out is an Allow or an Unprovoked entry with a reason."
+
+[[binding]]
+rule = "KIT-7"
+owners = ["crumbkit-standards.toml", "Cargo.toml"]
+checks = ["tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires Cargo.lock to hold each of them at `standards.version`, in the `lane` job"]
+note = "profiles names crumbkit and crumbkit-process, the crumbkit crates with a profile that Cargo.toml names."
+
+[[binding]]
+rule = "KIT-PROC-1"
+owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs", "src/spawn/board/report.rs"]
+checks = ["the PROC-1 entries of clippy.toml, which hold every entry of crumbkit-process's fragment and also refuse Command::new outside src/spawn.rs"]
+note = "spawn::gh, spawn::board and spawn::board::report run gh and Board through crumbkit_process::run, and every test that runs the built binary or a script carries #[expect] with a reason."
