@@ -854,7 +854,7 @@
           "const": "failing"
         },
         {
-          "description": "The report or the suite's newest clean run is older than the\nwindow, or no clean run exists.",
+          "description": "The report or the suite's newest clean run is older than the\nwindow, no clean run exists, or a written rule has no recorded result\nor an out-of-date review.",
           "type": "string",
           "const": "stale"
         },
@@ -1944,7 +1944,7 @@
           "minimum": 0
         },
         "no_run": {
-          "description": "Zero rules whose suite has no qualifying run.",
+          "description": "Zero rules whose suite has no qualifying run, and written rules with\nno recorded CI result or review.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0
@@ -1962,7 +1962,7 @@
           "minimum": 0
         },
         "stale": {
-          "description": "Zero rules whose run is older than their `within_days`.",
+          "description": "Zero rules whose run is older than their `within_days`, and written\nrules whose recorded review is out of date.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0
@@ -2099,7 +2099,7 @@
           ]
         },
         "requirement": {
-          "description": "What the files must do, from the first report that holds the rule,\ntaking first the reports on the imposed set's commit; null for a\nsuite or a rule that cannot be read.",
+          "description": "What the files must do, from the first report that holds the rule,\ntaking first the reports on the imposed set's commit; null for a\nsuite, for a rule that cannot be read, and for a rule that the\nreports give different requirements. A report that read another\ncommit of the set counts only for a rule that no other read report\nholds.",
           "type": [
             "string",
             "null"
@@ -2321,12 +2321,12 @@
           "const": "not_zero"
         },
         {
-          "description": "A zero rule whose suite has no qualifying run.",
+          "description": "A zero rule whose suite has no qualifying run, or a written rule with\nno recorded CI result or review.",
           "type": "string",
           "const": "no_run"
         },
         {
-          "description": "A zero rule whose run is older than its `within_days`.",
+          "description": "A zero rule whose run is older than its `within_days`, or a written\nrule whose recorded review is out of date.",
           "type": "string",
           "const": "stale"
         },

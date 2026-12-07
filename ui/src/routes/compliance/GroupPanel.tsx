@@ -13,7 +13,12 @@ import {
 import { memberDetail, notReaching } from "@crumbkit/compliance-headless/joined";
 import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
 import { suiteTitle } from "@crumbkit/compliance-headless/repository";
-import { cellWord, requirementPhrase, shortName } from "@crumbkit/compliance-headless/words";
+import {
+  cellWord,
+  requirementPhrase,
+  rowName,
+  shortName,
+} from "@crumbkit/compliance-headless/words";
 import { PhraseText, repositoryHash, StateChip } from "./parts.tsx";
 
 /** The verb of a joined cell's summary, by its state and how many members decide it. */
@@ -48,16 +53,18 @@ function summaryLine(
   return `${deciding} of ${reaching} members that reach ${short} ${decides(state, deciding)}`;
 }
 
-/** A member's words in the panel: a suite's title, or a rule's requirement in full, or its path when it has none. */
+/** A member's words in the panel: a suite's title, or a rule's requirement in full, or its name when it has none. */
 function MemberName({
+  document,
   member,
   repository,
 }: {
+  readonly document: ComplianceDocument;
   readonly member: MatrixRow["rows"][number];
   readonly repository: string;
 }) {
   if (member.section === "suite") return <>{suiteTitle(member.id, repository)}</>;
-  if (member.requirement === null) return <>{member.id}</>;
+  if (member.requirement === null) return <>{rowName(member, document.repositories)}</>;
   return <PhraseText phrase={requirementPhrase(member.requirement)} />;
 }
 
@@ -120,7 +127,7 @@ export function GroupPanel({
               </div>
               <p>
                 {owed ? <span className="cs-owed">owed </span> : null}
-                <MemberName member={member} repository={repository} />
+                <MemberName document={document} member={member} repository={repository} />
               </p>
               {value === null ? null : (
                 <span className={own.state === "failing" ? "cs-val cs-bad" : "cs-val"}>

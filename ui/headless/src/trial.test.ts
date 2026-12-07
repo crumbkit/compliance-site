@@ -235,7 +235,7 @@ describe("the pages beside the Compliance page", () => {
   it("tag a trial rule on a repository's page and leave it out of the headline", () => {
     const view = repositoryView(document, "owner/api", repositoryAddress.parse(""));
     expect(view?.measured.rows.find((row) => row.id === "/rules/rust/file-size")?.trial).toBe(true);
-    expect(view?.headline).toBe("owner/api fails 6 rules and 1 audit");
+    expect(view?.headline).toBe("owner/api fails 6 rules and 1 suite");
   });
 });
 

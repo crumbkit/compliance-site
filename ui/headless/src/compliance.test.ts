@@ -74,7 +74,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
 
   it("joins each repository's own suite into one row, as the matrix shows it", () => {
     const suite = view.sections[2]?.rows[0];
-    expect(suite?.name).toBe("Rust standard audit");
+    expect(suite?.name).toBe("Rust standard suite");
     expect(suite?.checker).toBe("<repo>-rust-standard");
     expect(suite?.cells.map((cell) => [cell.word, cell.caption])).toEqual([
       ["current", "3 d · +1"],
@@ -108,7 +108,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       "owner/api, Keep each Rust file under 60 bytes: failing, 1 over",
     );
     expect(view.sections[2]?.rows[0]?.cells[2]?.spoken).toBe(
-      "owner/ci, Rust standard audit: does not apply",
+      "owner/ci, Rust standard suite: does not apply",
     );
   });
 
@@ -272,7 +272,7 @@ describe("complianceView with stale and missing reports", () => {
     const view = complianceView(stale, every);
     expect(view.stale.items[0]).toMatchObject({
       repositories: ["owner/app"],
-      name: "Rust standard audit",
+      name: "Rust standard suite",
       detail: "The suite /suites/app-rust-standard has no clean full run yet.",
     });
   });
@@ -326,9 +326,9 @@ describe("complianceView's failing zero rules", () => {
 
 describe("suite names", () => {
   it("writes a language's name with its capitals", () => {
-    expect(suiteName("typescript-standard")).toBe("TypeScript standard audit");
-    expect(suiteName("javascript-review")).toBe("JavaScript review audit");
-    expect(suiteName("rust-standard")).toBe("Rust standard audit");
+    expect(suiteName("typescript-standard")).toBe("TypeScript standard suite");
+    expect(suiteName("javascript-review")).toBe("JavaScript review suite");
+    expect(suiteName("rust-standard")).toBe("Rust standard suite");
   });
 });
 

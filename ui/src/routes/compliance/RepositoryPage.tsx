@@ -80,7 +80,7 @@ export function RepositoryPage({
                 </h2>
                 <span className="cs-cap">From the repository's report</span>
               </div>
-              <table>
+              <table className="cs-stack">
                 <thead>
                   <tr>
                     <th scope="col">Rule</th>
@@ -104,7 +104,7 @@ export function RepositoryPage({
                       <td className="cs-cap">
                         <PhraseText phrase={line.measuredPhrase} />
                       </td>
-                      <td>
+                      <td className="cs-st">
                         <StateChip word={line.word} />
                       </td>
                     </tr>
@@ -122,7 +122,7 @@ export function RepositoryPage({
                 </h2>
                 <span className="cs-cap">Read from each suite's newest run</span>
               </div>
-              <table>
+              <table className="cs-stack">
                 <thead>
                   <tr>
                     <th scope="col">Rule</th>
@@ -148,7 +148,7 @@ export function RepositoryPage({
                       <td className="cs-cap">
                         <PhraseText phrase={line.measuredPhrase} />
                       </td>
-                      <td>
+                      <td className="cs-st">
                         <StateChip word={line.word} />
                       </td>
                     </tr>
@@ -168,7 +168,7 @@ export function RepositoryPage({
                   Newest clean full run of each suite that names {view.name}
                 </span>
               </div>
-              <table>
+              <table className="cs-stack">
                 <thead>
                   <tr>
                     <th scope="col">Suite</th>
@@ -193,9 +193,14 @@ export function RepositoryPage({
                         </button>
                       </td>
                       <td className="cs-cap">{line.run}</td>
-                      <td className="cs-num">{line.commitsSince ?? "–"}</td>
+                      <td className="cs-num">
+                        {line.commitsSince ?? "–"}
+                        <span className="cs-narrow-only">
+                          {line.commitsSince === 1 ? " commit since" : " commits since"}
+                        </span>
+                      </td>
                       <td className="cs-cap">{line.result}</td>
-                      <td>
+                      <td className="cs-st">
                         <StateChip word={line.word} />
                       </td>
                     </tr>
@@ -216,9 +221,11 @@ export function RepositoryPage({
               {view.written.rows.map((line) => (
                 <div className="cs-item" key={line.key}>
                   <div>
-                    {line.name}.{line.trial ? <TrialTag /> : null}
+                    {line.text}
+                    {line.trial ? <TrialTag /> : null}
+                    {line.concern === null ? null : <span className="cs-ids">{line.concern}</span>}
                   </div>
-                  <span className="cs-kind">{line.word}</span>
+                  <span className="cs-kind">{line.status}</span>
                 </div>
               ))}
             </section>
@@ -227,7 +234,7 @@ export function RepositoryPage({
 
         <div className="cs-colm">
           {selected === null ? null : (
-            <section className="cs-card" {...page.getDetailProps()}>
+            <section className="cs-card cs-detail" {...page.getDetailProps()}>
               <h2 className="cs-lab">{selected.label}</h2>
               <dl className="cs-kv">
                 {selected.fields.map((field) => (
@@ -294,7 +301,9 @@ export function RepositoryPage({
               <h3 className="cs-lab" style={{ marginTop: 4 }}>
                 To check again
               </h3>
-              <pre className="cs-code">{selected.recheck.argv.join(" ")}</pre>
+              {selected.recheck.argv === null ? null : (
+                <pre className="cs-code">{selected.recheck.argv.join(" ")}</pre>
+              )}
               <div className="cs-cap">{selected.recheck.hint}</div>
             </section>
           )}

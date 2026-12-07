@@ -33,7 +33,7 @@ const HEADINGS: Readonly<Record<string, { long: string; short: string }>> = {
   measured: { long: "Rules measured on each check", short: "Measured" },
   zero: { long: "Zero rules, read from a suite's newest run", short: "Zero rules" },
   suite: { long: "Suites, from each newest clean full run", short: "Suites" },
-  written: { long: "Written rules, judged by an audit", short: "Written" },
+  written: { long: "Written rules, judged by a review or a CI job", short: "Written" },
   grouped: { long: "Written rules, one row per group", short: "Written" },
 };
 
@@ -96,7 +96,7 @@ interface LineProps {
   readonly openPanel: (place: PanelPlace | null) => void;
 }
 
-/** A row's title, with a joined row's rule count and members under it. */
+/** A row's title, with a joined row's rule count and members under it, or the concern of a rule named by its id. */
 function RowName({ row, panel }: { readonly row: MatrixRow; readonly panel: boolean }) {
   const ids = row.ids;
   const at = ids === null ? -1 : ids.indexOf(" · ");
@@ -106,6 +106,7 @@ function RowName({ row, panel }: { readonly row: MatrixRow; readonly panel: bool
     <td className="cs-name">
       {row.name}
       {row.trial ? <TrialTag /> : null}
+      {row.concern === null ? null : <span className="cs-ids">{row.concern}</span>}
       {ids === null ? null : (
         // A phone draws a written group's title alone (artboard 73).
         <span className={row.section === "written" ? "cs-ids cs-wide-only" : "cs-ids"}>

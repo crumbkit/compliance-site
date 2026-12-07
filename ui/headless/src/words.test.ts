@@ -110,9 +110,14 @@ describe("checkerWord", () => {
 
 describe("names", () => {
   it("names a rule by its requirement, and a row with none by its path", () => {
-    const row = { id: "/rules/rust/file-size", requirement: "Keep each Rust file small." };
-    expect(rowName(row)).toBe("Keep each Rust file small");
-    expect(rowName({ id: "/rules/x", requirement: null })).toBe("/rules/x");
+    const row = {
+      id: "/rules/rust/file-size",
+      requirement: "Keep each Rust file small.",
+      groups: [],
+      cells: [],
+    };
+    expect(rowName(row, [])).toBe("Keep each Rust file small");
+    expect(rowName({ ...row, id: "/rules/x", requirement: null }, [])).toBe("/rules/x");
   });
 
   it("shortens a commit and a path", () => {

@@ -56,7 +56,7 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     expect(caption("/rules/rust/file-size")).toBe("owner/api: 1 file over");
     expect(caption("/rules/toolchains/rust")).toBe("owner/api pins 1.90.0");
     expect(caption("/rules/payments/v1-signer")).toBe("owner/app: 2 left");
-    expect(caption("/rules/rust/server")).toBe("judged by an audit");
+    expect(caption("/rules/rust/server")).toBe("judged by a review or a CI job");
     expect(caption("/rules/writing/plain")).toBe("board::ref::dangling");
   });
 
@@ -263,7 +263,7 @@ describe("rulesView's filters and sort, held in the address", () => {
 
   it("says that a rule is stale when a repository it reaches has a stale report or none, that an unreadable rule is in no tile, and which rules v3 measures", () => {
     expect(rulesView(fixtureDocument(), all).note).toBe(
-      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
+      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A written rule is stale when a report records no result for it or its review is out of date. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are otherwise stated: a report lists them and measures nothing.",
     );
   });
 });
@@ -384,12 +384,12 @@ describe("rulesView's captions from a rules/report/v3 report (artboard 52)", () 
     expect(captionOf(document, pattern)).toBe("applied when a file is evaluated");
   });
 
-  it("names the suite whose audit judges a written rule, or says an audit judges it", () => {
-    expect(captionOf(fixtureDocument(), "/rules/rust/docs")).toBe("judged by the review audit");
+  it("names the suite that judges a written rule, or says a review or a CI job judges it", () => {
+    expect(captionOf(fixtureDocument(), "/rules/rust/docs")).toBe("judged by the review suite");
     const named = withRow("/rules/rust/docs", { judged_by: "/suites/board-review" });
-    expect(captionOf(named, "/rules/rust/docs")).toBe("judged by the board-review audit");
+    expect(captionOf(named, "/rules/rust/docs")).toBe("judged by the board-review suite");
     const none = withRow("/rules/rust/docs", { judged_by: null });
-    expect(captionOf(none, "/rules/rust/docs")).toBe("judged by an audit");
+    expect(captionOf(none, "/rules/rust/docs")).toBe("judged by a review or a CI job");
   });
 
   it("names the pull request, review or decision that left an obligation owed", () => {
@@ -406,19 +406,26 @@ describe("rulesView's captions from a rules/report/v3 report (artboard 52)", () 
 });
 
 describe("rulesView's drift notes (artboard 75)", () => {
-  it("notes each report that reads an older commit of the imposed set", () => {
+  it("notes each report made against a different commit of the imposed rules, with that commit", () => {
     const document = fixtureDocument();
     const behind = {
       ...document,
       repositories: document.repositories.map((column, index) =>
         index === 1 && column.drift !== null
-          ? { ...column, drift: { ...column.drift, behind: true } }
+          ? {
+              ...column,
+              rules_commit: "86b33d4c1f0a97e25d8b3640fa1c7e92d05b8e13",
+              drift: { ...column.drift, behind: true },
+            }
           : column,
       ),
     };
     expect(rulesView(behind, rulesAddress.parse("")).commitNotes).toEqual([
-      "owner/api drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.",
+      "owner/api's report was made against a different commit of the imposed rules, 86b33d4, so its rules may differ from the set shown here.",
     ]);
+    expect(rulesView(behind, rulesAddress.parse("")).reports[1]?.driftItems).toContain(
+      "Reads a different commit of the imposed set",
+    );
   });
 
   it("notes no report that names no commit", () => {

@@ -8,7 +8,13 @@ import {
   type Row,
   type RuleFacts,
 } from "@crumbkit/compliance-headless/document";
-import { withJoined, withPassing, withTrial } from "../../../headless/src/testDocuments.ts";
+import {
+  withJoined,
+  withPassing,
+  withTrewColumns,
+  withTrewRule,
+  withTrial,
+} from "../../../headless/src/testDocuments.ts";
 import sample from "./sample.json" with { type: "json" };
 
 /** The sample as compliance.json holds it. */
@@ -177,6 +183,57 @@ export function joinedSampleJson(): unknown {
     schema: sample.schema,
     failures: sample.failures,
     data: withJoined([{ group, title: "Sample", by: "one_row" }], { ...document, rows }),
+  };
+}
+
+/** The concern group that the shared rule of `trewSampleJson` is in. */
+const SECURITY = { group: "/rules/groups/security", title: "Secrets and safety" };
+
+/**
+ * Returns the sample with every report written by trew and two of its
+ * written rules: BASE-24,
+ * which the reports give different requirements, has no result in
+ * data-pipeline, an out-of-date review in docs-site and a pass in
+ * web-portal; and SVC-12, with one repository's own long requirement, has no
+ * result in data-pipeline. `joined` draws BASE-24's
+ * concern group as one row.
+ */
+export function trewSampleJson(joined = false): unknown {
+  const groups = ["/rules/groups/rust-standards", SECURITY.group];
+  let document = withTrewRule(
+    "/rules/rust-standards/BASE-24",
+    { "data-pipeline": "no_run", "docs-site": "stale", "web-portal": "within" },
+    { groups },
+    withTrewColumns(null, sampleDocument()),
+  );
+  document = withTrewRule(
+    "/rules/rust-standards/SVC-12",
+    { "data-pipeline": "no_run" },
+    {
+      groups,
+      requirement:
+        "connect.rs loads the config from the provider chain, and connect/stand_ins.rs builds both clients for the stand-ins behind the `testing` feature. No public item names crate::connect::stand_ins::StandInConfigurationWithOverrides.",
+    },
+    document,
+  );
+  const group = {
+    id: SECURITY.group,
+    title: SECURITY.title,
+    members: document.rows
+      .filter((row) => row.groups.includes(SECURITY.group))
+      .map((row) => row.id),
+    cells: document.repositories.map((column) => ({
+      repository: column.name,
+      state: "absent" as const,
+      counts: null,
+      suites: null,
+    })),
+  };
+  document = { ...document, groups: [group] };
+  return {
+    schema: sample.schema,
+    failures: sample.failures,
+    data: joined ? withJoined([{ ...SECURITY, by: "one_row" }], document) : document,
   };
 }
 

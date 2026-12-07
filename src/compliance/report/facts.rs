@@ -28,9 +28,11 @@ pub enum RuleResult {
     Zero,
     /// A zero rule with a measure not 0.
     NotZero,
-    /// A zero rule whose suite has no qualifying run.
+    /// A zero rule whose suite has no qualifying run, or a written rule with
+    /// no recorded CI result or review.
     NoRun,
-    /// A zero rule whose run is older than its `within_days`.
+    /// A zero rule whose run is older than its `within_days`, or a written
+    /// rule whose recorded review is out of date.
     Stale,
     /// A zero rule whose run lacks a measure.
     MissingMeasure,
@@ -68,9 +70,11 @@ pub struct ResultCounts {
     pub zero: u64,
     /// Zero rules with a measure not 0.
     pub not_zero: u64,
-    /// Zero rules whose suite has no qualifying run.
+    /// Zero rules whose suite has no qualifying run, and written rules with
+    /// no recorded CI result or review.
     pub no_run: u64,
-    /// Zero rules whose run is older than their `within_days`.
+    /// Zero rules whose run is older than their `within_days`, and written
+    /// rules whose recorded review is out of date.
     pub stale: u64,
     /// Zero rules whose run lacks a measure.
     pub missing_measure: u64,

@@ -15,6 +15,7 @@ use super::state::{self, CellState};
 
 mod imposed;
 mod joined;
+mod requirement;
 mod suites;
 mod trial;
 mod v3;

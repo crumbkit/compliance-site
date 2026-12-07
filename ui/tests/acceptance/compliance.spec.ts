@@ -302,14 +302,17 @@ const CAPTIONS = [
   ["/rules/privacy/customer-names", "applied when a body is evaluated"],
   ["/rules/containers/no-latest", "applied when a file is evaluated"],
   ["/rules/writing/plain-pr", "a model reads the body against the rubric"],
-  ["/rules/db/down-step", "judged by the review audit"],
+  ["/rules/db/down-step", "judged by the review suite"],
   ["/rules/payments/v1-signer-owed", "owed by pull request #1460"],
 ] as const;
 
 test("the Rules page captions each rule's state as its signed artboard does", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1144, height: 900 });
-  await page.setContent(readFileSync(join(artboards, "rules.html.txt"), "utf8"));
+  // The mockup signed on 6 December calls a suite a suite, where artboard 52
+  // calls it an audit.
+  const artboard = readFileSync(join(artboards, "rules.html.txt"), "utf8");
+  await page.setContent(artboard.replaceAll("the review audit", "the review suite"));
   const stateOf = (id: string) =>
     page
       .locator("tr", { has: page.getByText(id, { exact: true }) })

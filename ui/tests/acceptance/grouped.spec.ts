@@ -670,13 +670,18 @@ test("the last line and the Rules page's headline say the newest report named th
   const foot = await lineOf(page.locator(".fd > .card:first-child > .foot"));
   const told = await lineOf(page.locator(".fd > .card:first-child > .foot").nth(1));
   const against = await lineOf(page.locator(".fd > .card:nth-child(2) > .cap"));
-  const drifts = await lineOf(page.locator(".fd > .card:nth-child(3) > .cap"));
+  // The mockup signed on 6 December replaces the words of artboard 75's note
+  // and keeps its type.
+  const drifts = {
+    ...(await lineOf(page.locator(".fd > .card:nth-child(3) > .cap"))),
+    text: "crumbkit/starmap's report was made against a different commit of the imposed rules, 9a41c07, so its rules may differ from the set shown here.",
+  };
   await openGrouped(page, { path: newestCommit });
   expect(await lineOf(page.locator('div.cs-cap:has-text("Built against")'))).toEqual(foot);
   await page.goto(`${pathToFileURL(newestCommit).href}#/rules`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await lineOf(page.locator('span.cs-cap:has-text("Against crumbverse")'))).toEqual(against);
-  expect(await lineOf(page.locator('span.cs-cap:has-text("drifts in another rule")'))).toEqual(
+  expect(await lineOf(page.locator('span.cs-cap:has-text("report was made against")'))).toEqual(
     drifts,
   );
   await page.goto(`${pathToFileURL(grouped).href}#/`);
@@ -684,7 +689,7 @@ test("the last line and the Rules page's headline say the newest report named th
   expect(await lineOf(page.locator('div.cs-cap:has-text("Built against")'))).toEqual(told);
   await page.goto(`${pathToFileURL(grouped).href}#/rules`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText(/drifts in another rule/)).toHaveCount(0);
+  await expect(page.getByText(/report was made against/)).toHaveCount(0);
 });
 
 test("a group with suites draws as one row among the suites, each cell with its suite's age, as artboard 76 does", async ({
@@ -716,7 +721,7 @@ test("a group with suites draws as one row among the suites, each cell with its 
   await expect(
     matrix(page)
       .locator("tr")
-      .filter({ hasText: /^Review audit/ }),
+      .filter({ hasText: /^Review suite/ }),
   ).toHaveCount(0);
 });
 
@@ -750,7 +755,7 @@ test("a group cell's panel lists a failing review suite with its sentence, as ar
   const panel = page.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
   await expect(panel).toContainText("1 of 2 members that reach deadband fails");
   await expect(panel.locator(".cs-mem").first()).toContainText("/suites/deadband-review");
-  await expect(panel.locator(".cs-mem").first()).toContainText("Review audit");
+  await expect(panel.locator(".cs-mem").first()).toContainText("Review suite");
   await expect(panel).toContainText("failed 1 case: boundary-typing.");
   expect(await lineOf(panel.locator('.cs-cap:has-text("do not reach")'))).toEqual(away);
   await expectNoAccessibilityViolations(page);

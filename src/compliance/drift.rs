@@ -39,15 +39,19 @@ pub struct Drift {
     pub behind: Option<bool>,
 }
 
+/// Returns whether a report that read the rules commit `read` read another
+/// commit than `current`, the imposed set's; `None` when either is unknown.
+pub(crate) fn behind(read: Option<&str>, current: Option<&str>) -> Option<bool> {
+    read.zip(current).map(|(read, current)| read != current)
+}
+
 impl Drift {
     /// Returns the drift of `report` from `imposed`, whose current commit
     /// is `rules_commit` when the build has one.
     pub(crate) fn of(report: &Report, imposed: &Imposed, rules_commit: Option<&str>) -> Self {
         let other_set = report.board.rules_from.as_deref() != Some(imposed.from.as_str())
             || report.imposed.root != imposed.root;
-        let behind = rules_commit
-            .zip(report.board.rules_commit.as_deref())
-            .map(|(current, read)| read != current);
+        let behind = behind(report.board.rules_commit.as_deref(), rules_commit);
         Self {
             extra: report.drift.extra.clone(),
             differs: report.drift.differs.clone(),
@@ -58,7 +62,7 @@ impl Drift {
     }
 
     /// Returns how many differences the drift holds: each listed rule, and
-    /// one each for another set and an older commit.
+    /// one each for another set and a different commit.
     #[must_use]
     pub fn count(&self) -> usize {
         self.extra.len()

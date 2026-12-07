@@ -1,7 +1,14 @@
 // The words the compliance pages show: each state's word, ages, numbers,
 // times and checkers. Every page module builds its text from these, so one
 // state reads the same on every page.
-import type { CellState, Checker, ReportState } from "./document.ts";
+import type {
+  CellState,
+  Checker,
+  ComplianceDocument,
+  ReportState,
+  RepositoryColumn,
+  Row,
+} from "./document.ts";
 
 /** The code of a column whose repository has no report file. */
 export const NO_REPORT = "compliance-site::compliance::no_report";
@@ -166,10 +173,79 @@ export function properWords(words: string): string {
     .join(" ");
 }
 
-/** Returns a rule's name for people: its requirement without the full stop, or its path. */
-export function rowName(row: { readonly id: string; readonly requirement: string | null }): string {
-  if (row.requirement === null || row.requirement.trim() === "") return row.id;
-  return row.requirement.trim().replace(/\.$/, "");
+/** What a column's `board_version` starts with when trew wrote its report, such as "trew 0.1.0". */
+const TREW_PROGRAM = "trew ";
+
+/** The folder of the rules that a repository writes for itself, which trew also groups by folder and which is no standard. */
+const LOCAL = "local";
+
+/** Whether trew wrote `column`'s report. */
+export function trewWrote(column: RepositoryColumn): boolean {
+  return column.board_version?.startsWith(TREW_PROGRAM) ?? false;
+}
+
+/** The fields of a row that its name comes from. */
+type NamedRow = Pick<Row, "id" | "requirement" | "groups"> & {
+  readonly cells: readonly Pick<Row["cells"][number], "state">[];
+};
+
+/**
+ * Returns the group a rule's path sits in, such as
+ * `/rules/groups/rust-standards` for `/rules/rust-standards/BASE-24`, or
+ * null. trew writes `/rules/<group>/<id>` in `/rules/groups/<group>`, so it
+ * is the one of the row's `groups` whose last segment is the path's folder.
+ * It is null unless trew wrote every report that holds the row: each column
+ * the row reaches and whose report names a program names trew, and at least
+ * one does.
+ */
+export function ownGroup(
+  row: NamedRow,
+  repositories: readonly RepositoryColumn[],
+): { readonly id: string; readonly folder: string } | null {
+  const wrote = repositories.filter(
+    (column, index) =>
+      column.board_version !== null && (row.cells[index]?.state ?? "absent") !== "absent",
+  );
+  if (wrote.length === 0 || !wrote.every(trewWrote)) return null;
+  const folder = row.id
+    .split("/")
+    .filter((part) => part !== "")
+    .at(-2);
+  const own = row.groups.find((each) => shortName(each) === folder);
+  return own === undefined || folder === undefined ? null : { id: own, folder };
+}
+
+/** Whether a row has no requirement to show: a rule that cannot be read, or one that the reports give different requirements. */
+function unworded(row: NamedRow): boolean {
+  return row.requirement === null || row.requirement.trim() === "";
+}
+
+/**
+ * Returns a rule's name for people: its requirement without the full stop;
+ * with none, its standard and id, such as "rust-standards BASE-24"; and its
+ * path when it is in no standard's group. `repositories` is the page's
+ * columns, which say which program wrote each report.
+ */
+export function rowName(row: NamedRow, repositories: readonly RepositoryColumn[]): string {
+  if (!unworded(row)) return (row.requirement ?? "").trim().replace(/\.$/, "");
+  const own = ownGroup(row, repositories);
+  return own === null || own.folder === LOCAL ? row.id : `${own.folder} ${shortName(row.id)}`;
+}
+
+/**
+ * Returns the title of the concern of a rule that `rowName` names by its
+ * standard and id, such as "Secrets and safety", which the pages show under
+ * that name; null for any other rule. The concern is the first of the row's
+ * groups that is not its standard's.
+ */
+export function concernTitle(
+  document: Pick<ComplianceDocument, "groups" | "repositories">,
+  row: NamedRow,
+): string | null {
+  const own = unworded(row) ? ownGroup(row, document.repositories) : null;
+  if (own === null || own.folder === LOCAL) return null;
+  const concern = row.groups.find((each) => each !== own.id);
+  return document.groups.find((group) => group.id === concern)?.title ?? null;
 }
 
 /** Returns the word a cell's chip shows. A column with no report says so in each of its cells. */

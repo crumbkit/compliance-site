@@ -3,7 +3,7 @@
 // selects with its detail, the phone's single list and the legend of states.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, id } from "@crumbkit/ui/address";
-import { measuredPhrase, measuredText } from "./cells.ts";
+import { measuredPhrase, measuredText, STALE_WORDS, staleReason } from "./cells.ts";
 import { runLabel } from "./compliance.ts";
 import {
   CELL_STATES_WORST_FIRST,
@@ -14,17 +14,17 @@ import {
   type Row,
 } from "./document.ts";
 import { suiteName } from "./matrix.ts";
-import { recheck } from "./recheck.ts";
+import { type Recheck, recheck } from "./recheck.ts";
 import { commitsSinceWords, namedRun, noUploadSentence } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 import { inTrial } from "./trial.ts";
 import {
   ageWord,
-  andList,
   cellWord,
   checkerField,
   checkerWord,
   checkKind,
+  concernTitle,
   mono,
   type Phrase,
   phrase,
@@ -77,6 +77,16 @@ export interface SuiteLine extends Line {
   readonly result: string;
 }
 
+/** A written rule's line: its words in full, and why it is stale. */
+export interface WrittenLine extends Line {
+  /** Its requirement as a sentence, or its name when it has no requirement. */
+  readonly text: string;
+  /** Under a rule named by its standard and id: its concern's title, such as "Secrets and safety"; null otherwise. */
+  readonly concern: string | null;
+  /** Its state's word, with the reason after a stale one's, such as "stale · no result". */
+  readonly status: string;
+}
+
 /** One line of the phone's single list. */
 export interface CheckLine extends Line {
   readonly caption: string;
@@ -103,8 +113,8 @@ export interface Detail {
     readonly line: number;
     readonly found: string;
   }[];
-  /** The command that makes a new report, and where to run it. */
-  readonly recheck: { readonly argv: readonly string[]; readonly hint: string };
+  /** The command that makes a new report, if there is one, and where to run it. */
+  readonly recheck: Recheck;
 }
 
 /** What one state means, for the page's legend. */
@@ -126,8 +136,8 @@ export interface RepositoryView {
   readonly suites: { readonly count: number; readonly rows: readonly SuiteLine[] };
   readonly written: {
     readonly count: number;
-    readonly rows: readonly Line[];
-    /** Who judges them, such as "Judged by the Python standard audit, 1 d ago". */
+    readonly rows: readonly WrittenLine[];
+    /** What judges them. */
     readonly caption: string;
   };
   readonly checks: readonly CheckLine[];
@@ -143,8 +153,13 @@ interface Reached {
 }
 
 /** Returns the line fields every table shares. */
-function line(column: RepositoryColumn, { row, cell }: Reached): Line {
-  const name = row.section === "suite" ? suiteTitle(row.id, column.name) : rowName(row);
+function line(
+  document: ComplianceDocument,
+  column: RepositoryColumn,
+  { row, cell }: Reached,
+): Line {
+  const name =
+    row.section === "suite" ? suiteTitle(row.id, column.name) : rowName(row, document.repositories);
   return {
     key: `${row.id} ${row.source ?? "suite"}`,
     id: row.id,
@@ -156,7 +171,24 @@ function line(column: RepositoryColumn, { row, cell }: Reached): Line {
   };
 }
 
-/** Returns a repository's suite's name, such as "Rust standard audit" for /suites/api-rust-standard. */
+/** Returns a written rule's line. */
+function writtenLine(
+  document: ComplianceDocument,
+  column: RepositoryColumn,
+  reached: Reached,
+): WrittenLine {
+  const base = line(document, column, reached);
+  const { row, cell } = reached;
+  const reason = staleReason(row, cell);
+  return {
+    ...base,
+    text: row.requirement === null ? base.name : `${base.name}.`,
+    concern: concernTitle(document, row),
+    status: reason === null ? base.word : `${base.word} · ${STALE_WORDS[reason]}`,
+  };
+}
+
+/** Returns a repository's suite's name, such as "Rust standard suite" for /suites/api-rust-standard. */
 export function suiteTitle(path: string, repository: string): string {
   const name = shortName(path);
   const prefix = `${shortName(repository)}-`;
@@ -192,11 +224,11 @@ function headline(column: RepositoryColumn, reached: readonly Reached[]): string
     return `${column.name} sent a report this build cannot read`;
   const failing = reached.filter(({ cell }) => cell.state === "failing");
   const rules = failing.filter(({ row }) => row.section !== "suite").length;
-  const audits = failing.length - rules;
+  const suites = failing.length - rules;
   const stale = reached.filter(({ cell }) => cell.state === "stale").length;
   const fails = [
     ...(rules > 0 ? [counted(rules, "rule")] : []),
-    ...(audits > 0 ? [counted(audits, "audit")] : []),
+    ...(suites > 0 ? [counted(suites, "suite")] : []),
   ];
   const staleWords = `${stale} of its checks ${stale === 1 ? "is" : "are"} stale`;
   if (fails.length === 0) {
@@ -223,9 +255,9 @@ function subtitle(column: RepositoryColumn): string {
 }
 
 /** Returns the selected rule's or suite's detail. */
-function detail(column: RepositoryColumn, reached: Reached): Detail {
+function detail(document: ComplianceDocument, column: RepositoryColumn, reached: Reached): Detail {
   const { row, cell } = reached;
-  const name = line(column, reached).name;
+  const name = line(document, column, reached).name;
   const word = cellWord(cell.state, cell.code);
   const label = `${word.charAt(0).toUpperCase()}${word.slice(1)} · ${name}`;
   const fields: { term: string; value: string; phrase: Phrase }[] = [];
@@ -254,7 +286,7 @@ function detail(column: RepositoryColumn, reached: Reached): Detail {
   add("Measured at", commit === null ? null : phrase(mono(commit), run));
   const unit = checkerField(row.checker, "unit");
   return {
-    key: line(column, reached).key,
+    key: line(document, column, reached).key,
     id: row.id,
     label,
     word,
@@ -272,20 +304,6 @@ function worstFirst(reached: readonly Reached[]): Reached[] {
   return [...reached].sort((a, b) => rank(a) - rank(b));
 }
 
-/**
- * Returns who judges a repository's written rules: the audits its suites
- * run, such as "Judged by the Python standard audit, 1 d ago", with the run's
- * age when there is one suite.
- */
-function judgedBy(column: RepositoryColumn, suites: readonly Reached[]): string {
-  const names = suites.map(({ row }) => `the ${suiteTitle(row.id, column.name)}`);
-  const only = suites.length === 1 ? suites[0] : undefined;
-  if (only === undefined)
-    return names.length === 0 ? "Judged by an audit" : `Judged by ${andList(names)}`;
-  const age = only.cell.run === null ? null : only.cell.age_s;
-  return `Judged by ${names[0] ?? ""}${age === null ? "" : `, ${ageWord(age)} ago`}`;
-}
-
 /** Returns the legend of the states the snapshot pages show, with the document's window. */
 function legend(document: ComplianceDocument, column: RepositoryColumn): LegendEntry[] {
   const days = counted(document.stale_after_days, "day");
@@ -297,7 +315,7 @@ function legend(document: ComplianceDocument, column: RepositoryColumn): LegendE
     },
     {
       word: "stale",
-      meaning: `The newest report or clean run is older than ${days}, or no clean run exists.`,
+      meaning: `The newest report or clean run is older than ${days}, no clean run exists, or a written rule has no recorded result or an out-of-date review.`,
     },
     {
       word: "failing",
@@ -332,7 +350,7 @@ export function repositoryView(
     readable ? reached.filter(({ row }) => row.section === section) : [];
   const measured = worstFirst(of("measured")).map(
     (each): RuleLine => ({
-      ...line(column, each),
+      ...line(document, column, each),
       // Artboard 55 names a version rule's checker alone and a budget's with
       // its limit, beside a measure that names the pinned version.
       checker: checkerWord(each.row.checker, checkKind(each.row.checker) !== "version"),
@@ -342,7 +360,7 @@ export function repositoryView(
   );
   const zero = of("zero").map(
     (each): ZeroLine => ({
-      ...line(column, each),
+      ...line(document, column, each),
       suite: each.cell.facts?.zero?.suite ?? checkerField(each.row.checker, "suite") ?? "–",
       measured: measuredText(each.row, each.cell),
       measuredPhrase: measuredPhrase(each.row, each.cell),
@@ -350,17 +368,17 @@ export function repositoryView(
   );
   const suites = of("suite").map(
     (each): SuiteLine => ({
-      ...line(column, each),
+      ...line(document, column, each),
       run: runText(each.cell),
       commitsSince: each.cell.run?.commits_since ?? null,
       result: suiteResult(each.row, each.cell),
     }),
   );
-  const written = of("written").map((each) => line(column, each));
+  const written = of("written").map((each) => writtenLine(document, column, each));
   const checked = [...of("measured"), ...of("zero"), ...of("suite")];
   const checks = checked
     .map((each, at): CheckLine & { at: number } => {
-      const base = line(column, each);
+      const base = line(document, column, each);
       const caption =
         each.row.section === "suite"
           ? `${runText(each.cell)} · ${suiteResult(each.row, each.cell)}`
@@ -389,9 +407,9 @@ export function repositoryView(
     measured: { count: measured.length, rows: measured },
     zero: { count: zero.length, rows: zero },
     suites: { count: suites.length, rows: suites },
-    written: { count: written.length, rows: written, caption: judgedBy(column, of("suite")) },
+    written: { count: written.length, rows: written, caption: "Judged by a review or a CI job" },
     checks,
-    selected: chosen === null ? null : detail(column, chosen),
+    selected: chosen === null ? null : detail(document, column, chosen),
     legend: legend(document, column),
     readFrom: `Read from ${column.name}'s report${run === null ? "" : ` of ${run.toLowerCase()}`}, as it stood at the snapshot.`,
   };

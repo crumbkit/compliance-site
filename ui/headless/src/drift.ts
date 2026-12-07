@@ -1,7 +1,7 @@
 // Where a repository differs from the imposed rule set, as the Rules page,
 // a control's page and the groups page word it. Drift sits beside a cell's
 // state and never changes it. Only lacking or overriding an imposed rule, or
-// reading another set or an older commit of it, counts as drift; the rules a
+// reading another set or a different commit of it, counts as drift; the rules a
 // repository adds for its own app are listed apart.
 import type { RepositoryColumn } from "./document.ts";
 
@@ -42,7 +42,7 @@ export function driftItems(
     ),
     ...drift.not_reached.map((rule) => `Lacks ${rule}${mark(rule)}`),
     ...(drift.other_set ? [`Reads another rule set: ${column.rules_from ?? "unknown"}`] : []),
-    ...(drift.behind === true ? ["Reads an older commit of the imposed set"] : []),
+    ...(drift.behind === true ? ["Reads a different commit of the imposed set"] : []),
   ];
 }
 

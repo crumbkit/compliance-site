@@ -6,7 +6,7 @@ import { failureDetail, measuredText } from "./cells.ts";
 import { CELL_STATES_WORST_FIRST, type ComplianceDocument, type Row } from "./document.ts";
 import { type DriftState, driftItems, driftState, driftsOn, driftWord } from "./drift.ts";
 import { type GroupEntry, groupEntries, groupsAddress } from "./groups.ts";
-import { recheck } from "./recheck.ts";
+import { type Recheck, recheck } from "./recheck.ts";
 import { ruleRows, trialIds } from "./rules.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 import {
@@ -61,7 +61,7 @@ export interface ControlView {
     readonly repository: string;
     readonly word: string;
     readonly detail: string;
-    readonly recheck: { readonly argv: readonly string[]; readonly hint: string };
+    readonly recheck: Recheck;
   } | null;
   readonly checks: readonly { readonly term: string; readonly value: string }[];
   readonly groups: readonly GroupEntry[];
@@ -172,7 +172,7 @@ export function controlView(document: ComplianceDocument, rule: string): Control
   return {
     id: row.id,
     short,
-    name: rowName(row),
+    name: rowName(row, document.repositories),
     headline,
     breadcrumb: groups[0] === undefined ? null : { id: groups[0].id, title: groups[0].title },
     source: `${sourceWords} · ${inGroups}`,

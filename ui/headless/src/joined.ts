@@ -5,7 +5,14 @@
 // this module turns it into a matrix row whose cells show each repository's
 // own values, read from the members' rows.
 import { counted } from "@crumbkit/ui/a11y";
-import { failureDetail, measuredText, runCaption, stalePhrase } from "./cells.ts";
+import {
+  failureDetail,
+  measuredText,
+  runCaption,
+  STALE_WORDS,
+  stalePhrase,
+  staleReason,
+} from "./cells.ts";
 import type { Cell, ComplianceDocument, JoinedRow, RepositoryColumn, Row } from "./document.ts";
 import { findingCaption } from "./findings.ts";
 import {
@@ -14,6 +21,7 @@ import {
   checkerWord,
   checkKind,
   numberWord,
+  ownGroup,
   phraseText,
   shortName,
   spokenState,
@@ -35,9 +43,6 @@ const NAMES_SHOWN_FOLDED = 6;
 /** The end of a version-file rule's short name, such as node-version-file. */
 const VERSION_FILE = "-version-file";
 
-/** What a column's `board_version` starts with when trew wrote its report, such as "trew 0.1.0". */
-const TREW_PROGRAM = "trew ";
-
 /** How a joined row names its members: by the row's group, and by the page's columns, which say which program wrote each report. */
 export interface Naming {
   readonly group: string;
@@ -45,47 +50,26 @@ export interface Naming {
 }
 
 /**
- * Returns true when trew wrote every report that holds `row`: each column
- * the row reaches and whose report names a program names trew, and at least
- * one does. A row that a Board column also holds is Board's.
- */
-function writtenByTrew(row: Row, repositories: readonly RepositoryColumn[]): boolean {
-  const programs = row.cells.flatMap((cell, index) => {
-    const program = repositories[index]?.board_version ?? null;
-    return cell.state === "absent" || program === null ? [] : [program];
-  });
-  return programs.length > 0 && programs.every((program) => program.startsWith(TREW_PROGRAM));
-}
-
-/**
  * Returns a member's name in a joined row named as `naming` says: its short
  * name, or its own group and id, such as "rust-standards BASE-26", when
- * trew wrote it and its own group is not the row's. A member's own group is
- * the one in its `groups` whose last segment is the folder its path sits
- * in, as trew writes `/rules/<group>/<id>` in `/rules/groups/<group>`.
- * The report does not say whether that group is a standard, a `local`
- * group or a results group, so each is named the same way. A rule a Board
- * report holds keeps its short name in every row.
+ * trew wrote it and its own group is not the row's. The report does not say
+ * whether that group is a standard, a `local` group or a results group, so
+ * each is named the same way. A rule a Board report holds keeps its short
+ * name in every row.
  */
 export function memberName(row: Row, naming: Naming | null): string {
   const short = shortName(row.id);
-  const folder = row.id
-    .split("/")
-    .filter((part) => part !== "")
-    .at(-2);
-  if (naming === null || folder === undefined) return short;
-  if (!writtenByTrew(row, naming.repositories)) return short;
-  const own = row.groups.find((each) => shortName(each) === folder);
-  return own === undefined || own === naming.group ? short : `${folder} ${short}`;
+  const own = naming === null ? null : ownGroup(row, naming.repositories);
+  return own === null || own.id === naming?.group ? short : `${own.folder} ${short}`;
 }
 
 /**
  * Returns what one member measured in one repository, or null when it
  * measured nothing to show: a version rule's pinned version after the rule's
  * name, a budget's use against its limit, a suite's run age, a failing v3
- * rule's caption, or "unreadable" after the name of a rule whose result
- * cannot be read. `named` puts the name before a budget's value, for a cell
- * that lists several. The name is the member's name in a joined row named
+ * rule's caption, why a written rule is stale, or "unreadable" after the
+ * name of a rule whose result cannot be read. `named` puts the name before a
+ * budget's value or a stale rule's reason, for a cell that lists several. The name is the member's name in a joined row named
  * as `naming` says, or its short name when `naming` is null.
  */
 export function memberValue(
@@ -100,6 +84,11 @@ export function memberValue(
   if (row.section === "suite") return { text: runCaption(cell.run, cell.age_s), bad: false };
   if (cell.state === "not_readable") {
     return cell.facts === null ? null : { text: `${short} unreadable`, bad: false };
+  }
+  const reason = staleReason(row, cell);
+  if (reason !== null) {
+    const text = STALE_WORDS[reason];
+    return { text: named ? `${short} ${text}` : text, bad };
   }
   const facts = cell.facts;
   if (facts === null) return null;

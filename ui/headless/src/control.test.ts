@@ -53,8 +53,8 @@ describe("controlView of one rule (artboard 57)", () => {
       word: "failing",
       detail: "rust-toolchain.toml line 1 pins 1.90.0, and the rule needs at least 1.99.",
       recheck: {
-        argv: ["board", "rules", "report", "--path", "/repos/api"],
-        hint: "Run it in a checkout of api, or re-run the controls job on main. The next read shows the new report.",
+        argv: null,
+        hint: "Re-run api's CI on main. The next read shows the newest main run's report.",
       },
     });
   });

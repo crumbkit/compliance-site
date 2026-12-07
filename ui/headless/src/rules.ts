@@ -5,7 +5,7 @@
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { filterRows, type RowTest, type Sort, sortRows } from "@crumbkit/ui/table";
-import { cellCaption } from "./cells.ts";
+import { cellCaption, staleReason } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import { addedRules, type DriftState, driftItems, driftState, driftWord } from "./drift.ts";
 import { NOT_CHECKED, notChecked } from "./findings.ts";
@@ -192,8 +192,8 @@ export interface RulesView {
   };
   readonly reports: readonly ReportLine[];
   /**
-   * One note for each report that reads another commit of the imposed set
-   * than the one the build chose, drawn under the headline as artboard 75
+   * One note for each report made against another commit of the imposed
+   * rules than the one the build chose, drawn under the headline as artboard 75
    * draws it.
    */
   readonly commitNotes: readonly string[];
@@ -217,7 +217,7 @@ const CHECKER_MEANINGS: Readonly<Record<(typeof CHECKERS)[number], string>> = {
   exists: "A file exists at one of the rule's paths",
   contains: "Files at the rule's paths hold each expression it asks for",
   judged: "A model reads text against a rubric",
-  written: "No checker; an audit judges the rule",
+  written: "No checker; a review or a CI job judges the rule",
 };
 
 const SHOWN_MEANINGS: Readonly<Record<(typeof SHOWN)[number], string>> = {
@@ -247,7 +247,8 @@ function reaches(column: RepositoryColumn): boolean {
 
 /** Returns the caption beside a failing or stale rule, from its first such cell. */
 function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null {
-  if (cell.state === "stale" && row.section !== "zero" && column.age_s !== null) {
+  const old = cell.state === "stale" && staleReason(row, cell) === null;
+  if (old && row.section !== "zero" && column.age_s !== null) {
     return `${column.name} report is ${ageWord(column.age_s)} old`;
   }
   const text = cellCaption(row, cell, column);
@@ -343,8 +344,8 @@ function statedCaption(row: Row): string {
     default:
       if (row.kind === "obligation") return owedCaption(row.owed_by);
       return row.judged_by === null || row.judged_by === undefined
-        ? "judged by an audit"
-        : `judged by the ${shortName(row.judged_by)} audit`;
+        ? "judged by a review or a CI job"
+        : `judged by the ${shortName(row.judged_by)} suite`;
   }
 }
 
@@ -358,7 +359,7 @@ function statedCaption(row: Row): string {
  * least one column.
  */
 function entry(document: ComplianceDocument, row: Row): RuleEntry {
-  const name = rowName(row);
+  const name = rowName(row, document.repositories);
   const cells = document.repositories.flatMap((column, index) => {
     const cell = row.cells[index];
     return cell === undefined || cell.state === "absent" || !reaches(column)
@@ -578,12 +579,13 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       rules: imposed,
     },
     reports,
-    commitNotes: document.repositories
-      .filter((column) => column.drift?.behind === true)
-      .map(
-        (column) =>
-          `${column.name} drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.`,
-      ),
+    commitNotes: document.repositories.flatMap((column) =>
+      column.drift?.behind === true && column.rules_commit !== null
+        ? [
+            `${column.name}'s report was made against a different commit of the imposed rules, ${shortCommit(column.rules_commit)}, so its rules may differ from the set shown here.`,
+          ]
+        : [],
+    ),
     reportsCurrent: reports.filter((report) => report.report === "current").length,
     rules,
     total: entries.length,
@@ -603,6 +605,6 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       entries.map((rule) => rule.kind),
       KIND_MEANINGS,
     ),
-    note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
+    note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A written rule is stale when a report records no result for it or its review is out of date. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are otherwise stated: a report lists them and measures nothing.",
   };
 }
