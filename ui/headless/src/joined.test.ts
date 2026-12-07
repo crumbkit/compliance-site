@@ -378,7 +378,7 @@ describe("the group panel's suite members (artboard 77)", () => {
     const api = suite("/suites/api-rust-standard");
     const cell = api?.cells[1];
     expect(api === undefined || cell === undefined ? null : memberDetail(api, cell)).toBe(
-      "The run at 0b96f10, 1 day ago, failed 1 case: RUST-7.",
+      "The run at 64c216a, 1 day ago, failed 1 case: RUST-7.",
     );
   });
 

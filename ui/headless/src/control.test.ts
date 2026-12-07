@@ -70,7 +70,7 @@ describe("controlView of one rule (artboard 57)", () => {
       ["Shown", "failing: an agent sees it only while it fails"],
       [
         "Source",
-        "Imposed. Named by controls in owner/controls at 76a6aec, the rules commit of the newest report.",
+        "Imposed. Named by controls in owner/controls at e798b8d, the rules commit of the newest report.",
       ],
     ]);
   });
@@ -81,7 +81,7 @@ describe("controlView of one rule (artboard 57)", () => {
     const source = controlView(flagged, "/rules/toolchains/rust")?.checks.find(
       (field) => field.term === "Source",
     );
-    expect(source?.value).toBe("Imposed. Named by controls in owner/controls at 76a6aec.");
+    expect(source?.value).toBe("Imposed. Named by controls in owner/controls at e798b8d.");
   });
 
   it("rolls up each group it belongs to", () => {

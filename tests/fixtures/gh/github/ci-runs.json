@@ -6,7 +6,7 @@
    "name": "CI",
    "node_id": "WFR_kwLO",
    "head_branch": "main",
-   "head_sha": "cc4f451572a56ad00165ee20505331c7ce66a624",
+   "head_sha": "a490ff2267ff563eb643b56d11123fbf7be1d251",
    "path": ".github/workflows/ci.yml",
    "display_title": "Merge pull request",
    "run_number": 7,
@@ -33,7 +33,7 @@
     "type": "User"
    },
    "head_commit": {
-    "id": "cc4f451572a56ad00165ee20505331c7ce66a624",
+    "id": "a490ff2267ff563eb643b56d11123fbf7be1d251",
     "message": "Merge pull request",
     "author": {
      "name": "A Person",

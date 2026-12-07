@@ -7,12 +7,6 @@
 //! read, and the text summary is `tests/golden/compliance/summary.txt`.
 //! `SNAPSHOTS=overwrite cargo test` rewrites the goldens. The contract test
 //! needs the Board that `scripts/install-test-tools.sh` installs.
-//!
-//! `tests/fixtures/board/rules-report-v3-lacking.schema.json` is Board's
-//! v3 schema with the contains checker's `lacking` result, copied from
-//! crumbkit/board#486 at 9ca5b2cc. Board's main does not yet print it, so
-//! the pinned Board installs the copy without it. A report with a lacking
-//! contains rule is checked against it.
 
 #![cfg(test)]
 #![expect(
@@ -550,52 +544,27 @@ fn the_sample_reports_validate_against_the_copy_of_boards_v3_schema() {
     }
 }
 
-/// owner/api's report as a Board with the contains checker prints it, with
-/// its exists rule turned into a contains rule whose files lack an
-/// expression.
+/// owner/api's report with its exists rule turned into a contains rule whose
+/// files lack an expression.
 fn with_lacking() -> Value {
     let mut report = json_file(&reports().join("owner/api.json"));
-    for rule in report["rules"].as_array_mut().unwrap() {
-        rule["lacking"] = serde_json::json!([]);
-        rule["omitted"]["lacking"] = serde_json::json!(0);
-        if rule["id"] == "/rules/docs/reference" {
-            rule["checker"] = serde_json::json!({"check": "contains", "file": "/patterns/sections.txt", "each": true});
-            rule["result"] = serde_json::json!("lacking");
-            rule["missing"] = serde_json::json!([]);
-            rule["lacking"] =
-                serde_json::json!([{"line": 2, "files": ["/docs/big.md"], "omitted": 0}]);
-        }
-    }
-    for group in report["groups"].as_array_mut().unwrap() {
-        group["counts"]["lacking"] = serde_json::json!(0);
-    }
+    let rules = report["rules"].as_array_mut().unwrap();
+    let rule = rules
+        .iter_mut()
+        .find(|rule| rule["id"] == "/rules/docs/reference")
+        .unwrap();
+    rule["checker"] =
+        serde_json::json!({"check": "contains", "file": "/patterns/sections.txt", "each": true});
+    rule["result"] = serde_json::json!("lacking");
+    rule["missing"] = serde_json::json!([]);
+    rule["lacking"] = serde_json::json!([{"line": 2, "files": ["/docs/big.md"], "omitted": 0}]);
     report
 }
 
 #[test]
-fn a_report_with_a_lacking_contains_rule_validates_against_boards_v3_schema_with_lacking() {
-    let schema = json_file(&here(
-        "tests/fixtures/board/rules-report-v3-lacking.schema.json",
-    ));
+fn a_report_with_a_lacking_contains_rule_validates_against_boards_v3_schema() {
+    let schema = json_file(&here("tests/fixtures/board/rules-report-v3.schema.json"));
     assert_valid(&schema, &with_lacking());
-}
-
-#[test]
-fn the_sample_reports_lack_only_what_boards_v3_schema_with_lacking_adds() {
-    let schema = json_file(&here(
-        "tests/fixtures/board/rules-report-v3-lacking.schema.json",
-    ));
-    let report = json_file(&reports().join("owner/api.json"));
-    let validator = jsonschema::validator_for(&schema).unwrap();
-    let errors: Vec<String> = validator
-        .iter_errors(&report)
-        .map(|error| error.to_string())
-        .collect();
-    assert!(!errors.is_empty());
-    assert!(
-        errors.iter().all(|error| error.contains("\"lacking\"")),
-        "{errors:#?}"
-    );
 }
 
 #[test]

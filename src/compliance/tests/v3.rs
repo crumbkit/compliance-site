@@ -443,5 +443,5 @@ fn a_groups_counts_name_matched_missing_and_unlinked_rules() {
     assert_eq!(counts["matched"], json!(1));
     assert_eq!(counts["missing"], json!(0));
     assert_eq!(counts["unlinked"], json!(0));
-    assert_eq!(counts["lacking"], Value::Null);
+    assert_eq!(counts["lacking"], json!(0));
 }

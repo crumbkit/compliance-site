@@ -5,8 +5,10 @@
 # Board, so each CI job that runs it on Linux or macOS runs this script
 # first. It installs outside
 # target/test-tools, so a cached test-tools folder does not skip it. The
-# version and each archive's sha256 match crumbkit/board's bin/install-gitleaks
-# at the commit scripts/install-test-tools.sh pins.
+# version matches crumbkit/board's bin/install-gitleaks at the commit
+# scripts/install-test-tools.sh pins, which builds it from source. This script
+# installs gitleaks's release archive, and each archive's sha256 is the one in
+# that release's checksums file.
 set -eu
 
 version=8.30.1
