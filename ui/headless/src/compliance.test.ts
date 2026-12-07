@@ -126,7 +126,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       [["owner/api"], "src/main.rs line 1: serve_every_route."],
       [["owner/api"], "rust-toolchain.toml line 1 pins 1.90.0."],
       [["owner/app", "owner/api", "owner/ci"], "The newest run reports remaining 2."],
-      [["owner/api"], "The run at 0b96f10, 1 day ago, failed 1 case: RUST-7."],
+      [["owner/api"], "The run at 64c216a, 1 day ago, failed 1 case: RUST-7."],
     ]);
     expect(view.failing.items[7]?.run).toBeNull();
   });
@@ -137,7 +137,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       [{ mono: "src/main.rs" }, " line 1: ", { code: "serve_every_route" }, "."],
       [{ mono: "rust-toolchain.toml" }, " line 1 pins 1.90.0."],
       ["The newest run reports ", { mono: "remaining 2" }, "."],
-      ["The run at ", { mono: "0b96f10" }, ", 1 day ago, failed 1 case: RUST-7."],
+      ["The run at ", { mono: "64c216a" }, ", 1 day ago, failed 1 case: RUST-7."],
     ]);
   });
 
@@ -156,7 +156,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
 
   it("says when the snapshot was built and when the next build runs", () => {
     expect(view.snapshot.sentence).toBe(
-      "This page is a snapshot built at 05:07 UTC on 2 December 2026. It shows each repository's newest report at that time, and the next build is at 05:07 UTC tomorrow.",
+      "This page is a snapshot built at 21:03 UTC on 7 December 2026. It shows each repository's newest report at that time, and the next build is at 21:03 UTC tomorrow.",
     );
     expect(view.snapshot.buildRun).toEqual({ label: "Build run #412", url: null });
   });
@@ -370,7 +370,7 @@ describe("complianceView of a document with the fetch's runs (artboard 54)", () 
     );
     expect(ci).toMatchObject({
       word: "report 9 d old",
-      detail: "Its controls job runs daily and has not run on main since 23 November.",
+      detail: "Its controls job runs daily and has not run on main since 28 November.",
       run: "Run #7",
     });
   });

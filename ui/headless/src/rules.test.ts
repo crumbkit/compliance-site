@@ -101,7 +101,7 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     ]);
     expect(view.reports[2]).toMatchObject({
       run: "run #7",
-      commit: "cc4f451",
+      commit: "a490ff2",
       age: "1 h",
       rules: 12,
     });

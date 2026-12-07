@@ -1,9 +1,9 @@
 {
   "$type": "rules/report/v3",
   "board": {
-    "rules_commit": "76a6aec6b0d3ffa249bcacb15e9151eb5f30ad06",
+    "rules_commit": "e798b8d6ea4eafff86a581cd0268c2a1e0c43582",
     "rules_from": "owner/controls",
-    "version": "0.1.9"
+    "version": "0.1.12"
   },
   "drift": {
     "differs": [],
@@ -13,11 +13,12 @@
       "/rules/payments/v1-signer-owed"
     ]
   },
-  "generated": "2026-12-02T04:07:17Z",
+  "generated": "2026-12-07T20:03:21Z",
   "groups": [
     {
       "counts": {
         "behind": 0,
+        "lacking": 0,
         "matched": 0,
         "missing": 0,
         "missing_measure": 0,
@@ -44,6 +45,7 @@
     {
       "counts": {
         "behind": 0,
+        "lacking": 0,
         "matched": 0,
         "missing": 0,
         "missing_measure": 0,
@@ -82,7 +84,7 @@
     }
   ],
   "repository": {
-    "commit": "cc4f451572a56ad00165ee20505331c7ce66a624",
+    "commit": "a490ff2267ff563eb643b56d11123fbf7be1d251",
     "committed": "2026-11-20T09:00:00Z",
     "name": "owner/ci",
     "uncommitted": false
@@ -101,6 +103,7 @@
       "id": "/rules/docs/reference",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [
         "owner/ci"
@@ -110,6 +113,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -157,6 +161,7 @@
       "id": "/rules/docs/tree",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -164,6 +169,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -209,6 +215,7 @@
       "id": "/rules/payments/v1-signer",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -216,6 +223,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -242,7 +250,7 @@
         "measures": {
           "remaining": 2
         },
-        "run": "/suites/signer-callers/runs/20261127T1902Z",
+        "run": "/suites/signer-callers/runs/20261203T1058Z",
         "suite": "/suites/signer-callers"
       }
     },
@@ -261,6 +269,7 @@
       "id": "/rules/privacy/customer-names",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -268,6 +277,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -306,6 +316,7 @@
       "id": "/rules/privacy/owner-name",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -313,6 +324,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -349,6 +361,7 @@
       "id": "/rules/rust/docs",
       "judged_by": "/suites/review",
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -356,6 +369,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -399,6 +413,7 @@
       "id": "/rules/rust/file-size",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": 60,
       "missing": [],
       "omitted": {
@@ -406,6 +421,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -446,6 +462,7 @@
       "id": "/rules/rust/no-serve-all",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -453,6 +470,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -490,6 +508,7 @@
       "id": "/rules/rust/server",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -497,6 +516,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -539,6 +559,7 @@
       "id": "/rules/toolchains/rust",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -546,6 +567,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -589,6 +611,7 @@
       "id": "/rules/writing/plain",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -596,6 +619,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -633,6 +657,7 @@
       "id": "/rules/writing/plain-pr",
       "judged_by": null,
       "kind": "standing",
+      "lacking": [],
       "max": null,
       "missing": [],
       "omitted": {
@@ -640,6 +665,7 @@
         "broken_links": 0,
         "files": 0,
         "findings": 0,
+        "lacking": 0,
         "over": 0,
         "over_level": 0,
         "pins": 0,
@@ -665,7 +691,7 @@
     }
   ],
   "source_run": {
-    "commit": "cc4f451572a56ad00165ee20505331c7ce66a624",
+    "commit": "a490ff2267ff563eb643b56d11123fbf7be1d251",
     "repository": "owner/ci",
     "run_id": 9001,
     "run_number": 7

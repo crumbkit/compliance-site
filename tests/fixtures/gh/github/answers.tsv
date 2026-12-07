@@ -2,12 +2,12 @@
 api --method GET repos/owner/ci/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	ci-runs.json
 api --method GET repos/owner/ci/actions/runs/9001/artifacts -f name=rules-report	0	uploaded.json
 run download 9001 --repo=owner/ci --name=rules-report --dir=DIR	0	../../compliance/reports/owner/ci.json
-api repos/owner/ci/compare/cc4f451572a56ad00165ee20505331c7ce66a624...main --jq .ahead_by	0	three.txt
+api repos/owner/ci/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --jq .ahead_by	0	three.txt
 api --method GET repos/owner/app/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	app-runs.json
 api --method GET repos/owner/app/actions/runs/9102/artifacts -f name=rules-report	0	none.json
 api --method GET repos/owner/app/actions/runs/9101/artifacts -f name=rules-report	0	uploaded.json
 run download 9101 --repo=owner/app --name=rules-report --dir=DIR	0	../../compliance/reports/owner/app.json
-api repos/owner/app/compare/44f19da427d0767e04fa5cb78a616a906091705c...main --jq .ahead_by	1	not-found.txt
+api repos/owner/app/compare/cf45a8d3b3efd29e2c6524e5c5b1ea22ec5829b7...main --jq .ahead_by	1	not-found.txt
 api --method GET repos/owner/api/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	api-runs.json
 api --method GET repos/owner/api/actions/runs/9201/artifacts -f name=rules-report	0	expired.json
 api --method GET repos/owner/gone/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	1	not-found.txt
@@ -23,4 +23,4 @@ run download 9103 --repo=owner/app --name=rules-report --dir=DIR	0	../../complia
 api --method GET repos/owner/odd/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	odd-runs.json
 api --method GET repos/owner/odd/actions/runs/9401/artifacts -f name=rules-report	0	uploaded.json
 run download 9401 --repo=owner/odd --name=rules-report --dir=DIR	0	named/old-report
-api repos/owner/odd/compare/cc4f451572a56ad00165ee20505331c7ce66a624...main --jq .ahead_by	0	three.txt
+api repos/owner/odd/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --jq .ahead_by	0	three.txt

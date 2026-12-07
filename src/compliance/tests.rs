@@ -937,7 +937,7 @@ fn with_record(report: Result<Report, Unread>, record: FetchRecord) -> Read {
 }
 
 /// owner/ci's commit, which its report and its GitHub run name.
-const CI_COMMIT: &str = "cc4f451572a56ad00165ee20505331c7ce66a624";
+const CI_COMMIT: &str = "a490ff2267ff563eb643b56d11123fbf7be1d251";
 
 #[test]
 fn a_fetch_record_gives_its_column_the_newest_run_the_report_run_and_the_commits_since() {

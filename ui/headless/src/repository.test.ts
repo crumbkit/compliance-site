@@ -18,9 +18,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("says what the repository fails and where its report came from", () => {
     expect(view?.headline).toBe("owner/api fails 7 rules and 1 suite");
-    expect(view?.subtitle).toBe("Report at c9bc29d, 1 h before the snapshot");
+    expect(view?.subtitle).toBe("Report at e36c021, 1 h before the snapshot");
     expect(repositoryView(fixtureDocument(), "owner/ci", none)?.subtitle).toBe(
-      "Report from run #7 at cc4f451, 1 h before the snapshot",
+      "Report from run #7 at a490ff2, 1 h before the snapshot",
     );
   });
 
@@ -88,7 +88,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
     expect(terms).not.toContain("Reads");
     expect(terms).not.toContain("Checker");
     const measuredAt = sizeView?.selected?.fields.find((field) => field.term === "Measured at");
-    expect(measuredAt?.phrase).toEqual([{ mono: "c9bc29d" }]);
+    expect(measuredAt?.phrase).toEqual([{ mono: "e36c021" }]);
   });
 
   it("lists the zero rules with their suite and newest run", () => {
@@ -99,7 +99,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("lists only the suites that name the repository, with their run and result", () => {
     expect(view?.suites.rows.map((row) => [row.id, row.run, row.commitsSince, row.result])).toEqual(
-      [["/suites/api-rust-standard", "1 d ago at 0b96f10", 1, "1 case failed: RUST-7"]],
+      [["/suites/api-rust-standard", "1 d ago at 64c216a", 1, "1 case failed: RUST-7"]],
     );
   });
 
