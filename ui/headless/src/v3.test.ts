@@ -261,9 +261,7 @@ describe("what a repository's page shows a v3 rule whose result it cannot read",
     );
   });
 
-  it("says written for a v2 report's pattern rule, which Board 0.1.9 and earlier list and do not measure", () => {
-    // A v3 report beside it measures the rule, so the row sits with the
-    // measured rules; the v2 cell reads as Flightdeck 0.5 drew it.
+  it("says written for a cell whose report lists the rule as written", () => {
     const written = { ...failing("written", {}), state: "written" as const };
     expect(measuredText(MATCH_ONLY, written)).toBe("written");
     expect(measuredText(QUOTES, written)).toBe("written");

@@ -1,4 +1,4 @@
-//! The `flightdeck/compliance-config/v1` file: the TOML that names the
+//! The `compliance-site/config/v1` file: the TOML that names the
 //! repositories a compliance build reads, the imposed rule set they are
 //! compared with, and how old a run may be before it reads stale.
 //!
@@ -20,7 +20,11 @@ mod checks;
 pub(super) mod source;
 
 /// The id that the config's `schema` key must hold.
-pub(crate) const SCHEMA: &str = "flightdeck/compliance-config/v1";
+pub(crate) const SCHEMA: &str = "compliance-site/config/v1";
+
+/// The id that compliance-site 0.1.0 read a config by. A config that names it
+/// is refused with a hint that names [`SCHEMA`].
+const SCHEMA_0_1_0: &str = "flightdeck/compliance-config/v1";
 
 /// The imposed set's root when the config names none.
 const DEFAULT_ROOT: &str = "/rules";
@@ -37,12 +41,12 @@ const DEFAULT_BOARD_PATH: &str = "/";
 /// none, as answered on 23 November.
 const DEFAULT_STALE_AFTER_DAYS: u32 = 7;
 
-/// A `flightdeck/compliance-config/v1` file, as a person writes it.
+/// A `compliance-site/config/v1` file, as a person writes it.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(title = "flightdeck/compliance-config/v1")]
+#[schemars(title = "compliance-site/config/v1")]
 pub(crate) struct ConfigFile {
-    /// `flightdeck/compliance-config/v1`.
+    /// `compliance-site/config/v1`.
     #[schemars(with = "String")]
     schema: Spanned<String>,
     /// The pages' title, such as `Compliance`.
@@ -365,7 +369,7 @@ pub(crate) enum Origin {
     /// A local file, whose sources may name any path.
     File,
     /// A record in a board, which is shared, so its `path` and `board`
-    /// values stay under the directory flightdeck started in.
+    /// values stay under the directory compliance-site started in.
     Record,
 }
 
@@ -385,6 +389,11 @@ pub(crate) struct ConfigProblem {
 pub(crate) enum ProblemKind {
     /// The config is not TOML, or breaks one of its other rules.
     Invalid,
+    /// `schema` at `line` names the id that compliance-site 0.1.0 read.
+    OldSchema {
+        /// The line of `schema`, from 1.
+        line: usize,
+    },
     /// `[imposed] trial` is not a folder under `[imposed] root`.
     TrialOutsideRoot,
     /// `[matrix] one_row` names a group that no report carries.
@@ -443,7 +452,7 @@ fn trial_folder(
 }
 
 impl Config {
-    /// Reads `text`, a `flightdeck/compliance-config/v1` file.
+    /// Reads `text`, a `compliance-site/config/v1` file.
     ///
     /// # Errors
     ///
@@ -458,7 +467,7 @@ impl Config {
         Self::parse_from(text, Origin::File)
     }
 
-    /// Reads `text`, a `flightdeck/compliance-config/v1` file or record
+    /// Reads `text`, a `compliance-site/config/v1` file or record
     /// from `origin`.
     ///
     /// # Errors
@@ -474,13 +483,17 @@ impl Config {
             )
         })?;
         if file.schema.get_ref() != SCHEMA {
-            return Err(ConfigProblem::invalid(
-                Some(line_of(text, file.schema.span().start)),
-                format!(
-                    "schema is {}, and flightdeck reads {SCHEMA}",
-                    file.schema.get_ref()
-                ),
-            ));
+            let found = file.schema.get_ref();
+            let line = line_of(text, file.schema.span().start);
+            return Err(ConfigProblem {
+                kind: if found == SCHEMA_0_1_0 {
+                    ProblemKind::OldSchema { line }
+                } else {
+                    ProblemKind::Invalid
+                },
+                line: Some(line),
+                message: format!("schema is {found}, and compliance-site reads {SCHEMA}"),
+            });
         }
         let at_least_1 = |value: &Spanned<u32>, key: &str| {
             if *value.get_ref() == 0 {

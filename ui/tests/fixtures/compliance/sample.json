@@ -1,5 +1,5 @@
 {
-  "schema": "flightdeck/compliance/v1",
+  "schema": "compliance-site/compliance/v1",
   "data": {
     "title": "Compliance",
     "built_at": "2026-11-25T06:00:00Z",
@@ -14,6 +14,7 @@
       "from": "platform/platform-controls",
       "root": "/rules",
       "commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
+      "commit_from": "flag",
       "branch": "main"
     },
     "counts": {
@@ -275,7 +276,7 @@
         "name": "mobile-app",
         "group": "Apps",
         "report": "no_report",
-        "code": "flightdeck::compliance::no_report",
+        "code": "compliance-site::compliance::no_report",
         "field": null,
         "message": null,
         "generated": null,
@@ -665,7 +666,7 @@
           {
             "repository": "mobile-app",
             "state": "not_readable",
-            "code": "flightdeck::compliance::no_report",
+            "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
             "run": null,
@@ -1188,7 +1189,7 @@
           {
             "repository": "mobile-app",
             "state": "not_readable",
-            "code": "flightdeck::compliance::no_report",
+            "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
             "run": null,
@@ -2409,7 +2410,7 @@
           {
             "repository": "mobile-app",
             "state": "not_readable",
-            "code": "flightdeck::compliance::no_report",
+            "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
             "run": null,
@@ -3424,7 +3425,7 @@
           {
             "repository": "mobile-app",
             "state": "not_readable",
-            "code": "flightdeck::compliance::no_report",
+            "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
             "run": null,
@@ -3700,7 +3701,7 @@
           {
             "repository": "mobile-app",
             "state": "not_readable",
-            "code": "flightdeck::compliance::no_report",
+            "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
             "run": null,
@@ -3979,7 +3980,7 @@
           {
             "repository": "mobile-app",
             "state": "not_readable",
-            "code": "flightdeck::compliance::no_report",
+            "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
             "run": null,

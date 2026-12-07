@@ -6,7 +6,7 @@
 //! of the source's workflow on its branch, finds the newest one that holds
 //! the artifact, downloads it, and writes `<owner>/<repo>.json`, the report
 //! unchanged, and `<owner>/<repo>.fetch.json`, a
-//! `flightdeck/compliance-fetch/v1` record of the newest run, the run the
+//! `compliance-site/fetch/v1` record of the newest run, the run the
 //! report came from and the commits on the branch since the report's
 //! commit. It reaches GitHub only through gh (`crate::spawn::run_gh`), which
 //! reads its own token. A `path` source is copied, and a `url` source is
@@ -15,10 +15,10 @@
 //! For a `board` source, the fetch runs `board -C <board> rules report
 //! --path <path>` (`crate::spawn::run_board_report`) and writes what it
 //! prints as `<owner>/<repo>.json`, then removes the record beside it. When
-//! Board does not start, refuses the report, prints more than flightdeck
-//! reads or prints no JSON, the row fails with Board's code or flightdeck's,
+//! Board does not start, refuses the report, prints more than compliance-site
+//! reads or prints no JSON, the row fails with Board's code or compliance-site's,
 //! the old report stays, and the fetch writes a
-//! `flightdeck/compliance-board-fetch/v1` record of the code beside it, so
+//! `compliance-site/board-fetch/v1` record of the code beside it, so
 //! the build reads the column as one with no current report.
 //!
 //! The fetch passes over a run whose code came from another repository, such
@@ -57,49 +57,49 @@ use crate::spawn::{
 mod board;
 
 /// The code of a fetch that cannot start gh.
-pub const NO_GH: Code = Code::from_spelling("flightdeck::compliance::no_gh");
+pub const NO_GH: Code = Code::from_spelling("compliance-site::compliance::no_gh");
 
 /// The code of a repository whose query of GitHub gh refused or could not
 /// make, such as for a missing repository, a token without Actions read or
 /// a rate limit.
-pub const GH_FAILED: Code = Code::from_spelling("flightdeck::compliance::gh_failed");
+pub const GH_FAILED: Code = Code::from_spelling("compliance-site::compliance::gh_failed");
 
 /// The code of a repository whose source is a `url`, which the fetch does
 /// not read yet.
 pub const URL_SOURCE_UNSUPPORTED: Code =
-    Code::from_spelling("flightdeck::compliance::url_source_unsupported");
+    Code::from_spelling("compliance-site::compliance::url_source_unsupported");
 
 /// The code of a repository for which the config names no source.
-pub const NO_SOURCE: Code = Code::from_spelling("flightdeck::compliance::no_source");
+pub const NO_SOURCE: Code = Code::from_spelling("compliance-site::compliance::no_source");
 
 /// The code of a source that lacks a key its kind needs, or holds a name
 /// the fetch will not pass to gh.
-pub const SOURCE_INVALID: Code = Code::from_spelling("flightdeck::compliance::source_invalid");
+pub const SOURCE_INVALID: Code = Code::from_spelling("compliance-site::compliance::source_invalid");
 
 /// The code of a `path` source whose file cannot be read.
-pub const SOURCE_MISSING: Code = Code::from_spelling("flightdeck::compliance::source_missing");
+pub const SOURCE_MISSING: Code = Code::from_spelling("compliance-site::compliance::source_missing");
 
 /// The code of an artifact that does not hold exactly one file.
 pub const ARTIFACT_UNEXPECTED: Code =
-    Code::from_spelling("flightdeck::compliance::artifact_unexpected");
+    Code::from_spelling("compliance-site::compliance::artifact_unexpected");
 
 /// The code of a repository whose files cannot be written.
-pub const WRITE_FAILED: Code = Code::from_spelling("flightdeck::compliance::write_failed");
+pub const WRITE_FAILED: Code = Code::from_spelling("compliance-site::compliance::write_failed");
 
 /// The code of a board report that Board ended without, such as one cut
-/// off by flightdeck's time limit or by a signal, or that is not JSON.
-pub const BOARD_FAILED: Code = Code::from_spelling("flightdeck::compliance::board_failed");
+/// off by compliance-site's time limit or by a signal, or that is not JSON.
+pub const BOARD_FAILED: Code = Code::from_spelling("compliance-site::compliance::board_failed");
 
-/// The code of a board report larger than flightdeck reads.
-pub const OVER_BUDGET: Code = Code::from_spelling("flightdeck::output::over_budget");
+/// The code of a board report larger than compliance-site reads.
+pub const OVER_BUDGET: Code = Code::from_spelling("compliance-site::output::over_budget");
 
 /// The code of a report whose commits since cannot be counted, because it
 /// names no commit.
-pub const NO_COMMIT: Code = Code::from_spelling("flightdeck::compliance::no_commit");
+pub const NO_COMMIT: Code = Code::from_spelling("compliance-site::compliance::no_commit");
 
 /// The code of a report whose commits since cannot be counted, because
 /// GitHub refused the compare, such as for a commit that is gone.
-pub const COMPARE_FAILED: Code = Code::from_spelling("flightdeck::compliance::compare_failed");
+pub const COMPARE_FAILED: Code = Code::from_spelling("compliance-site::compliance::compare_failed");
 
 /// The most bytes of a report that the fetch copies, as the build reads.
 const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
@@ -117,8 +117,8 @@ const MESSAGE_LIMIT: usize = 300;
 
 /// The document that `compliance-site fetch` prints.
 pub(crate) const COMPLIANCE_FETCH: Document<Vec<FetchRow>> = Document::new(
-    "flightdeck",
-    "compliance-fetched",
+    "compliance-site",
+    "fetched",
     1,
     "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
 );
@@ -129,20 +129,20 @@ pub(crate) const COMPLIANCE_FETCH: Document<Vec<FetchRow>> = Document::new(
 pub(crate) const COMPLIANCE_BOARD_FETCH_RECORD: FileFormat = FileFormat::new(Document::<
     BoardFetchRecord,
 >::new(
-    "flightdeck",
-    "compliance-board-fetch",
+    "compliance-site",
+    "board-fetch",
     1,
-    "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
+    "The record beside a board source's last report that compliance-site fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
 ));
 
 /// The record that `compliance-site fetch` writes beside each report
 /// from GitHub, which `compliance build` reads.
 pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
     Document::<FetchRecord>::new(
-        "flightdeck",
-        "compliance-fetch",
+        "compliance-site",
+        "fetch",
         1,
-        "The record beside a report that compliance fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
+        "The record beside a report that compliance-site fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
     ),
 );
 
@@ -229,7 +229,7 @@ impl Row for FetchRow {
     const PROBLEM: Option<Problem<Self>> = Some(Problem::by("state", Self::failed));
 }
 
-/// Why one repository failed: its code, flightdeck's or Board's, and what
+/// Why one repository failed: its code, compliance-site's or Board's, and what
 /// happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Failed {
@@ -595,7 +595,7 @@ fn ask(gh: &Program, query: &GhQuery) -> Result<Vec<u8>, Failed> {
         (Exit::Code(0), Stdout::Whole(bytes)) => Ok(bytes.clone()),
         (Exit::Code(0), Stdout::OverLimit) => Err(Failed::new(
             GH_FAILED,
-            format!("gh {words} printed more than flightdeck reads"),
+            format!("gh {words} printed more than compliance-site reads"),
         )),
         (Exit::TimedOut, _) => Err(Failed::new(
             GH_FAILED,
@@ -616,7 +616,7 @@ fn parsed<T: for<'de> Deserialize<'de>>(bytes: &[u8], what: &str) -> Result<T, F
     serde_json::from_slice(bytes).map_err(|error| {
         Failed::new(
             GH_FAILED,
-            format!("gh printed {what} that flightdeck cannot read: {error}"),
+            format!("gh printed {what} that compliance-site cannot read: {error}"),
         )
     })
 }

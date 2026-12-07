@@ -1,6 +1,5 @@
 //! Unit tests of the `rules/report/v3` reader: the results, findings and
-//! counts it adds, and the older and other reports it refuses. The
-//! `rules/report/v2` reader beside it is tested in `v2.rs`.
+//! counts it adds, and the older and other reports it refuses.
 
 use serde_json::{Value, json};
 
@@ -169,24 +168,80 @@ fn a_lacking_contains_rule_reads_failing_and_copies_what_its_files_lack() {
     );
 }
 
-#[test]
-fn a_report_from_a_board_before_lacking_reads_with_nothing_lacking() {
+/// owner/app's report as a Board before the contains checker writes it,
+/// with no lacking list or count anywhere.
+fn without_lacking() -> Value {
     let mut app = value(APP);
     for rule in app["rules"].as_array_mut().unwrap() {
         let rule = rule.as_object_mut().unwrap();
         rule.remove("lacking");
         rule["omitted"].as_object_mut().unwrap().remove("lacking");
     }
-    let document = built([read(&app), missing(), missing(), missing()], &at_hours(1));
+    for group in app["groups"].as_array_mut().unwrap() {
+        group["counts"].as_object_mut().unwrap().remove("lacking");
+    }
+    app
+}
+
+/// owner/app's report as a Board with the contains checker writes it, lacking
+/// nothing.
+fn with_lacking() -> Value {
+    let mut app = without_lacking();
+    for rule in app["rules"].as_array_mut().unwrap() {
+        rule["lacking"] = json!([]);
+        rule["omitted"]["lacking"] = json!(0);
+    }
+    for group in app["groups"].as_array_mut().unwrap() {
+        group["counts"]["lacking"] = json!(0);
+    }
+    app
+}
+
+/// The counts the group `id` gives owner/app's column, as `compliance.json`
+/// holds them.
+fn app_group_counts(document: &ComplianceDocument, id: &str) -> Value {
+    let group = document.groups.iter().find(|group| group.id == id).unwrap();
+    let cell = group
+        .cells
+        .iter()
+        .find(|cell| cell.repository == "owner/app")
+        .unwrap();
+    serde_json::to_value(cell.counts).unwrap()
+}
+
+#[test]
+fn a_report_from_a_board_before_lacking_writes_its_lacking_list_and_counts_as_null() {
+    let document = built(
+        [read(&without_lacking()), missing(), missing(), missing()],
+        &at_hours(1),
+    );
+    let facts = &cell_json(&document, "/rules/docs/reference", "owner/app")["facts"];
+    assert_eq!(facts["lacking"], Value::Null);
+    assert_eq!(facts["omitted"]["lacking"], Value::Null);
     assert_eq!(
-        cell_json(&document, "/rules/docs/reference", "owner/app")["facts"]["lacking"],
-        json!([])
+        app_group_counts(&document, "/rules/groups/rust")["lacking"],
+        Value::Null
     );
 }
 
 #[test]
-fn a_v1_report_is_an_older_report_that_names_both_versions_and_board_0_1_10() {
-    for (kind, version) in [("rules/report/v1", "0.1.2")] {
+fn a_report_with_lacking_writes_its_lacking_list_and_counts() {
+    let document = built(
+        [read(&with_lacking()), missing(), missing(), missing()],
+        &at_hours(1),
+    );
+    let facts = &cell_json(&document, "/rules/docs/reference", "owner/app")["facts"];
+    assert_eq!(facts["lacking"], json!([]));
+    assert_eq!(facts["omitted"]["lacking"], json!(0));
+    assert_eq!(
+        app_group_counts(&document, "/rules/groups/rust")["lacking"],
+        json!(0)
+    );
+}
+
+#[test]
+fn a_v1_or_v2_report_is_an_older_report_that_names_v3_and_board_0_1_10() {
+    for (kind, version) in [("rules/report/v1", "0.1.2"), ("rules/report/v2", "0.1.9")] {
         let mut app = value(APP);
         app["$type"] = json!(kind);
         app["board"]["version"] = json!(version);
@@ -211,11 +266,12 @@ fn a_v1_report_is_an_older_report_that_names_both_versions_and_board_0_1_10() {
             kind,
             &format!("Board {version}"),
             "Board 0.1.10",
-            "rules/report/v2 or rules/report/v3",
-            "run a Board that writes rules/report/v2 or rules/report/v3",
+            "compliance-site reads rules/report/v3;",
+            "run a Board that writes rules/report/v3",
         ] {
             assert!(message.contains(words), "{message}");
         }
+        assert!(!message.contains("or rules/report/v3"), "{message}");
         assert_eq!(document.repositories[1].report, ReportState::Current);
     }
 }
@@ -243,17 +299,17 @@ fn a_v3_report_is_not_an_older_report() {
 }
 
 #[test]
-fn another_type_is_an_invalid_report_that_names_both_versions_flightdeck_reads() {
+fn another_type_is_an_invalid_report_that_names_the_one_version_compliance_site_reads() {
     for kind in [json!("rules/report/v4"), json!("rules/check/v1"), json!(3)] {
         let mut app = value(APP);
         app["$type"] = kind.clone();
         let unread = read(&app).unwrap_err();
         assert!(
-            invalid_at(
-                &unread,
-                "$type",
-                "flightdeck reads rules/report/v2 or rules/report/v3"
-            ),
+            invalid_at(&unread, "$type", "compliance-site reads rules/report/v3"),
+            "{kind}: {unread:?}"
+        );
+        assert!(
+            !invalid_at(&unread, "$type", "rules/report/v2"),
             "{kind}: {unread:?}"
         );
     }
@@ -387,5 +443,5 @@ fn a_groups_counts_name_matched_missing_and_unlinked_rules() {
     assert_eq!(counts["matched"], json!(1));
     assert_eq!(counts["missing"], json!(0));
     assert_eq!(counts["unlinked"], json!(0));
-    assert_eq!(counts["lacking"], json!(0));
+    assert_eq!(counts["lacking"], Value::Null);
 }

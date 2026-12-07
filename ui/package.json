@@ -16,8 +16,8 @@
     "acceptance": "playwright test"
   },
   "dependencies": {
-    "@crumbkit/flightdeck-headless": "workspace:*",
-    "@crumbkit/flightdeck-react": "workspace:*",
+    "@crumbkit/compliance-headless": "workspace:*",
+    "@crumbkit/compliance-react": "workspace:*",
     "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -49,7 +49,7 @@
       "path": [
         "dist/compliance.html"
       ],
-      "limit": "115 kB"
+      "limit": "116 kB"
     }
   ]
 }

@@ -1,0 +1,48 @@
+Join each repository's rules report into one compliance document
+
+Usage: compliance-site build [OPTIONS] --config <FILE> --reports <DIR>
+
+Options:
+      --config <FILE>
+          The config: a file, or board:<path>.
+          
+          The compliance-site/config/v1 file, or board:<path> for a record in the board that COMPLIANCE_SITE_BOARD names, or the personal board.
+
+      --reports <DIR>
+          The directory of the reports, one at <owner>/<repo>.json each
+
+      --out <DIR>
+          Also write <DIR>/compliance.json and <DIR>/compliance.html, the page that draws it with no server
+
+      --build-run <LABEL>
+          The label of the run that builds the pages
+
+      --build-url <URL>
+          The address of that run
+
+      --rules-commit <SHA>
+          The imposed set's current commit
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --rules-branch <NAME>
+          The imposed set's branch, such as main
+
+      --built-at <TIME>
+          The build's time, such as 2026-11-25T06:00:00Z; now when left out
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  compliance-site build --config compliance.toml --reports reports --built-at 2026-12-03T06:00:00Z
+          Print one line per repository with its report's time and its failing, stale and drift counts
+
+  compliance-site build --config compliance.toml --reports reports --out site --built-at 2026-12-03T06:00:00Z
+          Write site/compliance.json and site/compliance.html, the page that draws it, and print one line per repository
+
+Effects: additive, idempotent, closed-world.

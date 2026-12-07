@@ -166,10 +166,10 @@ importers:
 
   .:
     dependencies:
-      '@crumbkit/flightdeck-headless':
+      '@crumbkit/compliance-headless':
         specifier: workspace:*
         version: link:headless
-      '@crumbkit/flightdeck-react':
+      '@crumbkit/compliance-react':
         specifier: workspace:*
         version: link:react
       '@crumbkit/ui':
@@ -258,7 +258,7 @@ importers:
 
   react:
     dependencies:
-      '@crumbkit/flightdeck-headless':
+      '@crumbkit/compliance-headless':
         specifier: workspace:*
         version: link:../headless
       '@crumbkit/ui':

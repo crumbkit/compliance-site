@@ -18,7 +18,14 @@ import {
   type Row,
   type Section,
 } from "./document.ts";
-import { type FindingKind, type FindingPart, findingKind, findingParts } from "./findings.ts";
+import {
+  type FindingKind,
+  type FindingPart,
+  findingKind,
+  findingParts,
+  NOT_CHECKED,
+  notChecked,
+} from "./findings.ts";
 import {
   type CellValue,
   joinedCell,
@@ -35,6 +42,7 @@ import {
   rowName,
   shortName,
   spokenState,
+  suitePattern,
 } from "./words.ts";
 
 /** One column's heading: the repository, or "this board" with its tag, and the age of its report. */
@@ -91,7 +99,7 @@ export interface MatrixRow {
   readonly rows: readonly Row[];
   /** The joined row it draws, for a group drawn as one row; null otherwise. */
   readonly joined: JoinedRow | null;
-  /** Under a joined row's title: its rule count and members' short names; null otherwise. */
+  /** Under a joined row's title: its rule count and members' names; null otherwise. */
   readonly ids: string | null;
   readonly cells: readonly MatrixCell[];
 }
@@ -142,10 +150,14 @@ function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn
   // A current cell shows its own value, such as its pin; any other cell
   // keeps its caption, a failing pin or budget in the failing colour.
   const failed = cell.state === "failing" && (cell.result === "over" || cell.result === "behind");
+  const unchecked = cell.state === "current" && notChecked(row, cell);
   const value = cell.state === "current" ? memberValue(row, cell, false) : null;
   const shown = value === null ? [] : [value];
-  const values = caption === null ? shown : [{ text: caption, bad: finding !== null || failed }];
-  const said = values.map((each) => each.text).join(", ");
+  let values: readonly CellValue[] = shown;
+  if (unchecked) values = [{ text: NOT_CHECKED, bad: false }];
+  else if (caption !== null) values = [{ text: caption, bad: finding !== null || failed }];
+  // The caption "not checked" needs its subject when it is spoken.
+  const said = unchecked ? "expressions not checked" : values.map((each) => each.text).join(", ");
   return {
     repository: column.name,
     state: cell.state,
@@ -190,17 +202,6 @@ function absent(repository: string): Cell {
     run: null,
     age_s: null,
   };
-}
-
-/** Returns the part of a suite's path after a repository's short name, such as "rust-standard". */
-function suitePattern(id: string, shortNames: readonly string[]): string | null {
-  const name = id.startsWith("/suites/") ? id.slice("/suites/".length) : null;
-  if (name === null) return null;
-  // The longest name first, so `api-gateway-review` is api-gateway's and not api's.
-  const owner = [...shortNames]
-    .sort((a, b) => b.length - a.length)
-    .find((short) => name.startsWith(`${short}-`));
-  return owner === undefined ? null : name.slice(owner.length + 1);
 }
 
 /**
@@ -276,9 +277,9 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
     checker: joinedChecker(joined, members),
     rows: members,
     joined,
-    ids: membersLine(joined),
+    ids: membersLine(joined, members, document.repositories),
     cells: document.repositories.map((column, index) => ({
-      ...joinedCell(joined, members, index, column),
+      ...joinedCell(joined, members, index, column, document.repositories),
       caption: null,
       finding: null,
       // Each reaching member's v3 caption parts, so the key under the
@@ -305,7 +306,11 @@ export function matrixRows(
 ): MatrixRow[] {
   const joins = joined ? (document.joined ?? []) : [];
   const drawn = new Set(joins.flatMap((each) => each.members));
-  const own = document.rows.filter((row) => !(row.source === "imposed" && drawn.has(row.id)));
+  // A joined row stands for its imposed rules and its suites, which draw
+  // nowhere else; a repository's own rule of the same path keeps its row.
+  const own = document.rows.filter(
+    (row) => !((row.source === "imposed" || row.section === "suite") && drawn.has(row.id)),
+  );
   const suites = own.filter((row) => row.section === "suite");
   const joinedIn = (section: Section) =>
     joins.filter((each) => each.section === section).map((each) => joinedRow(document, each));

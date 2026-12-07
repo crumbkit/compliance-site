@@ -5,7 +5,7 @@
 // this module turns it into a matrix row whose cells show each repository's
 // own values, read from the members' rows.
 import { counted } from "@crumbkit/ui/a11y";
-import { measuredText, runCaption } from "./cells.ts";
+import { failureDetail, measuredText, runCaption, stalePhrase } from "./cells.ts";
 import type { Cell, ComplianceDocument, JoinedRow, RepositoryColumn, Row } from "./document.ts";
 import { findingCaption } from "./findings.ts";
 import {
@@ -14,8 +14,10 @@ import {
   checkerWord,
   checkKind,
   numberWord,
+  phraseText,
   shortName,
   spokenState,
+  suitePattern,
 } from "./words.ts";
 
 /** One value under a cell's chip, such as "rust 1.100.0" or "256 / 200", and whether it reads in the failing colour. */
@@ -33,16 +35,66 @@ const NAMES_SHOWN_FOLDED = 6;
 /** The end of a version-file rule's short name, such as node-version-file. */
 const VERSION_FILE = "-version-file";
 
+/** What a column's `board_version` starts with when trew wrote its report, such as "trew 0.1.0". */
+const TREW_PROGRAM = "trew ";
+
+/** How a joined row names its members: by the row's group, and by the page's columns, which say which program wrote each report. */
+export interface Naming {
+  readonly group: string;
+  readonly repositories: readonly RepositoryColumn[];
+}
+
+/**
+ * Returns true when trew wrote every report that holds `row`: each column
+ * the row reaches and whose report names a program names trew, and at least
+ * one does. A row that a Board column also holds is Board's.
+ */
+function writtenByTrew(row: Row, repositories: readonly RepositoryColumn[]): boolean {
+  const programs = row.cells.flatMap((cell, index) => {
+    const program = repositories[index]?.board_version ?? null;
+    return cell.state === "absent" || program === null ? [] : [program];
+  });
+  return programs.length > 0 && programs.every((program) => program.startsWith(TREW_PROGRAM));
+}
+
+/**
+ * Returns a member's name in a joined row named as `naming` says: its short
+ * name, or its own group and id, such as "rust-standards BASE-26", when
+ * trew wrote it and its own group is not the row's. A member's own group is
+ * the one in its `groups` whose last segment is the folder its path sits
+ * in, as trew writes `/rules/<group>/<id>` in `/rules/groups/<group>`.
+ * The report does not say whether that group is a standard, a `local`
+ * group or a results group, so each is named the same way. A rule a Board
+ * report holds keeps its short name in every row.
+ */
+export function memberName(row: Row, naming: Naming | null): string {
+  const short = shortName(row.id);
+  const folder = row.id
+    .split("/")
+    .filter((part) => part !== "")
+    .at(-2);
+  if (naming === null || folder === undefined) return short;
+  if (!writtenByTrew(row, naming.repositories)) return short;
+  const own = row.groups.find((each) => shortName(each) === folder);
+  return own === undefined || own === naming.group ? short : `${folder} ${short}`;
+}
+
 /**
  * Returns what one member measured in one repository, or null when it
  * measured nothing to show: a version rule's pinned version after the rule's
- * short name, a budget's use against its limit, a suite's run age, a failing
- * v3 rule's caption, or "unreadable" after the short name of a rule whose
- * result cannot be read. `named` puts the short name before a budget's
- * value, for a cell that lists several.
+ * name, a budget's use against its limit, a suite's run age, a failing v3
+ * rule's caption, or "unreadable" after the name of a rule whose result
+ * cannot be read. `named` puts the name before a budget's value, for a cell
+ * that lists several. The name is the member's name in a joined row named
+ * as `naming` says, or its short name when `naming` is null.
  */
-export function memberValue(row: Row, cell: Cell, named: boolean): CellValue | null {
-  const short = shortName(row.id);
+export function memberValue(
+  row: Row,
+  cell: Cell,
+  named: boolean,
+  naming: Naming | null = null,
+): CellValue | null {
+  const short = memberName(row, naming);
   const bad = cell.state === "failing";
   if (cell.state === "absent") return null;
   if (row.section === "suite") return { text: runCaption(cell.run, cell.age_s), bad: false };
@@ -76,25 +128,56 @@ function closeness(row: Row, cell: Cell): number {
   return facts.used / facts.max;
 }
 
+/** The start of a suite's path, which no rule's path shares. */
+const SUITES = "/suites/";
+
 /**
- * Returns the line under a joined row's title: how many rules it stands for
- * and their short names, such as "4 rules · agents-md, readme, docs-tree,
- * handoff". The version-file rules are counted in one entry after the other
+ * Returns the line under a joined row's title: how many rules and suites it
+ * stands for and their names, such as "4 rules · agents-md, readme, docs-tree,
+ * handoff", each as `memberName` names it from `members`, the document's
+ * rows of its members, and `repositories`, the page's columns; a member
+ * with no row keeps its short name. The version-file rules are counted in one entry after the other
  * names, as "7 rules · go, node, python, ruby, rust, 2 version files" (artboard
  * 66). Past four entries, or six when one counts version files, it shows
  * three and "…"; members that share one short name, such as a rule each
  * repository keeps under its own folder, are named once, "in each repository".
+ * Suites are counted after the rules and named after them, the suites of one
+ * pattern once as "<repo>-review" over `repositories`, as artboard 76 does.
  */
-export function membersLine(joined: JoinedRow): string {
-  const names = [...new Set(joined.members.map(shortName))];
-  const count = counted(joined.members.length, "rule");
-  if (names.length === 1 && joined.members.length > 1) {
+export function membersLine(
+  joined: JoinedRow,
+  members: readonly Row[],
+  repositories: readonly RepositoryColumn[],
+): string {
+  const naming = { group: joined.group, repositories };
+  const name = (id: string): string => {
+    const row = members.find((each) => each.id === id);
+    return row === undefined ? shortName(id) : memberName(row, naming);
+  };
+  const rules = joined.members.filter((id) => !id.startsWith(SUITES));
+  const suites = joined.members.filter((id) => id.startsWith(SUITES));
+  const names = [...new Set(rules.map(name))];
+  const shortNames = repositories.map((column) => shortName(column.name));
+  const suiteNames = [
+    ...new Set(
+      suites.map((id) => {
+        const pattern = suitePattern(id, shortNames);
+        return pattern === null ? shortName(id) : `<repo>-${pattern}`;
+      }),
+    ),
+  ];
+  const count = [
+    ...(rules.length === 0 ? [] : [counted(rules.length, "rule")]),
+    ...(suites.length === 0 ? [] : [counted(suites.length, "suite")]),
+  ].join(", ");
+  if (suites.length === 0 && names.length === 1 && joined.members.length > 1) {
     return `${count} · ${names[0]} in each repository`;
   }
   const files = names.filter((name) => name.endsWith(VERSION_FILE)).length;
   const entries = [
     ...names.filter((name) => !name.endsWith(VERSION_FILE)),
     ...(files === 0 ? [] : [counted(files, "version file")]),
+    ...suiteNames,
   ];
   const most = files === 0 ? NAMES_SHOWN : NAMES_SHOWN_FOLDED;
   const shown =
@@ -102,11 +185,33 @@ export function membersLine(joined: JoinedRow): string {
   return `${count} · ${shown}`;
 }
 
-/** The members of a joined row, as the document's rows, by path. */
+/** The members of a joined row, its imposed rules and its suites, as the document's rows, by path. */
 export function memberRows(document: ComplianceDocument, joined: JoinedRow): Row[] {
   return joined.members.flatMap((id) => {
-    const row = document.rows.find((each) => each.id === id && each.source === "imposed");
+    const row = document.rows.find(
+      (each) => each.id === id && (each.source === "imposed" || each.section === "suite"),
+    );
     return row === undefined ? [] : [row];
+  });
+}
+
+/**
+ * Returns the members of `joined` that do not reach the repository at
+ * `index`, by path, leaving out a suite that reaches another repository:
+ * each repository runs its own suite, so another's is no gap (artboard 77).
+ */
+export function notReaching(
+  document: ComplianceDocument,
+  joined: JoinedRow,
+  index: number,
+): string[] {
+  const reaching = joined.cells[index]?.reaching ?? [];
+  const rows = memberRows(document, joined);
+  return joined.members.filter((id) => {
+    if (reaching.includes(id)) return false;
+    const row = rows.find((each) => each.id === id);
+    const elsewhere = row?.cells.some((cell) => cell.state !== "absent") ?? false;
+    return !(row?.section === "suite" && elsewhere);
   });
 }
 
@@ -153,13 +258,15 @@ function ordered(
     );
 }
 
-/** Returns the cell of `joined` in `column`, the column at `index`. */
+/** Returns the cell of `joined` in `column`, the column at `index` of `repositories`, the page's columns. */
 export function joinedCell(
   joined: JoinedRow,
   members: readonly Row[],
   index: number,
   column: RepositoryColumn,
+  repositories: readonly RepositoryColumn[],
 ): JoinedCellView {
+  const naming = { group: joined.group, repositories };
   const cell = joined.cells[index] ?? {
     repository: column.name,
     state: "absent" as const,
@@ -180,11 +287,11 @@ export function joinedCell(
     wide = values;
   } else {
     const narrow = reaching
-      .map((each) => memberValue(each.row, each.cell, false))
+      .map((each) => memberValue(each.row, each.cell, false, naming))
       .find((value) => value !== null);
     values = narrow === undefined ? [] : [narrow];
     const named = reaching.flatMap((each) => {
-      const value = memberValue(each.row, each.cell, true);
+      const value = memberValue(each.row, each.cell, true, naming);
       return value === null ? [] : [{ value, version: checkKind(each.row.checker) === "version" }];
     });
     const versions = named.filter((each) => each.version).map((each) => each.value);
@@ -212,19 +319,48 @@ export function joinedCell(
   };
 }
 
-/** Returns what checks a joined row's members: their shared checker word, such as "version", or "written". */
+/** The matrix's sections, in the order it draws them. */
+const SECTIONS: readonly Row["section"][] = ["measured", "zero", "suite", "written"];
+
+/**
+ * Returns what checks a joined row's members: their shared checker word,
+ * such as "version", or "written". A row with suites lists the words of
+ * its members in the order of the sections, "suite" for a suite and
+ * "written" for a written rule, such as "suite, written" (artboard 76); a
+ * row of rules whose checkers differ reads "mixed".
+ */
 export function joinedChecker(joined: JoinedRow, members: readonly Row[]): string {
   if (joined.by === "written") return "written";
-  const words = [...new Set(members.map((row) => checkerWord(row.checker, false)))];
-  return words.length === 1 ? (words[0] ?? "") : "mixed";
+  const ordered = [...members].sort(
+    (a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section),
+  );
+  const words = [...new Set(ordered.map((row) => checkerWord(row.checker, false)))];
+  if (!members.some((row) => row.section === "suite")) {
+    return words.length === 1 ? (words[0] ?? "") : "mixed";
+  }
+  // With suites, each section a member draws in names itself, and a
+  // measured or zero member its checker.
+  const kinds = ordered.map((row) =>
+    row.section === "suite" || row.section === "written"
+      ? row.section
+      : checkerWord(row.checker, false),
+  );
+  return [...new Set(kinds)].join(", ");
 }
 
 /**
  * Returns what a member measured in one repository as the group panel says
  * it (artboard 71), such as "AGENTS.md · 256 / 200 words" or
- * "rust-toolchain.toml · 1.100.0", or null for a written or absent cell.
+ * "rust-toolchain.toml · 1.100.0", or for a failing or stale suite the
+ * sentence the Failing or Stale list gives it; null for a written or absent
+ * cell.
  */
 export function memberDetail(row: Row, cell: Cell): string | null {
+  if (row.section === "suite") {
+    // A suite says what the Failing or Stale list says of it (artboard 77).
+    const stale = stalePhrase(row, cell);
+    return stale === null ? failureDetail(row, cell) : phraseText(stale);
+  }
   const facts = cell.facts;
   if (cell.state === "written" || cell.state === "absent" || facts === null) return null;
   switch (checkKind(row.checker)) {

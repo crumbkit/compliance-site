@@ -1,0 +1,62 @@
+# compliance-site's standards, which trew reads to write the report that the
+# `compliance` job in .github/workflows/ci.yml uploads after each push to
+# main. https://github.com/crumbkit/trew/blob/v0.3.0/docs/standards-toml.md
+# describes this file and the indexes.
+#
+# Each `index` is written by trew's scripts/write-index at a later commit of
+# its standard than the map's `standards.commit`, because write-index cannot
+# read the adopted commits, whose rule tables have no Group column. trew
+# takes the rules from the map's bindings and uses the index only for each
+# rule's concern group and version pins. The map's commit moves only with a
+# standards upgrade, which is a change of its own. Every index is written
+# with one crumbkit/standards commit, which the report then names; with two,
+# trew warns and names none.
+schema = "trew/standards/v1"
+repository = "crumbkit/compliance-site"
+set = "crumbkit/standards"
+
+# The Rust standards, for the compliance-site binary.
+[[adopt]]
+file = "rust-standards.toml"
+index = "standards/rust-standards.toml"
+
+# The TypeScript standards, for the page in ui/.
+[[adopt]]
+file = "ui/typescript-standards.toml"
+index = "standards/typescript-standards.toml"
+
+# crumbkit's standard, which comes with the crumbkit crates that
+# compliance-site uses. standards/crumbkit.toml is its index, which trew's
+# scripts/write-index writes from crumbkit's release tag: each rule's
+# concern group and each group's title.
+[[adopt]]
+file = "crumbkit-standards.toml"
+index = "standards/crumbkit.toml"
+
+# The three jobs of .github/workflows/ci.yml that `gate` requires, as one
+# result in the concern group Tests. scripts/compliance-results.sh gives each
+# case its job's result. A job that `gate` starts to require gets a case here,
+# a name in the script's list and a place in the `needs` of `results`.
+[[suite]]
+name = "gates"
+groups = ["testing"]
+cases = ["lane", "contract", "ui"]
+
+# CI's `lane` job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6,
+# KIT-7 and KIT-PROC-1, so scripts/compliance-results.sh gives each of them
+# the `lane` job's result, and the `compliance` job reports with it. No lane
+# checks KIT-1 and KIT-3 in full, so each has a review here: the review of
+# the pull request that adopted crumbkit 0.6.5's standard checked each
+# against compliance-site's code. A row turns stale after 90 days; nothing
+# in compliance-site asks for a new review sooner, so a change to one of
+# these rules or to the code it binds needs one by hand.
+
+[[review]]
+rule = "crumbkit/KIT-1"
+by = "the review report of crumbkit/compliance-site#9"
+on = 2026-12-06
+
+[[review]]
+rule = "crumbkit/KIT-3"
+by = "the review report of crumbkit/compliance-site#9"
+on = 2026-12-06

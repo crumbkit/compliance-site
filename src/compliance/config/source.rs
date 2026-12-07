@@ -46,7 +46,7 @@ pub struct BoardAccess {
     pub program: Option<Program>,
     /// The board a config record is read from.
     pub at: BoardAt,
-    /// The directory flightdeck started in, which a config record's paths
+    /// The directory compliance-site started in, which a config record's paths
     /// are read from; the current directory when `None`.
     pub launch: Option<PathBuf>,
 }
@@ -125,6 +125,7 @@ pub(in crate::compliance) fn problem_error(problem: ConfigProblem) -> Compliance
         message,
     } = problem;
     match kind {
+        ProblemKind::OldSchema { line } => ComplianceError::ConfigOldSchema { line, message },
         ProblemKind::Invalid => ComplianceError::ConfigInvalid { line, message },
         ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot { line, message },
         ProblemKind::GroupUnknown => ComplianceError::GroupUnknown { line, message },
@@ -187,7 +188,7 @@ fn config_record(path: &BoardPath, board: &BoardAccess) -> Result<String, Compli
             return Err(no_config(
                 None,
                 format!(
-                    "flightdeck could not follow board get {} to its end: {error}",
+                    "compliance-site could not follow board get {} to its end: {error}",
                     path.as_str()
                 ),
             ));
@@ -209,7 +210,7 @@ fn config_record(path: &BoardPath, board: &BoardAccess) -> Result<String, Compli
             return Err(no_config(
                 None,
                 format!(
-                    "board get {} printed more than flightdeck reads",
+                    "board get {} printed more than compliance-site reads",
                     path.as_str()
                 ),
             ));
@@ -250,7 +251,7 @@ fn config_record(path: &BoardPath, board: &BoardAccess) -> Result<String, Compli
             no_config(
                 None,
                 format!(
-                    "{} in {shown} holds no text that flightdeck reads",
+                    "{} in {shown} holds no text that compliance-site reads",
                     path.as_str()
                 ),
             )

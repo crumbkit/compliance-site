@@ -4,17 +4,17 @@
 // sortable table of rules and the counts by checker, by when an agent is
 // shown a rule and by kind.
 
-import { boardTag } from "@crumbkit/flightdeck-headless/board";
-import type { RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
-import type { RuleEntry } from "@crumbkit/flightdeck-headless/rules";
-import { shortCommit } from "@crumbkit/flightdeck-headless/words";
+import { boardTag } from "@crumbkit/compliance-headless/board";
+import type { RepositoryColumn } from "@crumbkit/compliance-headless/document";
+import type { RuleEntry } from "@crumbkit/compliance-headless/rules";
+import { commitSource, shortCommit } from "@crumbkit/compliance-headless/words";
 import {
   CHECKER_CHIPS,
   KIND_CHIPS,
   SHOWN_CHIPS,
   STATE_CHIPS,
   useRulesOverview,
-} from "@crumbkit/flightdeck-react/useRulesOverview";
+} from "@crumbkit/compliance-react/useRulesOverview";
 import { counted } from "@crumbkit/ui/a11y";
 import type { PressedButtonProps } from "@crumbkit/ui/react";
 import { useId, useMemo, useRef } from "react";
@@ -128,12 +128,18 @@ export function RulesPage({ document, search, navigate }: PageProps) {
               <>
                 {" "}
                 at <span className="cs-mono">{shortCommit(imposed.commit)}</span>
+                {commitSource(imposed)}
               </>
             )}
             . Each repository's own main run publishes its report, and this page shows the newest
             one at the snapshot.
           </span>
         </div>
+        {view.commitNotes.map((note) => (
+          <div className="cs-row" key={note}>
+            <span className="cs-cap">{note}</span>
+          </div>
+        ))}
       </div>
 
       <div className="cs-tiles">
@@ -368,7 +374,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
       <div className="cs-cap">
         Read from the newest report of each repository that the build's config names. Each report is
         the output of <span className="cs-mono">board rules report</span> in that repository's main
-        run. Flightdeck stores nothing.
+        run.
       </div>
     </>
   );

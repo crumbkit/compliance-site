@@ -43,7 +43,7 @@ clap = { version = "4.6.7", default-features = false, features = [
 # list`, `schemas show` and the `completion` commands. The `derive` feature
 # writes the `Failure` impls, and the `complete` feature answers a shell's
 # completion request.
-crumbkit = { version = "0.6.0", default-features = false, features = ["derive", "complete"] }
+crumbkit = { version = "0.6.5", default-features = false, features = ["derive", "complete"] }
 # starmap's `derive` feature reads the variables that starmap.toml declares
 # into the struct in src/environment.rs, which embeds the file.
 starmap = { version = "0.4.2", default-features = false, features = ["derive"] }
@@ -61,7 +61,7 @@ serde_json = { version = "1.0.151", default-features = false, features = ["std"]
 # jiff reads the `generated` time of each rules report, and the build writes
 # `built_at` with it. crumbkit already depends on it with these features.
 jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
-# toml reads the flightdeck/compliance-config/v1 file, with the span of each
+# toml reads the compliance-site/config/v1 file, with the span of each
 # value so a refusal names its line.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # serde_path_to_error names the field, such as `rules[0].result`, that makes
@@ -77,7 +77,7 @@ tempfile = { version = "3.27.0", default-features = false }
 # crumbkit-process runs gh and Board: it starts the child in a process group
 # of its own on Unix or a job object on Windows, reads its output within
 # limits and a deadline, stops it, and reaps it.
-crumbkit-process = { version = "0.6.0", default-features = false }
+crumbkit-process = { version = "0.6.5", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # rustix reads the machine's name with `uname` through its `system`
@@ -85,12 +85,15 @@ crumbkit-process = { version = "0.6.0", default-features = false }
 rustix = { version = "1.1.6", default-features = false, features = ["std", "system"] }
 
 [dev-dependencies]
+# crumbkit-test holds the command tree, help, failure codes, recoveries,
+# twins and documents to crumbkit's conventions (KIT-6).
+crumbkit-test = { version = "0.6.5", default-features = false }
 # starmap-test checks that the struct in src/environment.rs reads exactly
 # the variables that starmap.toml declares.
 starmap-test = { version = "0.4.2", default-features = false }
 # The schema tests validate real documents against the checked-in JSON
 # Schemas, which use draft 2020-12.
-jsonschema = { version = "0.61.2", default-features = false }
+jsonschema = { version = "0.63.2", default-features = false }
 
 [workspace]
 resolver = "3"

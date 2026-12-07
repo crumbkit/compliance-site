@@ -5,7 +5,10 @@ import { sampleDocument } from "../../../tests/fixtures/compliance/sample.ts";
 import { KEPT, NOT_KEPT, useStoredView, viewAddress } from "./stored.ts";
 
 /** The stored view's key for the sample's imposed set. */
-const KEY = "flightdeck.compliance.view.platform-standard";
+const KEY = "compliance-site.view.platform-standard";
+
+/** The key compliance-site 0.1.0 kept that view under. */
+const OLD_KEY = "flightdeck.compliance.view.platform-standard";
 
 /** Stores `removed` and `hidden` as the reader's view, as an earlier visit would. */
 function store(removed: readonly string[], hidden: readonly string[] = []) {
@@ -142,6 +145,56 @@ describe("the view in the page's address", () => {
     store(["web-portal"]);
     const { hook } = render("?removed=gone%2Frepo,payments-api");
     expect(hook.result.current.removed).toEqual(["payments-api"]);
+  });
+});
+
+describe("a view under the old key when the address already names a view", () => {
+  const OLD_VIEW = JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] });
+
+  it("does not come back at the bare address after reset", () => {
+    window.localStorage.setItem(OLD_KEY, OLD_VIEW);
+    const first = render("?removed=web-portal").hook;
+    act(() => first.result.current.reset());
+    first.unmount();
+    const second = render().hook;
+    expect(second.result.current.removed).toEqual([]);
+    expect(window.localStorage.getItem(OLD_KEY)).toBeNull();
+  });
+
+  it("is kept at the bare address without a reset", () => {
+    window.localStorage.setItem(OLD_KEY, OLD_VIEW);
+    const first = render("?removed=web-portal").hook;
+    first.unmount();
+    const second = render().hook;
+    expect(second.result.current.removed).toEqual(["web-portal"]);
+    expect(window.localStorage.getItem(OLD_KEY)).toBeNull();
+  });
+
+  it("is kept without a reset when the address names only a repository the config does not list", () => {
+    window.localStorage.setItem(OLD_KEY, OLD_VIEW);
+    const first = render("?removed=gone%2Frepo").hook;
+    expect(first.result.current.removed).toEqual([]);
+    first.unmount();
+    const second = render().hook;
+    expect(second.result.current.removed).toEqual(["web-portal"]);
+  });
+});
+
+describe("a view under the old key when the browser refuses the move", () => {
+  it("is kept for a later visit that can move it", () => {
+    window.localStorage.setItem(
+      OLD_KEY,
+      JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] }),
+    );
+    const refusal = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("refused", "QuotaExceededError");
+    });
+    const first = render().hook;
+    expect(first.result.current.removed).toEqual([]);
+    first.unmount();
+    refusal.mockRestore();
+    const second = render().hook;
+    expect(second.result.current.removed).toEqual(["web-portal"]);
   });
 });
 

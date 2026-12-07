@@ -1,22 +1,23 @@
 //! The reader of Board's `rules/report/v3` documents, which `board rules
 //! report` prints in each repository's CI run. v3 gives pattern, tree,
 //! exists and contains rules results of their own, with the findings each
-//! kind lists ([`facts`]). Until the owner's board runs Board 0.1.10, the
-//! first release that writes v3, the reader also reads the
-//! `rules/report/v2` that Board 0.1.9 and earlier write ([`v2`]), into the
-//! same types with v3's lists empty. A `rules/report/v1` report is refused
-//! as [`Unread::Older`], whose message names Board 0.1.10; any other `$type`
-//! is an invalid report.
+//! kind lists ([`facts`]). Board 0.1.10 is the first release that writes
+//! v3. A `rules/report/v1` or `rules/report/v2` report, which earlier
+//! Boards write, is refused as [`Unread::Older`], whose message names Board
+//! 0.1.10; any other `$type` is an invalid report.
 //!
 //! The types copy only the fields the build uses. A field of the wrong type
 //! fails the report, and [`read`] names the field's path. A rule's `result`
 //! that v3 does not list, which a later Board may add in place, reads as
-//! unknown and never fails the report. Two lists come from Board's contains
-//! checker, a rule's `lacking` and the `lacking` counts, which a Board on
-//! main before that checker leaves out; they read as empty and 0.
+//! unknown and never fails the report. A rule's `lacking` list and the
+//! `lacking` counts come from Board's contains checker, and a Board before
+//! that checker leaves them out; they then read as null, so the document
+//! says that no expression was checked.
+//!
+//! A suite's `groups` and a group's `suites` make the suite a member of
+//! each group it names.
 
 pub(crate) mod facts;
-mod v2;
 
 use std::io::Read as _;
 use std::path::Path;
@@ -34,14 +35,9 @@ use self::facts::{CountsRead, Found, OmittedRead};
 /// The `$type` a report holds.
 pub(crate) const REPORT_TYPE: &str = "rules/report/v3";
 
-/// The `$type` of the reports that Board 0.1.9 and earlier write, which the
-/// build reads beside [`REPORT_TYPE`] until the owner's board runs Board
-/// 0.1.10.
-const V2_TYPE: &str = "rules/report/v2";
-
-/// The `$type`s of the reports that Board 0.1.2 and earlier wrote, which
+/// The `$type`s of the reports that Board 0.1.9 and earlier wrote, which
 /// the build refuses as older reports.
-const OLDER_TYPES: [&str; 1] = ["rules/report/v1"];
+const OLDER_TYPES: [&str; 2] = ["rules/report/v1", "rules/report/v2"];
 
 /// The first Board release that writes [`REPORT_TYPE`].
 pub(crate) const FIRST_V3_BOARD: &str = "0.1.10";
@@ -50,11 +46,9 @@ pub(crate) const FIRST_V3_BOARD: &str = "0.1.10";
 /// cut at 20 items, so a real one is far smaller.
 const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
 
-/// One repository's `rules/report/v3` document, or a `rules/report/v2` one
-/// read into the same types. The v2 reader reads its own rows as `R` and
-/// `G` and then turns them into v3's.
+/// One repository's `rules/report/v3` document.
 #[derive(Clone, Debug, Deserialize)]
-pub(crate) struct Report<R = RuleRow, G = GroupRow> {
+pub(crate) struct Report {
     /// When `board rules report` ran.
     pub(crate) generated: jiff::Timestamp,
     /// The repository the report measured.
@@ -66,9 +60,9 @@ pub(crate) struct Report<R = RuleRow, G = GroupRow> {
     /// The imposed rule set.
     pub(crate) imposed: ImposedRead,
     /// Each rule that reaches the repository.
-    pub(crate) rules: Vec<R>,
+    pub(crate) rules: Vec<RuleRow>,
     /// Each group and the state its members roll up to.
-    pub(crate) groups: Vec<G>,
+    pub(crate) groups: Vec<GroupRow>,
     /// Each compliance suite that names the repository.
     pub(crate) suites: Vec<SuiteRow>,
     /// Where the repository's own rules differ from the imposed set.
@@ -182,34 +176,20 @@ pub(crate) struct RuleRow {
     pub(crate) broken_links: Vec<BrokenLink>,
     /// The repository, when an exists or contains rule found no file there.
     pub(crate) missing: Vec<String>,
-    /// Each expression of a contains rule that its files lack; empty from a
-    /// Board on main before the contains checker.
+    /// Each expression of a contains rule that its files lack; `None` when a
+    /// Board before the contains checker left the list out.
     #[serde(default)]
-    pub(crate) lacking: Vec<Lack>,
+    pub(crate) lacking: Option<Vec<Lack>>,
     /// How many items each list left out.
     pub(crate) omitted: OmittedRead,
     /// What a zero rule's suite's latest run reported, or null.
     pub(crate) zero: Option<ZeroRead>,
-    /// The version of the report the row came from, which decides whether a
-    /// pattern rule is measured: v2 measures none.
-    #[serde(skip)]
-    pub(crate) version: Version,
-}
-
-/// The version of the report a row came from.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Version {
-    /// `rules/report/v2`, from Board 0.1.9 or earlier.
-    V2,
-    /// `rules/report/v3`.
-    #[default]
-    V3,
 }
 
 impl RuleRow {
     /// Returns the facts a cell copies. A finding keeps its text only when
     /// the rule's checker quotes `pattern`. Board's `match-only` hides only
-    /// the expression and still quotes what matched; Flightdeck drops the
+    /// the expression and still quotes what matched; compliance-site drops the
     /// matched text too, as its own policy, so the document never holds it.
     pub(crate) fn facts(&self) -> RuleFacts {
         let quotes = self
@@ -299,6 +279,21 @@ pub(crate) struct GroupRow {
     pub(crate) title: String,
     /// How many of the group's members found each result.
     pub(crate) counts: CountsRead,
+    /// How many of the group's member suites had each outcome in their
+    /// newest qualifying run.
+    pub(crate) suites: SuiteCounts,
+}
+
+/// How many of a group's member suites had each outcome in their newest
+/// qualifying run, as a report counts them. A group cell copies it as it is.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+pub struct SuiteCounts {
+    /// Suites whose newest run passed.
+    pub pass: u64,
+    /// Suites whose newest run failed.
+    pub fail: u64,
+    /// Suites with no qualifying run, or whose `runs.latest` refused.
+    pub no_run: u64,
 }
 
 /// One compliance suite that names the repository.
@@ -312,6 +307,9 @@ pub(crate) struct SuiteRow {
     pub(crate) run: Option<SuiteRun>,
     /// Why `runs.latest` refused, or null.
     pub(crate) code: Option<String>,
+    /// The paths of the groups whose member patterns match the suite, as
+    /// Board sorts them.
+    pub(crate) groups: Vec<String>,
 }
 
 /// A suite's newest qualifying run. A cell copies it as it is.
@@ -384,8 +382,8 @@ pub struct Refused {
 pub(crate) enum Unread {
     /// No file is at the report's path.
     Missing,
-    /// The file is a `rules/report/v1` report, which Board 0.1.2 and
-    /// earlier wrote.
+    /// The file is a `rules/report/v1` or `rules/report/v2` report, which
+    /// Board 0.1.9 and earlier wrote.
     Older {
         /// The report's `$type`, such as `rules/report/v2`.
         found: String,
@@ -481,7 +479,6 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
     })?;
     match head.kind.as_ref().and_then(serde_json::Value::as_str) {
         Some(REPORT_TYPE) => body(bytes),
-        Some(V2_TYPE) => body(bytes).map(v2::into_v3),
         Some(kind) if OLDER_TYPES.contains(&kind) => Err(Unread::Older {
             found: kind.to_owned(),
             board_version: head
@@ -494,7 +491,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
         _ => Err(Unread::Invalid {
             field: Some("$type".to_owned()),
             message: format!(
-                "$type is {}, and flightdeck reads {V2_TYPE} or {REPORT_TYPE}",
+                "$type is {}, and compliance-site reads {REPORT_TYPE}",
                 head.kind
                     .map_or_else(|| "missing".to_owned(), |kind| kind.to_string())
             ),
@@ -516,14 +513,14 @@ fn body<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Unread> {
 }
 
 /// Returns the message of a column whose report is `found` from Board
-/// `board_version`, which names the versions the build reads, a Board that
-/// writes each, and asks for a Board that writes one of them.
+/// `board_version`, which names the version the build reads, the first
+/// Board that writes it, and asks for a Board that writes it.
 pub(crate) fn older_message(found: &str, board_version: Option<&str>) -> String {
     let from = board_version.map_or_else(
         || "a Board that names no version".to_owned(),
         |version| format!("Board {version}"),
     );
     format!(
-        "the report is {found} from {from}, and flightdeck reads {V2_TYPE} or {REPORT_TYPE}; Board 0.1.9 writes {V2_TYPE}, and Board {FIRST_V3_BOARD} is the first release to write {REPORT_TYPE}; run a Board that writes {V2_TYPE} or {REPORT_TYPE} where the report is made"
+        "the report is {found} from {from}, and compliance-site reads {REPORT_TYPE}; Board {FIRST_V3_BOARD} is the first release to write {REPORT_TYPE}; run a Board that writes {REPORT_TYPE} where the report is made"
     )
 }

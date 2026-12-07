@@ -4,10 +4,10 @@
 import type { CellState, Checker, ReportState } from "./document.ts";
 
 /** The code of a column whose repository has no report file. */
-export const NO_REPORT = "flightdeck::compliance::no_report";
+export const NO_REPORT = "compliance-site::compliance::no_report";
 
 /** The code of a column whose report file is not a report the build reads. */
-export const INVALID_REPORT = "flightdeck::compliance::invalid_report";
+export const INVALID_REPORT = "compliance-site::compliance::invalid_report";
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -100,6 +100,21 @@ export function dayClock(iso: string): string {
   return `${at.getUTCDate()} ${month} ${hours}:${minutes}`;
 }
 
+/**
+ * Returns the words after the imposed set's commit that say where it came
+ * from: ", the rules commit of the newest report" when the newest report
+ * named it (artboard 75), and nothing when `--rules-commit` did or there is
+ * no commit.
+ */
+export function commitSource(imposed: {
+  readonly commit: string | null;
+  readonly commit_from: "flag" | "newest_report" | null;
+}): string {
+  return imposed.commit !== null && imposed.commit_from === "newest_report"
+    ? ", the rules commit of the newest report"
+    : "";
+}
+
 /** Returns a commit's first seven characters, as Git abbreviates it. */
 export function shortCommit(sha: string): string {
   return sha.slice(0, 7);
@@ -109,6 +124,17 @@ export function shortCommit(sha: string): string {
 export function shortName(path: string): string {
   const parts = path.split("/").filter((part) => part !== "");
   return parts.at(-1) ?? path;
+}
+
+/** Returns the part of a suite's path after a repository's short name, such as "rust-standard", or null for a path of no repository's suite. */
+export function suitePattern(id: string, shortNames: readonly string[]): string | null {
+  const name = id.startsWith("/suites/") ? id.slice("/suites/".length) : null;
+  if (name === null) return null;
+  // The longest name first, so `api-gateway-review` is api-gateway's and not api's.
+  const owner = [...shortNames]
+    .sort((a, b) => b.length - a.length)
+    .find((short) => name.startsWith(`${short}-`));
+  return owner === undefined ? null : name.slice(owner.length + 1);
 }
 
 /**

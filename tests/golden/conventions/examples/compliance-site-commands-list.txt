@@ -1,0 +1,16 @@
+PATH                                   ABOUT
+compliance-site                        Build a compliance page from the rules reports of many repositories
+compliance-site build                  Join each repository's rules report into one compliance document
+compliance-site fetch                  Download each repository's newest rules report
+compliance-site commands               Explore compliance-site's commands
+compliance-site commands list          List a branch of compliance-site's commands with their arguments, examples and columns
+compliance-site completion             Set up compliance-site's completion in a shell
+compliance-site completion install     Install compliance-site's completion where the shell loads it
+compliance-site completion check       Check that compliance-site's installed completion file matches this compliance-site
+compliance-site completion print       Print compliance-site's completion registration script for a shell
+compliance-site schemas                Explore the JSON documents that compliance-site prints
+compliance-site schemas list           List the JSON documents that compliance-site prints, with a description of each
+compliance-site schemas show           Print the JSON Schema of each document
+compliance-site self                   Review compliance-site itself
+compliance-site self environment       Explore the environment variables that compliance-site reads
+compliance-site self environment list  List the variables that compliance-site and crumbkit read, with their rules and values

@@ -1,0 +1,53 @@
+{
+  "schema": "compliance-site/opt-outs/v2",
+  "data": [
+    {
+      "rule": "listings/list-pages",
+      "applies_to": "compliance-site self environment list",
+      "reason": "crumbkit-starmap mounts the command with its own arguments, and the list holds the few variables starmap.toml declares and those crumbkit reads, so it never needs a page.",
+      "costs": [
+        "An agent cannot bound the rows that the command prints, so one run can fill its context.",
+        "An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal."
+      ],
+      "budget": null
+    }
+  ],
+  "declarations": [
+    {
+      "declaration": "root-verbs",
+      "applies_to": "compliance-site build, compliance-site fetch",
+      "declares": "Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.",
+      "reason": "compliance-site has one product, the compliance page, so its two verbs act on the reports it names."
+    },
+    {
+      "declaration": "document-name",
+      "applies_to": "compliance-site build",
+      "declares": "The command prints compliance-site/compliance/v1, where its path gives the name build."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "compliance-site build --config compliance.toml --reports reports --built-at 2026-12-03T06:00:00Z",
+      "declares": "The example runs only in a test run that provides reports."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "compliance-site build --config compliance.toml --reports reports --out site --built-at 2026-12-03T06:00:00Z",
+      "declares": "The example runs only in a test run that provides reports."
+    },
+    {
+      "declaration": "document-name",
+      "applies_to": "compliance-site fetch",
+      "declares": "The command prints compliance-site/fetched/v1, where its path gives the name fetch."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "compliance-site fetch --config compliance.toml --reports reports",
+      "declares": "The example runs only in a test run that provides gh."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports",
+      "declares": "The example runs only in a test run that provides board."
+    }
+  ]
+}

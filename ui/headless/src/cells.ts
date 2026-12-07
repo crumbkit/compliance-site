@@ -155,6 +155,10 @@ export function failurePhrase(row: Row, cell: Cell, minimum = true): Phrase | nu
   if (facts === null) return null;
   const found = findingPhrase(row, cell);
   if (found !== null) return found;
+  // A written rule has no checker, so it has no units and no limit to name.
+  if (row.section === "written") {
+    return ["The report marks this written rule as failing and records no measure for it."];
+  }
   switch (cell.result) {
     case "over": {
       const unit = checkerField(row.checker, "unit") ?? "units";

@@ -1,4 +1,4 @@
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

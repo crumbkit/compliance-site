@@ -428,6 +428,17 @@ function staleNames(rules: readonly Row[]): string[] {
   });
 }
 
+/**
+ * Returns what a stale report's item calls its rules: "measured rule" when
+ * every one is measured, "written rule" when every one is written, and
+ * "rule" when it holds both kinds.
+ */
+function ruleKind(rules: readonly Row[]): string {
+  const written = rules.filter((rule) => rule.section === "written").length;
+  if (written === 0) return "measured rule";
+  return written === rules.length ? "written rule" : "rule";
+}
+
 /** Returns the Stale list, oldest first, with a stale report's rules as one item for its repository. */
 function staleItems(document: ComplianceDocument, rows: readonly MatrixRow[]): CheckItem[] {
   const items: { item: CheckItem; age: number }[] = [];
@@ -469,7 +480,7 @@ function staleItems(document: ComplianceDocument, rows: readonly MatrixRow[]): C
       item: {
         key: `report ${column.name}`,
         repositories: [column.name],
-        name: counted(rules.length, "measured rule"),
+        name: counted(rules.length, ruleKind(rules)),
         detail,
         phrase: [detail],
         run: runLabel(column),

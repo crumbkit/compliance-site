@@ -344,20 +344,6 @@ button {
   min-width: 0;
 }
 
-.cs-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--hairline);
-}
-.cs-item:last-child {
-  border-bottom: 0;
-}
-.cs-item > div:first-child {
-  min-width: 0;
-}
 .cs-list {
   gap: 0;
 }
@@ -621,6 +607,22 @@ dl.cs-key dd {
   .cs-key {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* One line of a list card. */
+.cs-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.cs-item:last-child {
+  border-bottom: 0;
+}
+.cs-item > div:first-child {
+  min-width: 0;
 }
 
 /* The grouped matrix and its live controls (artboards 66 to 74): the

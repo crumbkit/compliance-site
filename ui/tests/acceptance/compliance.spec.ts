@@ -30,7 +30,7 @@ const FLARE_POLICY =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
 
 /** Writes the page the binary builds from the repository's fixture reports, and returns its path. */
-function builtByFlightdeck(): string {
+function builtPage(): string {
   const out = mkdtempSync(join(tmpdir(), "compliance-site-"));
   execFileSync(join(repository, "target/debug/compliance-site"), [
     "build",
@@ -86,7 +86,7 @@ for (const [name, engine] of [
     const browser: Browser = await engine.launch();
     try {
       const page = await browser.newPage();
-      const file = pathToFileURL(builtByFlightdeck()).href;
+      const file = pathToFileURL(builtPage()).href;
       const requests = requestsAfterLoad(page);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -146,7 +146,7 @@ async function servedAsShare(page: Page, html: string) {
 test("inside a frame with Flare's policy, the file draws every page with no violation and no request", async ({
   page,
 }) => {
-  const html = readFileSync(builtByFlightdeck(), "utf8");
+  const html = readFileSync(builtPage(), "utf8");
   const { host, share, requests, violations, frame } = await servedAsShare(page, html);
   await expect(frame.getByRole("heading", { level: 1 })).toContainText("checks fail");
   await frame.getByRole("link", { name: "Rules", exact: true }).click();
@@ -611,7 +611,9 @@ test("the board's own page checks the board again with its own command", async (
   await page.goto(`${pathToFileURL(boardSample).href}#/repositories/${BOARD_COLUMN}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("pre.cs-code")).toHaveText("board rules report --path /");
-  await expect(page.locator("pre.cs-code + .cs-cap")).toContainText("flightdeck compliance fetch");
+  await expect(page.locator("pre.cs-code + .cs-cap")).toContainText(
+    "compliance-site fetch and compliance-site build",
+  );
   await page.goto(`${pathToFileURL(boardSample).href}#/repositories/data-pipeline`);
   await expect(page.locator("pre.cs-code")).toHaveText(
     "board rules report --path /repos/data-pipeline",

@@ -1,0 +1,38 @@
+Build a compliance page from the rules reports of many repositories
+
+Usage: compliance-site [OPTIONS] <COMMAND>
+
+Verbs
+  build       Join each repository's rules report into one compliance document
+  fetch       Download each repository's newest rules report
+
+Commands
+  commands    Explore compliance-site's commands
+  completion  Set up compliance-site's completion in a shell
+  schemas     Explore the JSON documents that compliance-site prints
+  self        Review compliance-site itself
+
+Options:
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Topics: exit-codes. `compliance-site help <TOPIC>` prints one.
+Next: compliance-site <COMMAND> -h

@@ -6,9 +6,9 @@
 //
 // Usage: node consumer.ts <compliance.json>
 import { readFile } from "node:fs/promises";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import { type ComplianceSource, readDocument } from "@crumbkit/flightdeck-headless/source";
-import { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import { type ComplianceSource, readDocument } from "@crumbkit/compliance-headless/source";
+import { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 

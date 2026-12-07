@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import { memberDetail, membersLine } from "./joined.ts";
+import type { ComplianceDocument } from "./document.ts";
+import { memberDetail, membersLine, notReaching } from "./joined.ts";
 import { matrixRows } from "./matrix.ts";
-import { fixtureDocument, withJoined, withStaleReport } from "./testDocuments.ts";
+import {
+  fixtureDocument,
+  withJoined,
+  withLocalMember,
+  withStaleReport,
+  withStandardMember,
+  withSuiteWithoutRun,
+  withTrewColumns,
+} from "./testDocuments.ts";
 
 const RUST = { group: "/rules/groups/rust", title: "Rust", by: "one_row" } as const;
 const SERVER = { group: "/rules/groups/server", title: "Server", by: "written" } as const;
@@ -49,6 +58,106 @@ describe("a group the config draws as one row (artboard 66)", () => {
     const names = view.failing.items.map((item) => item.rule);
     expect(names).toContain("/rules/rust/file-size");
     expect(names).toContain("/rules/toolchains/rust");
+  });
+});
+
+describe("a joined row whose member comes from another standard", () => {
+  const RUST_STANDARDS = {
+    group: "/rules/groups/rust-standards",
+    title: "rust-standards",
+    by: "one_row",
+  } as const;
+  const LANGUAGE_VERSION = {
+    group: "/rules/groups/toolchains",
+    title: "Language version",
+    by: "one_row",
+  } as const;
+  const trew = withTrewColumns(null, withStandardMember());
+
+  /** Returns the matrix row of `group` in `document`. */
+  function joinedOf(document: ReturnType<typeof fixtureDocument>, group: string) {
+    return matrixRows(document).find((row) => row.key === `joined ${group}`);
+  }
+
+  it("names a member whose own group is not the row's by its standard and id, in trew's columns", () => {
+    const rust = joinedOf(withJoined([RUST], trew), RUST.group);
+    expect(rust?.ids).toBe("5 rules · rust-standards BASE-26, docs, file-size, …");
+  });
+
+  it("names so a trew member of the language-version row", () => {
+    const document = withTrewColumns(null, withStandardMember(LANGUAGE_VERSION.group));
+    const row = joinedOf(withJoined([LANGUAGE_VERSION], document), LANGUAGE_VERSION.group);
+    expect(row?.ids).toBe("1 rule · rust-standards BASE-26");
+    expect(row?.cells[0]?.wide).toContainEqual({
+      text: "rust-standards BASE-26 1.100.0",
+      bad: false,
+    });
+  });
+
+  it("keeps the short name of the same member in Board's columns", () => {
+    const document = withStandardMember(LANGUAGE_VERSION.group);
+    const row = joinedOf(withJoined([LANGUAGE_VERSION], document), LANGUAGE_VERSION.group);
+    expect(row?.ids).toBe("1 rule · BASE-26");
+    expect(row?.cells[0]?.wide).toContainEqual({ text: "BASE-26 1.100.0", bad: false });
+  });
+
+  it("keeps the short name of a member that reaches both a Board column and a trew column", () => {
+    const document = withTrewColumns(["owner/api"], withStandardMember());
+    const rust = joinedOf(withJoined([RUST], document), RUST.group);
+    expect(rust?.ids).toBe("5 rules · BASE-26, docs, file-size, …");
+  });
+
+  it("names it so before its pinned version under a cell", () => {
+    const rust = joinedOf(withJoined([RUST], trew), RUST.group);
+    expect(rust?.cells[1]?.wide).toContainEqual({
+      text: "rust-standards BASE-26 1.90.0",
+      bad: true,
+    });
+    expect(rust?.cells[0]?.wide).toContainEqual({
+      text: "rust-standards BASE-26 1.100.0",
+      bad: false,
+    });
+  });
+
+  it("keeps the short name of a member in the row's own group", () => {
+    const standard = joinedOf(withJoined([RUST_STANDARDS], trew), RUST_STANDARDS.group);
+    expect(standard?.ids).toBe("1 rule · BASE-26");
+    expect(standard?.cells[0]?.wide).toContainEqual({ text: "BASE-26 1.100.0", bad: false });
+  });
+
+  it("keeps the short name of a member whose folder names none of its groups, as Board writes them", () => {
+    const rust = joinedOf(withJoined([RUST]), RUST.group);
+    expect(rust?.ids).toBe("5 rules · docs, file-size, no-serve-all, …");
+    expect(rust?.cells[0]?.wide).toContainEqual({ text: "rust 1.100.0", bad: false });
+  });
+
+  it("keeps the short name of a Board rule whose folder names one of its two groups", () => {
+    expect(joinedOf(withJoined([SERVER]), SERVER.group)?.ids).toBe(
+      "2 rules · v1-signer-owed, server",
+    );
+    const all = { ...SERVER, by: "one_row" } as const;
+    expect(joinedOf(withJoined([all]), SERVER.group)?.ids).toBe(
+      "3 rules · v1-signer, v1-signer-owed, server",
+    );
+  });
+
+  it("names a trew rule whose folder names one of its two groups by that folder in the other group's row", () => {
+    expect(joinedOf(withJoined([SERVER], withTrewColumns()), SERVER.group)?.ids).toBe(
+      "2 rules · v1-signer-owed, rust server",
+    );
+  });
+
+  it("names a trew local rule in a concern group by its local group too, as it cannot tell local from a standard", () => {
+    const document = withTrewColumns(null, withLocalMember());
+    expect(joinedOf(withJoined([RUST], document), RUST.group)?.ids).toBe(
+      "5 rules · local docs-tree, file-size, no-serve-all, …",
+    );
+  });
+
+  it("keeps the short name of the same local rule in Board's columns", () => {
+    expect(joinedOf(withJoined([RUST], withLocalMember()), RUST.group)?.ids).toBe(
+      "5 rules · docs-tree, file-size, no-serve-all, …",
+    );
   });
 });
 
@@ -141,14 +250,18 @@ describe("the headline of a grouped page (artboards 66 and 69)", () => {
 describe("the line under a joined row's title (artboard 66)", () => {
   /** Returns the line of a one-row group of `members`. */
   function lineOf(members: readonly string[]): string {
-    return membersLine({
-      group: "/rules/groups/toolchain",
-      title: "Toolchains",
-      by: "one_row",
-      section: "measured",
-      members: [...members],
-      cells: [],
-    });
+    return membersLine(
+      {
+        group: "/rules/groups/toolchain",
+        title: "Toolchains",
+        by: "one_row",
+        section: "measured",
+        members: [...members],
+        cells: [],
+      },
+      [],
+      [],
+    );
   }
 
   it("names the language rules and counts the version-file rules", () => {
@@ -177,5 +290,117 @@ describe("the line under a joined row's title (artboard 66)", () => {
     expect(lineOf(ids.map((id) => `/rules/standards/${id}`))).toBe(
       "5 rules · module-lines, rust-7, rust-10, …",
     );
+  });
+});
+
+const TESTS = { group: "/rules/groups/tests", title: "Tests and reviews", by: "one_row" } as const;
+
+/** The members the tests group holds: a written rule that reaches every repository, one that reaches owner/app alone, and both suites. */
+const TESTS_MEMBERS = [
+  "/rules/privacy/customer-names",
+  "/rules/payments/v1-signer-owed",
+  "/suites/api-rust-standard",
+  "/suites/app-rust-standard",
+];
+
+/** Returns `document` with the tests group's members in it, as a report's suites[].groups and rules[].groups name them. */
+function withTestsGroup(document: ComplianceDocument = fixtureDocument()): ComplianceDocument {
+  return {
+    ...document,
+    rows: document.rows.map((row) =>
+      TESTS_MEMBERS.includes(row.id) && row.source !== "repository"
+        ? { ...row, groups: [...row.groups, TESTS.group] }
+        : row,
+    ),
+  };
+}
+
+describe("a group with suites drawn as one row (artboard 76)", () => {
+  const document = withJoined([TESTS], withTestsGroup());
+  const rows = matrixRows(document);
+  const tests = rows.find((row) => row.key === "joined /rules/groups/tests");
+
+  it("draws in the suites section, its first member's", () => {
+    expect(tests?.section).toBe("suite");
+  });
+
+  it("draws each member suite only in its row", () => {
+    expect(rows.map((row) => row.key)).not.toContain("/suites/<repo>-rust-standard");
+    expect(rows.filter((row) => row.section === "suite").map((row) => row.key)).toEqual([
+      "joined /rules/groups/tests",
+    ]);
+  });
+
+  it("counts its rules and its suites, naming the suites by their pattern", () => {
+    expect(tests?.ids).toBe(
+      "2 rules, 2 suites · v1-signer-owed, customer-names, <repo>-rust-standard",
+    );
+  });
+
+  it("names the kinds its members check, in the order of the sections", () => {
+    expect(tests?.checker).toBe("suite, written");
+  });
+
+  it("shows the age of the suite that decides a cell under its chip", () => {
+    expect([tests?.cells[0]?.word, tests?.cells[0]?.values]).toEqual([
+      "current",
+      [{ text: "3 d · +1", bad: false }],
+    ]);
+    expect([tests?.cells[1]?.word, tests?.cells[1]?.values]).toEqual([
+      "failing",
+      [{ text: "1 d · +1", bad: false }],
+    ]);
+  });
+
+  it("shows no run under a cell that a suite with no run decides", () => {
+    const stale = withJoined(
+      [TESTS],
+      withTestsGroup(withSuiteWithoutRun("/suites/app-rust-standard", "owner/app")),
+    );
+    const row = matrixRows(stale).find((each) => each.key === "joined /rules/groups/tests");
+    expect([row?.cells[0]?.word, row?.cells[0]?.values]).toEqual([
+      "stale",
+      [{ text: "no run", bad: false }],
+    ]);
+  });
+
+  it("counts the written rules alone in a cell no suite reaches", () => {
+    expect(tests?.cells[2]?.word).toBe("1 written");
+  });
+});
+
+describe("the group panel's suite members (artboard 77)", () => {
+  const document = withJoined([TESTS], withTestsGroup());
+  const joined = document.joined?.[0];
+  const suite = (id: string) => document.rows.find((row) => row.id === id);
+
+  it("gives a failing suite the sentence the Failing list gives it", () => {
+    const api = suite("/suites/api-rust-standard");
+    const cell = api?.cells[1];
+    expect(api === undefined || cell === undefined ? null : memberDetail(api, cell)).toBe(
+      "The run at 0b96f10, 1 day ago, failed 1 case: RUST-7.",
+    );
+  });
+
+  it("gives a suite with no run the sentence the Stale list gives it", () => {
+    const stale = withSuiteWithoutRun("/suites/app-rust-standard", "owner/app");
+    const app = stale.rows.find((row) => row.id === "/suites/app-rust-standard");
+    const cell = app?.cells[0];
+    expect(app === undefined || cell === undefined ? null : memberDetail(app, cell)).toBe(
+      "The suite /suites/app-rust-standard has no clean full run yet.",
+    );
+  });
+
+  it("leaves another repository's suite out of the members that do not reach a repository", () => {
+    expect(joined === undefined ? null : notReaching(document, joined, 0)).toEqual([]);
+  });
+
+  it("still names a rule member that does not reach a repository", () => {
+    expect(joined === undefined ? null : notReaching(document, joined, 1)).toEqual([
+      "/rules/payments/v1-signer-owed",
+    ]);
+    expect(joined === undefined ? null : notReaching(document, joined, 2)).toEqual([
+      "/rules/payments/v1-signer-owed",
+    ]);
   });
 });

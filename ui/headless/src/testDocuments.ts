@@ -144,7 +144,7 @@ export function withSuiteWithoutRun(suite: string, repository: string): Complian
 export function withInvalidReport(repository: string, field: string): ComplianceDocument {
   const document = fixtureDocument();
   const index = document.repositories.findIndex((column) => column.name === repository);
-  const code = "flightdeck::compliance::invalid_report";
+  const code = "compliance-site::compliance::invalid_report";
   const repositories = document.repositories.map((column, at) =>
     at === index
       ? {
@@ -309,7 +309,7 @@ export function withSupersededReport(
   document: ComplianceDocument = fixtureDocument(),
 ): ComplianceDocument {
   const index = document.repositories.findIndex((column) => column.name === name);
-  const code = "flightdeck::compliance::no_report";
+  const code = "compliance-site::compliance::no_report";
   const repositories = document.repositories.map((column, at) =>
     at === index
       ? {
@@ -350,6 +350,67 @@ export function withSupersededReport(
   return recount({ ...document, repositories, rows });
 }
 
+/**
+ * Returns `document`, the fixture by default, with the Rust toolchain rule
+ * written as a standard's rule, as trew writes an adopted rule that also
+ * joins a concern group: `/rules/rust-standards/BASE-26`, in its own group
+ * `/rules/groups/rust-standards` and in `concern`, `/rules/groups/rust` by
+ * default.
+ */
+export function withStandardMember(
+  concern = "/rules/groups/rust",
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const rows = document.rows.map((row) =>
+    row.id === "/rules/toolchains/rust"
+      ? {
+          ...row,
+          id: "/rules/rust-standards/BASE-26",
+          groups: ["/rules/groups/rust-standards", concern],
+        }
+      : row,
+  );
+  return { ...document, rows };
+}
+
+/**
+ * Returns `document`, the fixture by default, with the Rust docs rule
+ * written as trew writes a local rule that also joins a concern group:
+ * `/rules/local/docs-tree`, in its own group `/rules/groups/local` and in
+ * `/rules/groups/rust`.
+ */
+export function withLocalMember(
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const rows = document.rows.map((row) =>
+    row.id === "/rules/rust/docs" && row.source === "imposed"
+      ? {
+          ...row,
+          id: "/rules/local/docs-tree",
+          groups: ["/rules/groups/local", "/rules/groups/rust"],
+        }
+      : row,
+  );
+  return { ...document, rows };
+}
+
+/**
+ * Returns `document`, the fixture by default, with the columns in `names`
+ * read from reports trew wrote, as their `board_version` says; every column
+ * that names a program when `names` is null.
+ */
+export function withTrewColumns(
+  names: readonly string[] | null = null,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const repositories = document.repositories.map((column) =>
+    column.board_version !== null && (names === null || names.includes(column.name))
+      ? { ...column, board_version: "trew 0.1.0" }
+      : column,
+  );
+  return { ...document, repositories };
+}
+
 /** One group to join as the build joins it: its path, its title and how it joins. */
 interface JoinAs {
   readonly group: string;
@@ -359,9 +420,10 @@ interface JoinAs {
 
 /**
  * Returns `document`, the fixture by default, with a joined row for each of
- * `groups`, as the build writes `joined`: the counted imposed rows the group
- * holds, written rows alone for a written group, and each cell's worst state,
- * the members that reach it and the members that decide it.
+ * `groups`, as the build writes `joined`: the counted imposed rows and the
+ * suite rows the group holds, written rows alone for a written group, and
+ * each cell's worst state, the members that reach it and the members that
+ * decide it.
  */
 export function withJoined(
   groups: readonly JoinAs[],
@@ -372,8 +434,7 @@ export function withJoined(
     const members = document.rows
       .filter(
         (row) =>
-          row.source === "imposed" &&
-          row.trial !== true &&
+          ((row.source === "imposed" && row.trial !== true) || row.section === "suite") &&
           row.groups.includes(group) &&
           (by === "one_row" || row.section === "written"),
       )
@@ -484,7 +545,7 @@ export function withFailedBoardFetch(
   const kept = board.repositories.find((column) => column.name === name);
   const generated = kept?.generated ?? null;
   const index = board.repositories.findIndex((column) => column.name === name);
-  const code = "flightdeck::compliance::no_report";
+  const code = "compliance-site::compliance::no_report";
   const repositories = board.repositories.map((column, at) =>
     at === index
       ? {

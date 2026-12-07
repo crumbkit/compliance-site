@@ -1,4 +1,4 @@
-//! The `flightdeck/compliance/v1` document: one column per repository, one
+//! The `compliance-site/compliance/v1` document: one column per repository, one
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
@@ -19,7 +19,7 @@
 //! Board refused the newest report, the fetch leaves a record of Board's
 //! code beside the last report: the column reads `no_report` with that code
 //! and the last report's time, its rules still make rows, and each of its
-//! cells reads not readable with `flightdeck::compliance::no_report`. A
+//! cells reads not readable with `compliance-site::compliance::no_report`. A
 //! repository's column and a config read from a file add no field, so their
 //! document is as it was before board columns, byte for byte.
 //!
@@ -27,7 +27,7 @@
 //! run the report came from and the commits since. A report from a run
 //! older than the newest one reads `no_report`, with the newest run named:
 //! its rules still make rows, and each of its cells reads not readable with
-//! the code `flightdeck::compliance::no_report`. A fetch record that found
+//! the code `compliance-site::compliance::no_report`. A fetch record that found
 //! no report leaves a report beside it unread.
 //!
 //! A rule's `targets`, `judged_by` and `owed_by` come from the first read
@@ -51,7 +51,7 @@ use super::groups::{self, Group};
 use super::joined::{self, JoinedRow};
 use super::report::{
     self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
-    SuiteRun, Target, Unread, Version,
+    SuiteRun, Target, Unread,
 };
 use super::state::{self, CellState};
 
@@ -61,14 +61,14 @@ use self::board::place;
 pub use self::board::{FetchFailure, Machine, Place};
 
 /// The code of a column whose repository has no report file.
-pub const NO_REPORT: &str = "flightdeck::compliance::no_report";
+pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
 
 /// The code of a column whose report file is not a report the build reads.
-pub const INVALID_REPORT: &str = "flightdeck::compliance::invalid_report";
+pub const INVALID_REPORT: &str = "compliance-site::compliance::invalid_report";
 
 /// The code of a warning that two reports give one rule different
 /// `targets`, `judged_by` or `owed_by`.
-pub const REPORTS_DISAGREE: &str = "flightdeck::compliance::reports_disagree";
+pub const REPORTS_DISAGREE: &str = "compliance-site::compliance::reports_disagree";
 
 /// The seconds in a day.
 const DAY_S: u64 = 24 * 60 * 60;
@@ -104,8 +104,8 @@ pub struct ComplianceDocument {
     /// Each repository, in the config's order.
     pub repositories: Vec<RepositoryColumn>,
     /// The board path of the config record the build read, such as
-    /// `/projects/flightdeck/compliance/crumbverse.toml`; absent for a
-    /// config read from a file.
+    /// `/projects/compliance/compliance.toml`; absent for a config read
+    /// from a file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config: Option<String>,
     /// Each rule and suite: measured rules, zero rules, suites and then
@@ -133,7 +133,7 @@ pub struct ComplianceDocument {
 /// Two reports that give one rule different values of one field.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct BuildWarning {
-    /// `flightdeck::compliance::reports_disagree`.
+    /// `compliance-site::compliance::reports_disagree`.
     pub code: String,
     /// The rule's path.
     pub rule: String,
@@ -157,7 +157,7 @@ pub struct SiteFiles {
     /// How many bytes `compliance.html` holds.
     pub page_bytes: u64,
     /// The codes of the warnings about the page, such as
-    /// `flightdeck::compliance::over_flare_cap` for a page over Flare's
+    /// `compliance-site::compliance::over_flare_cap` for a page over Flare's
     /// 4 MiB cap. A warning leaves the exit code at 0.
     pub warnings: Vec<String>,
 }
@@ -181,13 +181,28 @@ pub struct ImposedSet {
     pub from: String,
     /// The set's root in the rules board.
     pub root: String,
-    /// The set's current commit, from `--rules-commit`; null when the build
-    /// was not told it.
+    /// The set's current commit: from `--rules-commit`, or else the
+    /// `board.rules_commit` of the newest readable report on the set; null
+    /// when the build was not told one and no such report names one.
     pub commit: Option<String>,
+    /// Where `commit` came from: `flag` or `newest_report`; null when
+    /// `commit` is null.
+    pub commit_from: Option<CommitFrom>,
     /// The branch of the set's repository that the build read, from
     /// `--rules-branch`; absent when the build was not told it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+}
+
+/// Where the imposed set's commit came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CommitFrom {
+    /// The build was told it with `--rules-commit`.
+    Flag,
+    /// The newest readable report that read the config's imposed set, by
+    /// `generated`, named it; a tie goes to the config's first repository.
+    NewestReport,
 }
 
 /// How many cells read each state.
@@ -275,18 +290,18 @@ pub struct RepositoryColumn {
     pub group: Option<String>,
     /// What the repository's report reads as.
     pub report: ReportState,
-    /// `flightdeck::compliance::no_report` or
-    /// `flightdeck::compliance::invalid_report`; null when the report was
+    /// `compliance-site::compliance::no_report` or
+    /// `compliance-site::compliance::invalid_report`; null when the report was
     /// read.
     pub code: Option<String>,
     /// The path of the field that made the report invalid, such as
-    /// `rules[0].result`, or `$type` for a `rules/report/v1` report or one
-    /// of another `$type`; null otherwise.
+    /// `rules[0].result`, or `$type` for a `rules/report/v1` or
+    /// `rules/report/v2` report or one of another `$type`; null otherwise.
     pub field: Option<String>,
-    /// What made the report invalid, which for a `rules/report/v1` report
-    /// names its `$type`, the Board that wrote it, the two versions the
-    /// build reads, `rules/report/v2` and `rules/report/v3`, and a Board
-    /// that writes each; null otherwise.
+    /// What made the report invalid, which for a `rules/report/v1` or
+    /// `rules/report/v2` report names its `$type`, the Board that wrote it,
+    /// the version the build reads, `rules/report/v3`, and the first Board
+    /// that writes it; null otherwise.
     pub message: Option<String>,
     /// When the report was made; null without a readable report.
     pub generated: Option<String>,
@@ -332,7 +347,7 @@ pub struct RepositoryColumn {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commits_since: Option<u64>,
     /// Why a read report's `commits_since` is absent, such as
-    /// `flightdeck::compliance::compare_failed`; absent otherwise.
+    /// `compliance-site::compliance::compare_failed`; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commits_since_code: Option<String>,
     /// The hours between two runs of the repository's job, from its source
@@ -416,7 +431,7 @@ pub struct Row {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trial: bool,
     /// What the files must do, from the first report that holds the rule,
-    /// taking first the reports on the `--rules-commit` commit; null for a
+    /// taking first the reports on the imposed set's commit; null for a
     /// suite or a rule that cannot be read.
     pub requirement: Option<String>,
     /// Why the requirement exists; null as for `requirement`.
@@ -426,10 +441,10 @@ pub struct Row {
     /// When the rule is shown to an agent; null for a suite.
     pub show: Option<String>,
     /// What a program checks, as the first report that holds the rule
-    /// gives it, taking first the reports on the `--rules-commit` commit;
+    /// gives it, taking first the reports on the imposed set's commit;
     /// null for a suite or a rule without one.
     pub checker: Option<serde_json::Value>,
-    /// The paths of the groups the rule is in, in any report.
+    /// The paths of the groups the rule or suite is in, in any report.
     pub groups: Vec<String>,
     /// How many cases the suite lists, from the first report that holds
     /// it; null for a rule.
@@ -659,24 +674,15 @@ fn utc(at: Timestamp) -> String {
 type RowKey = (String, Option<RuleSource>);
 
 /// Returns the section of a rule whose checker is `checker`, which applies
-/// to `targets`, from a report of `version`. A pattern rule that reaches no
-/// file, only a body such as a pull request's, is one the report lists as
-/// written. A v2 report measures no pattern rule and holds no tree, exists
-/// or contains rule, so each of its rules but a budget, version or zero
-/// rule is written, as Flightdeck 0.5 drew it.
-fn section_of(
-    checker: Option<&serde_json::Value>,
-    targets: &[Target],
-    version: Version,
-) -> Section {
+/// to `targets`. A pattern rule that reaches no file, only a body such as a
+/// pull request's, is one the report lists as written.
+fn section_of(checker: Option<&serde_json::Value>, targets: &[Target]) -> Section {
     match checker
         .and_then(|checker| checker.get("check"))
         .and_then(serde_json::Value::as_str)
     {
         Some("budget" | "version") => Section::Measured,
-        Some("pattern" | "tree" | "exists" | "contains")
-            if version == Version::V3 && targets.contains(&Target::File) =>
-        {
+        Some("pattern" | "tree" | "exists" | "contains") if targets.contains(&Target::File) => {
             Section::Measured
         }
         Some("zero") => Section::Zero,
@@ -685,33 +691,12 @@ fn section_of(
 }
 
 /// Returns a row for each rule and suite of `reports`, which come in the
-/// order whose first report that holds a rule describes its row, each with
-/// whether the columns draw its cells; a superseded report's are not.
-fn rows_of<'a>(reports: impl Iterator<Item = (&'a Report, bool)>) -> BTreeMap<RowKey, Row> {
+/// order whose first report that holds a rule describes its row.
+fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Row> {
     let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
-    // The rows a v2 rule made Written that a v3 report would measure, whose
-    // section a later v3 report that measures the rule decides.
-    let mut v2_written: BTreeSet<RowKey> = BTreeSet::new();
-    for (report, drawn) in reports {
+    for report in reports {
         for rule in &report.rules {
             let key = (rule.id.clone(), Some(rule.source));
-            let measured_by_v3 =
-                section_of(rule.checker.as_ref(), &rule.targets, Version::V3) == Section::Measured;
-            if !rows.contains_key(&key) && rule.version == Version::V2 && measured_by_v3 {
-                v2_written.insert(key.clone());
-            }
-            // A v2 report measures no pattern, tree, exists or contains rule,
-            // so a v3 report that measures one puts its row with the
-            // measured rules, whichever column comes first. A superseded
-            // report draws no cell, so it moves no row.
-            if drawn
-                && rule.version == Version::V3
-                && measured_by_v3
-                && v2_written.remove(&key)
-                && let Some(row) = rows.get_mut(&key)
-            {
-                row.section = Section::Measured;
-            }
             let row = rows.entry(key).or_insert_with(|| empty_rule_row(rule));
             if row.paths.is_none() {
                 row.paths.clone_from(&rule.paths);
@@ -723,8 +708,14 @@ fn rows_of<'a>(reports: impl Iterator<Item = (&'a Report, bool)>) -> BTreeMap<Ro
             }
         }
         for suite in &report.suites {
-            rows.entry((suite.id.clone(), None))
+            let row = rows
+                .entry((suite.id.clone(), None))
                 .or_insert_with(|| empty_suite_row(suite));
+            for group in &suite.groups {
+                if !row.groups.contains(group) {
+                    row.groups.push(group.clone());
+                }
+            }
         }
     }
     rows
@@ -741,12 +732,18 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         .collect();
     let columns: Vec<Column<'_>> = reads.iter().map(Column::of).collect();
     let readable: Vec<Option<&Report>> = columns.iter().map(|column| column.readable()).collect();
+    let (rules_commit, commit_from) = imposed_commit(config, &readable, inputs);
+    // The inputs with the imposed set's commit, whether the flag or the
+    // newest report named it.
+    let resolved = Inputs {
+        rules_commit: rules_commit.clone(),
+        ..inputs.clone()
+    };
     // A row describes its rule as the first report that holds it gives it,
     // so the reports on the current commit of the imposed set come first,
     // and a superseded report comes last.
     let on_commit = |report: &&Report| {
-        inputs.rules_commit.is_some()
-            && report.board.rules_commit.as_deref() == inputs.rules_commit.as_deref()
+        rules_commit.is_some() && report.board.rules_commit.as_deref() == rules_commit.as_deref()
     };
     let (current, others): (Vec<&Report>, Vec<&Report>) =
         readable.iter().flatten().copied().partition(on_commit);
@@ -758,13 +755,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
-    let mut rows = rows_of(
-        current
-            .into_iter()
-            .chain(others)
-            .map(|report| (report, true))
-            .chain(superseded.map(|report| (report, false))),
-    );
+    let mut rows = rows_of(current.into_iter().chain(others).chain(superseded));
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {
@@ -808,7 +799,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 repository.group.clone(),
                 *column,
                 config,
-                inputs,
+                &resolved,
                 window_s,
                 column_counts,
             );
@@ -844,7 +835,8 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             name: config.imposed.name.clone(),
             from: config.imposed.from.clone(),
             root: config.imposed.root.clone(),
-            commit: inputs.rules_commit.clone(),
+            commit: rules_commit,
+            commit_from,
             branch: inputs.rules_branch.clone(),
         },
         counts,
@@ -858,6 +850,35 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         warnings,
         site: None,
     }
+}
+
+/// Returns the imposed set's current commit and where it came from:
+/// `--rules-commit` when the build was told it, or else the
+/// `board.rules_commit` of the newest of `readable` by `generated` that read
+/// the config's imposed set, the same `rules_from` and root, and names a
+/// commit. `readable` is in the config's order, and a tie goes to the first.
+fn imposed_commit(
+    config: &Config,
+    readable: &[Option<&Report>],
+    inputs: &Inputs,
+) -> (Option<String>, Option<CommitFrom>) {
+    if let Some(commit) = &inputs.rules_commit {
+        return (Some(commit.clone()), Some(CommitFrom::Flag));
+    }
+    let mut newest: Option<(Timestamp, &str)> = None;
+    for report in readable.iter().flatten() {
+        let on_set = report.board.rules_from.as_deref() == Some(config.imposed.from.as_str())
+            && report.imposed.root == config.imposed.root;
+        let Some(commit) = report.board.rules_commit.as_deref() else {
+            continue;
+        };
+        if on_set && newest.is_none_or(|(generated, _)| report.generated > generated) {
+            newest = Some((report.generated, commit));
+        }
+    }
+    newest.map_or((None, None), |(_, commit)| {
+        (Some(commit.to_owned()), Some(CommitFrom::NewestReport))
+    })
 }
 
 /// Which report decided each of a row's `targets`, `judged_by` and
@@ -953,7 +974,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
 fn empty_rule_row(rule: &RuleRow) -> Row {
     Row {
         id: rule.id.clone(),
-        section: section_of(rule.checker.as_ref(), &rule.targets, rule.version),
+        section: section_of(rule.checker.as_ref(), &rule.targets),
         source: Some(rule.source),
         trial: false,
         requirement: rule.requirement.clone(),
@@ -1073,7 +1094,9 @@ fn cell_of(
 }
 
 /// Returns the column of the repository `name`, under `group`, which draws
-/// `report`, with `counts` its cells' counts.
+/// `report`, with `counts` its cells' counts. Its drift reads behind when
+/// its report names another commit than `inputs.rules_commit`, the imposed
+/// set's.
 fn column_of(
     name: String,
     group: Option<String>,

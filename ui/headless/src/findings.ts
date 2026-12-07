@@ -60,8 +60,25 @@ function counts(facts: RuleFacts) {
     tooDeep: facts.too_deep.length + omitted.too_deep,
     unreached: facts.unreached.length + omitted.unreached,
     broken: facts.broken_links.length + omitted.broken_links,
-    lacking: facts.lacking.length + omitted.lacking,
+    lacking: facts.lacking === null ? null : facts.lacking.length + (omitted.lacking ?? 0),
   };
+}
+
+/** What the pages say of a contains rule whose expressions no report checked. */
+export const NOT_CHECKED = "not checked";
+
+/**
+ * Whether `cell` is a contains rule's that met it without its expressions
+ * being checked: a Board before the contains checker left the lacking list
+ * out of the report, and the build writes it as null.
+ */
+export function notChecked(row: Row, cell: Cell): boolean {
+  return (
+    checkKind(row.checker) === "contains" &&
+    cell.result === "within" &&
+    cell.facts !== null &&
+    cell.facts.lacking === null
+  );
 }
 
 /** Returns the kind of a failing cell's v3 caption, or null for a cell whose result v3 did not add. */
@@ -119,7 +136,7 @@ function partCaption(kind: FindingKind, facts: RuleFacts): string {
     case "too_deep":
       return `${count.tooDeep} too deep`;
     case "lacking":
-      return `${count.lacking} lacking`;
+      return count.lacking === null ? "lacking" : `${count.lacking} lacking`;
   }
 }
 
@@ -156,7 +173,7 @@ export function findingCaption(row: Row, cell: Cell): string | null {
 /**
  * Returns a pattern rule's sentence: its first match's file and line, then
  * the matched text when the rule quotes `pattern`, which the build keeps only
- * then. Board's `match-only` hides only the expression; Flightdeck hides the
+ * then. Board's `match-only` hides only the expression; the build drops the
  * matched text too, and the sentence says so in place of the text.
  */
 function matchedPhrase(row: Row, facts: RuleFacts): Phrase {
@@ -229,7 +246,7 @@ function treePhrase(row: Row, facts: RuleFacts, kind: "over_level" | "too_deep")
 
 /** Returns a contains rule's sentence: the first expression its files lack, by its line. */
 function lackingPhrase(facts: RuleFacts): Phrase {
-  const lack = facts.lacking[0];
+  const lack = facts.lacking?.[0];
   if (lack === undefined) return ["The files lack an expression the rule asks for."];
   const where = ` the expression on line ${lack.line} of the rule's pattern file.`;
   const file = lack.files[0];
@@ -279,9 +296,8 @@ export function findingMeasured(row: Row, cell: Cell): Phrase | null {
   const kind = checkKind(row.checker);
   const results = V3_RESULTS[kind];
   if (results === undefined) return null;
-  // A rules/report/v2 report, from Board 0.1.9 or earlier, lists a pattern
-  // rule as written and measures nothing, which reads as Flightdeck 0.5 drew
-  // it. The build reads v2 only until the owner's board runs Board 0.1.10.
+  // A cell whose report lists the rule as written, and does not measure it,
+  // says written.
   if (cell.result === "written") return ["written"];
   if (cell.result === null || !results.includes(cell.result)) {
     return [`not readable: result ${cell.result ?? "none"}`];
@@ -309,6 +325,8 @@ export function findingMeasured(row: Row, cell: Cell): Phrase | null {
       return [cell.result === "missing" ? "missing" : "found"];
     case "contains":
       if (cell.result === "missing") return ["missing"];
+      if (notChecked(row, cell)) return [NOT_CHECKED];
+      if (count.lacking === null) return ["lacking"];
       return [count.lacking === 0 ? "every expression found" : `${count.lacking} lacking`];
     default:
       return null;

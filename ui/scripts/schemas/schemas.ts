@@ -9,9 +9,9 @@ const repository = join(import.meta.dirname, "..", "..", "..");
 
 const targets = [
   {
-    // The golden output of `flightdeck schemas show flightdeck/compliance/v1`,
+    // The golden output of `compliance-site schemas show compliance-site/compliance/v1`,
     // which the Rust tests keep equal to what the binary prints.
-    source: "tests/golden/schemas/flightdeck-compliance-v1.json",
+    source: "tests/golden/schemas/compliance-site-compliance-v1.json",
     output: "ui/headless/src/api/generated/compliance.ts",
     root: "ComplianceEnvelope",
     zodImport: "../../zod.ts",

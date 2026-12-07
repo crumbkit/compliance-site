@@ -2,6 +2,87 @@
 
 ## Unreleased
 
+- compliance-site names its documents, failure codes, packages and stored
+  view after itself, in place of the names they had in flightdeck. To
+  upgrade from 0.1.0, change each name you use:
+
+  | Kind | 0.1.0 | Now |
+  | --- | --- | --- |
+  | Document | `flightdeck/compliance/v1` | `compliance-site/compliance/v1` |
+  | Config | `flightdeck/compliance-config/v1` | `compliance-site/config/v1` |
+  | Fetch record | `flightdeck/compliance-fetch/v1` | `compliance-site/fetch/v1` |
+  | Board fetch record | `flightdeck/compliance-board-fetch/v1` | `compliance-site/board-fetch/v1` |
+  | Fetch output | `flightdeck/compliance-fetched/v1` | `compliance-site/fetched/v1` |
+  | Failure codes | `flightdeck::compliance::<reason>` | `compliance-site::compliance::<reason>` |
+  | Failure code | `flightdeck::environment::invalid` | `compliance-site::environment::invalid` |
+  | Failure code | `flightdeck::output::over_budget` | `compliance-site::output::over_budget` |
+  | Package | `@crumbkit/flightdeck-headless` | `@crumbkit/compliance-headless` |
+  | Package | `@crumbkit/flightdeck-react` | `@crumbkit/compliance-react` |
+  | Browser storage | `flightdeck.compliance.view.<set>` | `compliance-site.view.<set>` |
+
+  - In a config, change the `schema` line to `compliance-site/config/v1`. A
+    config that names the old id fails with
+    `compliance-site::compliance::config_invalid`, and the hint names the
+    new id.
+  - Run `compliance-site fetch` again. A repository whose fetch record names
+    an old id reads `invalid_report`, and the message names the new id.
+  - The page moves a reader's stored view to the new key on their first
+    visit and removes the old key. A view the new key already holds wins,
+    and an old view that does not read is removed.
+- The page's top bar reads "compliance-site" in place of "flightdeck". The
+  hint for checking a board's report again names `compliance-site fetch` and
+  `compliance-site build`, and the error of a page with no document names
+  `compliance-site build --out`. The Rules page no longer says "Flightdeck
+  stores nothing.", because the page keeps a reader's view in the browser.
+- The descriptions of `compliance-site/fetch/v1` and
+  `compliance-site/board-fetch/v1` that `compliance-site schemas list` prints
+  name the command `compliance-site fetch`.
+- A report from a Board before the contains checker leaves out which
+  expressions a contains rule's files lack. compliance-site wrote that as an
+  empty list and 0, so the page said "every expression found". In
+  `compliance-site/compliance/v1` a rule's `lacking` list, its
+  `omitted.lacking` and a group's `counts.lacking` are now null in that
+  case, and the page says "not checked" in the matrix, in a group cell's
+  panel, on a repository's page and on the Rules page.
+- A build not given `--rules-commit` takes the imposed set's commit from the
+  newest readable report on that set, and the document's
+  `imposed.commit_from` says whether the flag or that report named it. A
+  report on another commit then reads behind. The Compliance page's last
+  line, the Rules page's header and the Source line of
+  `@crumbkit/compliance-headless` add "the rules commit of the newest
+  report" after the commit, and the Rules page draws a note for each report
+  that reads behind, also when `--rules-commit` named the commit. A report
+  that names no rules commit, such as one from trew 0.2.0 or earlier, has a
+  null `drift.behind` and gets no note.
+- A report's suites join the groups they name. A group's roll-up takes their
+  states, so a failing review audit makes its group fail, and each group
+  cell gains `suites`, the report's pass, fail and no-run counts. A suite in
+  a `[matrix] one_row` group draws only in that group's row, with its run's
+  age or "no run" under the cell, and the group panel lists it with its
+  title and the sentence the Failing or Stale list gives it. A suite in two
+  `one_row` groups fails the build with
+  `compliance-site::compliance::group_overlap`.
+- compliance-site's own report holds the suite `gates`, with the results of
+  CI's `lane`, `contract` and `ui` jobs, and the crumbkit/standards commit
+  of its indexes.
+- Each published format is frozen: a test compares its JSON Schema with a
+  copy in `tests/released/`, so a changed shape takes a new id.
+- compliance-site reads only Board's `rules/report/v3`. A
+  `rules/report/v2` report, which Board 0.1.9 and earlier write, now makes
+  its repository's column `invalid_report` at `$type`, as a
+  `rules/report/v1` report already did, with a message that names Board
+  0.1.10 as the first release that writes `rules/report/v3`.
+
+## [0.1.0] - 2026-12-06
+
+- compliance-site takes crumbkit 0.6.5, and its own report holds the
+  eight rules of crumbkit's standard that crumbkit-standards.toml adopts.
+  CI's `lane` job judges KIT-2, KIT-4, KIT-5, KIT-6, KIT-7 and KIT-PROC-1,
+  through the new `results` job's file, and a dated review in
+  standards.toml judges KIT-1 and KIT-3.
+- The examples of `compliance-site build` name a build time with
+  `--built-at`, and the example of `compliance-site schemas show` prints
+  the schema of the board fetch record.
 - compliance-site starts as the compliance site builder split out of
   flightdeck 0.6.0 at commit `eedbeb9`. `flightdeck compliance fetch` and
   `flightdeck compliance build` are now `compliance-site fetch` and
@@ -10,3 +91,26 @@
 - The variables that name the Board are now `COMPLIANCE_SITE_BOARD_PROGRAM`
   and `COMPLIANCE_SITE_BOARD`, in place of flightdeck's
   `FLIGHTDECK_BOARD_PROGRAM` and `FLIGHTDECK_BOARD`.
+- Under Rows › Shared rules, the matrix draws every group the config names in
+  `[matrix] one_row` that reaches at least one shown repository, so a
+  standard that only one repository adopts shows by default. Such a row is
+  no longer listed under "Reach only one of them". The caption and a
+  phone's heading count it apart from the rows that reach two or more, as
+  "6 rows reach both. 1 standard reaches only one of them." and "6 shared
+  rows and 1 standard on one repository".
+- A joined row names a member from another standard by its standard and
+  id, such as "rust-standards BASE-26", under the row's title and before
+  its value, so two standards' rules with one id no longer read alike. Only
+  members that trew wrote are named so; a rule a Board report holds keeps
+  its short name in every row. A trew member whose own group is `local` or
+  a results group is also named by that group in another group's row, such
+  as "local docs-tree", because trew's report does not say which groups are
+  standards.
+- A failing written rule with no finding reads "The report marks this
+  written rule as failing and records no measure for it." in place of a
+  sentence about 0 units and a limit of 0.
+- The Stale list calls a stale report's rules "written rules" when every one
+  is written, and "rules" when it holds measured and written rules, in place
+  of always "measured rules".
+
+[0.1.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.1.0

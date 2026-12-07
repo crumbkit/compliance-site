@@ -1,7 +1,7 @@
 {
-  "name": "@crumbkit/flightdeck-react",
+  "name": "@crumbkit/compliance-react",
   "version": "0.0.0",
-  "description": "React hooks over @crumbkit/flightdeck-headless that keep the compliance pages' filters in the page address and return prop getters, and render nothing.",
+  "description": "React hooks over @crumbkit/compliance-headless that keep the compliance pages' filters in the page address and return prop getters, and render nothing.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -56,7 +56,7 @@
   },
   "dependencies": {
     "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.1.0",
-    "@crumbkit/flightdeck-headless": "workspace:*"
+    "@crumbkit/compliance-headless": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

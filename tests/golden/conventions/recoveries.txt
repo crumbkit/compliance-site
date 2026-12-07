@@ -1,0 +1,37 @@
+compliance-site build --config invalid.toml --reports reports
+  fails with compliance-site::compliance::config_invalid
+  hint
+
+compliance-site build --config trial-outside.toml --reports reports
+  fails with compliance-site::compliance::trial_outside_root
+  hint
+
+compliance-site build --config unknown-group.toml --reports reports
+  fails with compliance-site::compliance::group_unknown
+  hint
+
+compliance-site build --config overlap-group.toml --reports reports
+  fails with compliance-site::compliance::group_overlap
+  hint
+
+compliance-site build --config compliance.toml --reports reports --out nowhere
+  fails with compliance-site::compliance::out_failed
+  hint
+
+compliance-site build --config board:/compliance.toml --reports reports
+  fails with compliance-site::compliance::no_board
+  hint
+
+compliance-site build --config board:/compliance.toml --reports reports (with COMPLIANCE_SITE_BOARD_PROGRAM=bin/board)
+  fails with compliance-site::compliance::no_config
+  hint
+
+compliance-site fetch --config compliance.toml --reports fetched (with PATH=bin)
+  fails with compliance-site::compliance::no_gh
+  hint
+
+codes that no start provokes:
+  compliance-site::compliance::no_page: It needs a binary whose embedded page lacks the document's marker, and every build embeds ui/dist/compliance.html, which has one; tests/compliance_site.rs provokes it with a page that lacks it.
+  compliance-site::environment::invalid: starmap.toml declares only variables of the type path, which take every value, so no environment provokes it; it stays declared for a variable with a stricter type.
+
+codes whose recoveries the check did not follow, because no declared code spells them: 0

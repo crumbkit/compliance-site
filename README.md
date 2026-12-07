@@ -16,7 +16,7 @@ as a workflow artifact.
 - `compliance-site build --config <FILE> --reports <DIR> --out <SITE>`
   writes `<SITE>/compliance.json` and `<SITE>/compliance.html`.
 
-`--config` takes a `flightdeck/compliance-config/v1` TOML file, or
+`--config` takes a `compliance-site/config/v1` TOML file, or
 `board:<path>` for a record in a board. Run `compliance-site commands list`
 for every command and option, and `compliance-site schemas list` for every
 document it prints and reads. [docs/compliance.md](docs/compliance.md)
@@ -36,18 +36,17 @@ first release, v0.1.0, has not been tagged yet.
 ## Packages
 
 The page's state and its React hooks are two npm packages,
-`@crumbkit/flightdeck-headless` and `@crumbkit/flightdeck-react`, so another
+`@crumbkit/compliance-headless` and `@crumbkit/compliance-react`, so another
 front end can render the same pages. [docs/packages.md](docs/packages.md)
 says how to use them. They are not published yet.
 
-## Names kept from flightdeck
+## Upgrading from 0.1.0
 
-The document ids (`flightdeck/compliance/v1` and the other
-`flightdeck/compliance-*` ids), the failure codes
-(`flightdeck::compliance::*`), the two package names and the browser
-storage key (`flightdeck.compliance.view.<set>`) keep the names they had in
-flightdeck. A later release renames them to compliance-site's own names in
-one change, and the page then reads a view stored under the old key once.
+The release after 0.1.0 renames the document ids, the failure codes, the
+two packages and the page's storage key from flightdeck's names to
+compliance-site's own. [CHANGELOG.md](CHANGELOG.md) maps each old name to
+its new one. A config must name `compliance-site/config/v1`, and a
+fetched directory needs a new `compliance-site fetch`.
 
 ## History
 

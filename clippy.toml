@@ -1,5 +1,8 @@
 # The union of the clippy.toml fragments of the profiles that compliance-site
-# adopts: base, cli, child-process and service. Each reason names the module
+# adopts: base, cli, child-process and service. PROC-1's entries hold every
+# entry of baseline/clippy/crumbkit-process.toml, the fragment of the
+# crumbkit-process profile of crumbkit's standard (KIT-PROC-1), and also
+# refuse Command::new outside src/spawn.rs. Each reason names the module
 # that owns the effect (BASE-5).
 
 allow-unwrap-in-tests = true

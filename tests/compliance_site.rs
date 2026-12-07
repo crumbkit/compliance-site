@@ -269,7 +269,7 @@ fn a_page_over_flares_cap_is_written_with_the_over_flare_cap_warning() {
     assert!(
         written
             .note()
-            .contains("Warning flightdeck::compliance::over_flare_cap"),
+            .contains("Warning compliance-site::compliance::over_flare_cap"),
         "{}",
         written.note()
     );

@@ -1,5 +1,5 @@
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import type { ComplianceSource } from "@crumbkit/compliance-headless/source";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,10 +8,18 @@ import {
   withFailedBoardFetch,
   withJoined,
 } from "../../headless/src/testDocuments.ts";
-import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/compliance/grouped.ts";
+import {
+  GROUPED_SET,
+  groupedSampleJson,
+  newestCommitSampleJson,
+  OTHERS,
+  panelSampleJson,
+  reviewsSampleJson,
+} from "../../tests/fixtures/compliance/grouped.ts";
 import {
   BOARD_COLUMN,
   boardJson,
+  boardSampleJson,
   REFUSAL_CODE,
   refusedSampleJson,
   sampleDocument,
@@ -70,7 +78,7 @@ describe("the Compliance site", () => {
     const page = document.implementation.createHTMLDocument("empty");
     const { container } = render(<Site source={inlineSource(page)} />);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/^flightdeck::compliance::no_document: /);
+    expect(alert.textContent).toMatch(/^compliance-site::compliance::no_document: /);
     expect(container.children).toHaveLength(1);
   });
 
@@ -83,7 +91,7 @@ describe("the Compliance site", () => {
     const { container } = render(<Site source={sourceOf(broken)} />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(
-      /^flightdeck::compliance::invalid_document: data\.rows\.0\.section/,
+      /^compliance-site::compliance::invalid_document: data\.rows\.0\.section/,
     );
     expect(container.querySelectorAll("table")).toHaveLength(0);
   });
@@ -104,6 +112,31 @@ describe("the Compliance site", () => {
   it("names the snapshot's time in the top bar", async () => {
     await drawAt("#/");
     expect(screen.getByRole("banner")).toHaveTextContent("Snapshot of 25 Nov 2026, 06:00 UTC");
+  });
+
+  it("names compliance-site in the top bar", async () => {
+    await drawAt("#/");
+    expect(within(screen.getByRole("banner")).getByText("compliance-site")).toHaveClass("cs-brand");
+  });
+
+  // The samples name no repository flightdeck, so the word could only come
+  // from the page's own text.
+  it.each([
+    ["the Compliance page", "#/", sampleJson],
+    ["the Rules page", "#/rules", sampleJson],
+    ["a repository's page", "#/repositories/data-pipeline", sampleJson],
+    ["the board's own page", `#/repositories/${BOARD_COLUMN}`, boardSampleJson()],
+  ])("does not say flightdeck on %s", async (_, hash, json) => {
+    const { container } = await drawAt(hash, json);
+    expect(container.textContent).not.toMatch(/flightdeck/i);
+  });
+
+  it("names its own build command, and not flightdeck, when the page holds no document", async () => {
+    const page = document.implementation.createHTMLDocument("empty");
+    render(<Site source={inlineSource(page)} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("build it with compliance-site build --out");
+    expect(alert.textContent).not.toMatch(/flightdeck/i);
   });
 });
 
@@ -147,6 +180,7 @@ describe("the Compliance page", () => {
   it("keeps only the rows with a failing cell once the Failing tile is pressed, in the address", async () => {
     const user = userEvent.setup();
     await drawAt("#/");
+    await waitFor(() => expect(matrixRowNames()).toContain("Python is at least 3.12"));
     const all = matrixRowNames().length;
     await user.click(screen.getByRole("button", { name: /^Failing/ }));
     expect(window.location.hash).toBe("#/?tile=failing");
@@ -154,10 +188,12 @@ describe("the Compliance page", () => {
       "aria-pressed",
       "true",
     );
+    await waitFor(() => expect(matrixRowNames()).not.toContain("Python is at least 3.12"));
     const failing = matrixRowNames();
     expect(failing.length).toBeLessThan(all);
     expect(failing).toContain("A Python file stays under 40 KB");
     expect(failing).not.toContain("Terraform is at least 1.9");
+    expect(failing).not.toContain("Python is at least 3.12");
   });
 
   it("draws the same filtered view when the page opens on a filtered address", async () => {
@@ -435,7 +471,7 @@ describe("a document with a refused report and an unknown checker", () => {
     const head = within(matrix()).getByRole("link", { name: /^legacy-cron, invalid report/ });
     expect(present(head.closest("th") ?? undefined)).toHaveTextContent("invalid_report");
     const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
-    expect(missing).toHaveTextContent("flightdeck::compliance::invalid_report");
+    expect(missing).toHaveTextContent("compliance-site::compliance::invalid_report");
     const row = within(matrix())
       .getAllByRole("row")
       .find((each) => each.textContent?.includes("Python file stays"));
@@ -721,7 +757,7 @@ describe("the tiles' counts while a tile narrows the matrix", () => {
     await drawAt("#/");
     const before = Number(tileCount(/^Failing/));
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] }),
     );
     cleanup();
@@ -847,7 +883,7 @@ describe("Add repository's options (artboard 67)", () => {
 
   it("tints every cell of the column it adds, as artboard 68 does", async () => {
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
     );
     const user = userEvent.setup();
@@ -865,7 +901,7 @@ describe("Add repository's options (artboard 67)", () => {
 
   it("says when each option's report was read, and at which commit", async () => {
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
     );
     const user = userEvent.setup();
@@ -885,7 +921,7 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     hidden: readonly string[] = [],
   ) {
     window.localStorage.setItem(
-      `flightdeck.compliance.view.${GROUPED_SET}`,
+      `compliance-site.view.${GROUPED_SET}`,
       JSON.stringify({ v: 1, removed, hidden }),
     );
     return drawAt("#/", groupedSampleJson());
@@ -1020,7 +1056,7 @@ describe("the lists over the repositories the reader keeps", () => {
   /** Draws the sample with `removed` stored as the reader's choice. */
   async function drawWithout(removed: readonly string[]) {
     window.localStorage.setItem(
-      "flightdeck.compliance.view.platform-standard",
+      "compliance-site.view.platform-standard",
       JSON.stringify({ v: 1, removed, hidden: [] }),
     );
     return drawAt("#/");
@@ -1127,5 +1163,117 @@ describe("a grouped Compliance page with the board's own column", () => {
         (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("the imposed commit's source (artboard 75)", () => {
+  /** The words after the commit that say the newest report named it. */
+  const NEWEST = "4be19a0, the rules commit of the newest report.";
+
+  it("says the newest report named the commit in the Compliance page's last line", async () => {
+    await drawAt("#/", newestCommitSampleJson());
+    expect(screen.getByText(/^Built against/)).toHaveTextContent(
+      `Built against crumbverse in owner/crumbverse-controls at ${NEWEST} The snapshot is one file`,
+    );
+  });
+
+  it("says the newest report named the commit under the Rules page's headline", async () => {
+    await drawAt("#/rules", newestCommitSampleJson());
+    expect(screen.getByText(/^Against crumbverse/)).toHaveTextContent(
+      `Against crumbverse in owner/crumbverse-controls at ${NEWEST} Each repository's own main run`,
+    );
+  });
+
+  it("notes under the Rules page's headline a report that reads an older commit", async () => {
+    await drawAt("#/rules", newestCommitSampleJson());
+    expect(screen.getByText(/^crumbkit\/starmap drifts in another rule/)).toHaveTextContent(
+      "crumbkit/starmap drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.",
+    );
+  });
+
+  it("notes no report under the Rules page's headline when each reads the imposed commit", async () => {
+    await drawAt("#/rules", groupedSampleJson());
+    expect(screen.queryByText(/drifts in another rule/)).toBeNull();
+  });
+
+  it("prints the line as before when the build was told the commit", async () => {
+    await drawAt("#/", groupedSampleJson());
+    expect(screen.getByText(/^Built against/)).toHaveTextContent(
+      "Built against crumbverse in owner/crumbverse-controls at 4be19a0. The snapshot is one file",
+    );
+  });
+});
+
+describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  async function drawReviews(json: unknown = reviewsSampleJson()) {
+    window.localStorage.setItem(
+      `compliance-site.view.${GROUPED_SET}`,
+      JSON.stringify({ v: 1, removed: OTHERS.map((name) => `crumbkit/${name}`), hidden: [] }),
+    );
+    return drawAt("#/", json);
+  }
+
+  /** The matrix row whose name starts with `name`. */
+  function rowNamed(name: string) {
+    return present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith(name)),
+    );
+  }
+
+  it("draws Tests and reviews among the suites, with each suite's age or no run, and no Review audit row", async () => {
+    await drawReviews();
+    expect(matrixRowNames().some((name) => name.startsWith("Review audit"))).toBe(false);
+    const tests = rowNamed("Tests and reviews");
+    expect(tests).toHaveTextContent("3 rules, 6 suites");
+    // The Checker cell sets its words in the column's plain face, as
+    // "version" and "written" are, and not as a suite's pattern.
+    const kind = present(tests.querySelector("td.cs-kind") ?? undefined);
+    expect(kind).toHaveTextContent("suite, written");
+    expect(kind.querySelector(".cs-mono")).toBeNull();
+    const cells = [...tests.querySelectorAll("td.cs-r")].map((cell) => cell.textContent);
+    expect(cells).toEqual([
+      "staleno run",
+      "staleno run",
+      "failing14 d",
+      "failing18 d",
+      "failing13 d",
+      "staleno run",
+      "2 written",
+    ]);
+  });
+
+  it("lists the failing review suite first in the group panel, with its title and the Failing list's sentence", async () => {
+    const user = userEvent.setup();
+    await drawReviews(panelSampleJson());
+    const tests = rowNamed("Tests and reviews");
+    await user.click(present(within(tests).getAllByRole("button")[3]));
+    const panel = screen.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
+    expect(panel).toHaveTextContent("1 of 2 members that reach deadband fails");
+    const first = present([...panel.querySelectorAll(".cs-mem")][0]);
+    expect(first).toHaveTextContent("/suites/deadband-review");
+    expect(first).toHaveTextContent("Review audit");
+    expect(first).toHaveTextContent(
+      "The run at 5c02e7b, 18 days ago, failed 1 case: boundary-typing.",
+    );
+    expect(panel).toHaveTextContent(
+      "2 members do not reach crumbkit/deadband: board/record-paths, hangar/full-audit-before-release.",
+    );
+  });
+
+  it("names only the rules that do not reach the repository, and no other repository's review suite", async () => {
+    const user = userEvent.setup();
+    await drawReviews();
+    const tests = rowNamed("Tests and reviews");
+    await user.click(present(within(tests).getAllByRole("button")[3]));
+    const panel = screen.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
+    expect(within(panel).getByText(/not reach crumbkit\/deadband/)).toHaveTextContent(
+      /^2 members do not reach crumbkit\/deadband: standards\/full-audit, standards\/record-paths\.$/,
+    );
   });
 });

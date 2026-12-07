@@ -4,13 +4,17 @@
 // under its chip, a line for each hidden category, and the trial rows of
 // signed artboard 60. A joined row's cell opens the group panel; any other
 // cell links to its rule on the repository's page.
-import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/flightdeck-headless/board";
-import { captionKey } from "@crumbkit/flightdeck-headless/compliance";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
-import type { Category, MatrixLayout } from "@crumbkit/flightdeck-headless/shown";
-import { shortName } from "@crumbkit/flightdeck-headless/words";
-import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
+import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/compliance-headless/board";
+import { captionKey } from "@crumbkit/compliance-headless/compliance";
+import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
+import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
+import {
+  type Category,
+  type MatrixLayout,
+  sharedHeading,
+} from "@crumbkit/compliance-headless/shown";
+import { shortName } from "@crumbkit/compliance-headless/words";
+import type { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useState } from "react";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
@@ -159,7 +163,9 @@ function MatrixLine({
       <RowName row={row} panel={panel !== null} />
       {panel !== null ? null : (
         <td className="cs-kind">
-          {suite ? (
+          {/* A suite's checker is its pattern, set in mono; a group's
+              "suite, written" is words, in the column's plain face. */}
+          {suite && row.joined === null ? (
             <span className="cs-mono" style={{ fontSize: 12 }}>
               {row.checker}
             </span>
@@ -391,7 +397,7 @@ export function MatrixCard({
           <span className="cs-wide-only">{matrixHeading(document, columns)}</span>
           <span className="cs-narrow-only">
             By repository ·{" "}
-            {phoneShared ? counted(layout.drawn, "shared row") : columnsCounted(document, columns)}
+            {phoneShared ? sharedHeading(layout) : columnsCounted(document, columns)}
           </span>
         </h2>
         {grouped && layout.caption === "" ? null : (

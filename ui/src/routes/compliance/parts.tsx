@@ -1,9 +1,9 @@
 // What the three Compliance site pages share: a state's chip, a sentence
 // with its paths and commits in the mono face, the link to a repository's
 // page and the link to the CI run that made a report.
-import type { RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
-import { namedRun } from "@crumbkit/flightdeck-headless/runs";
-import type { Phrase } from "@crumbkit/flightdeck-headless/words";
+import type { RepositoryColumn } from "@crumbkit/compliance-headless/document";
+import { namedRun } from "@crumbkit/compliance-headless/runs";
+import type { Phrase } from "@crumbkit/compliance-headless/words";
 import type { ReactNode } from "react";
 import { placeHash } from "@/compliance-site/address";
 
