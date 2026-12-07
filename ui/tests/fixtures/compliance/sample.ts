@@ -8,13 +8,7 @@ import {
   type Row,
   type RuleFacts,
 } from "@crumbkit/compliance-headless/document";
-import {
-  withBoardColumn,
-  withEmptyBoard,
-  withFailedBoardFetch,
-  withPassing,
-  withTrial,
-} from "../../../headless/src/testDocuments.ts";
+import { withJoined, withPassing, withTrial } from "../../../headless/src/testDocuments.ts";
 import sample from "./sample.json" with { type: "json" };
 
 /** The sample as compliance.json holds it. */
@@ -173,40 +167,17 @@ export function olderTrialSampleJson(): unknown {
   };
 }
 
-/** The column the board samples draw as the board's own (artboards 63 to 65), which is not the document's first. */
-export const BOARD_COLUMN = "billing-worker";
-
-/** The config record the board samples' build read. */
-export const BOARD_CONFIG = "/projects/compliance/compliance.toml";
-
-/** Returns `data` as compliance.json holds it, with the config record the build read. */
-export function boardJson(data: ComplianceDocument): unknown {
+/** Returns the sample with its first imposed rule in a group drawn as one row, so the page is a grouped one that holds mobile-app, which sends no report. */
+export function joinedSampleJson(): unknown {
+  const document = sampleDocument();
+  const group = "/rules/groups/sample";
+  const first = document.rows.findIndex((row) => row.source === "imposed");
+  const rows = document.rows.map((row, at) => (at === first ? { ...row, groups: [group] } : row));
   return {
     schema: sample.schema,
     failures: sample.failures,
-    data: { ...data, config: BOARD_CONFIG },
+    data: withJoined([{ group, title: "Sample", by: "one_row" }], { ...document, rows }),
   };
-}
-
-/** Returns the sample with BOARD_COLUMN read from the board itself on the Mac that built it (artboard 63). */
-export function boardSampleJson(): unknown {
-  const document = withBoardColumn(BOARD_COLUMN, sampleDocument());
-  return boardJson({
-    ...document,
-    repositories: document.repositories.map((column) =>
-      column.name === BOARD_COLUMN ? { ...column, fetched_here: "mac" as const } : column,
-    ),
-  });
-}
-
-/** Returns the sample with BOARD_COLUMN a board that no rule or suite reaches (artboard 64). */
-export function emptyBoardSampleJson(): unknown {
-  return boardJson(withEmptyBoard(BOARD_COLUMN, sampleDocument()));
-}
-
-/** Returns the sample with BOARD_COLUMN a board whose newest report Board refused (artboard 65). */
-export function failedBoardSampleJson(): unknown {
-  return boardJson(withFailedBoardFetch(BOARD_COLUMN, sampleDocument()));
 }
 
 /** The facts of a v3 cell that found nothing. */

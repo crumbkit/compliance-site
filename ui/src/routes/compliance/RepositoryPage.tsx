@@ -3,7 +3,6 @@
 // the detail of the rule the address selects, how the states are read, and
 // where the report came from.
 
-import { boardTag } from "@crumbkit/compliance-headless/board";
 import { namedRun } from "@crumbkit/compliance-headless/runs";
 import { ageWord, moment, shortCommit } from "@crumbkit/compliance-headless/words";
 import { useRepositoryCompliance } from "@crumbkit/compliance-react/useRepositoryCompliance";
@@ -35,8 +34,6 @@ export function RepositoryPage({
   }
   const commit = column.commit === null ? null : shortCommit(column.commit);
   const run = namedRun(column);
-  // A board's own page names the board path where a repository's names its branch's run.
-  const board = boardTag(column);
   const selected = view.selected;
   return (
     <>
@@ -52,12 +49,6 @@ export function RepositoryPage({
           ) : (
             <span className="cs-cap">
               Report
-              {board === null ? null : (
-                <>
-                  {" "}
-                  from <span className="cs-mono">{board}</span>
-                </>
-              )}
               {run === null ? null : (
                 <>
                   {" "}

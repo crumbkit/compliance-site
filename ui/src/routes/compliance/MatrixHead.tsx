@@ -98,15 +98,11 @@ export function MatrixHead({
         const name = column.name;
         const head = view.columns[index];
         const added = stored.added.includes(name);
-        // A board's own column is headed "this board", tinted, with its board path under it (artboard 63).
-        const tint = head?.board === true ? "cs-r cs-boardcol" : "cs-r";
-        let label = grouped ? shortName(name) : name;
-        if (head?.board === true) label = head.label;
         return (
-          <th key={name} className={added ? `${tint} cs-added` : tint} scope="col">
+          <th key={name} className={added ? "cs-r cs-added" : "cs-r"} scope="col">
             <span className="cs-hcell">
               <a href={repositoryHash(name)} aria-label={head?.spoken ?? name}>
-                {label}
+                {grouped ? shortName(name) : name}
               </a>
               <ColumnMenu
                 name={name}
@@ -119,11 +115,6 @@ export function MatrixHead({
                 }}
               />
             </span>
-            {head === undefined || head.tag === null ? null : (
-              <span className="cs-tag-board" aria-hidden="true">
-                {head.tag}
-              </span>
-            )}
             {grouped ? null : <ReportAge document={document} view={view} index={index} />}
           </th>
         );

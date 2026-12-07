@@ -12,7 +12,7 @@ as a workflow artifact.
 
 - `compliance-site fetch --config <FILE> --reports <DIR>` downloads each
   repository's newest rules report, from a GitHub Actions artifact through
-  `gh`, from a path, or from a board through `board rules report`.
+  `gh` or from a path.
 - `compliance-site build --config <FILE> --reports <DIR> --out <SITE>`
   writes `<SITE>/compliance.json` and `<SITE>/compliance.html`.
 

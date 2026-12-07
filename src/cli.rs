@@ -13,9 +13,7 @@ use crumbkit::schemas::{SCHEMAS_LIST, SCHEMAS_SHOW, SchemasList, SchemasShow};
 use crumbkit::{NoInput, Tool, ViewFlags};
 
 use crate::commit::Commit;
-use crate::compliance::fetch::{
-    COMPLIANCE_BOARD_FETCH_RECORD, COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD,
-};
+use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
 use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, ConfigSource};
 
 /// Build a compliance page from the rules reports of many repositories.
@@ -42,7 +40,6 @@ pub const TOOL: Tool = Tool::new().help(
         .file_formats(&[
             COMPLIANCE_CONFIG,
             COMPLIANCE_FETCH_RECORD,
-            COMPLIANCE_BOARD_FETCH_RECORD,
         ])
         .root_verbs(
             &["build", "fetch"],
@@ -94,7 +91,7 @@ pub const TOOL: Tool = Tool::new().help(
                             "--reports",
                             "reports",
                         ],
-                        "Read the config from the board's record, and write each report, a board source's from board rules report",
+                        "Read the config from the board's record, and write each repository's newest report",
                     )
                     .needs(&["board"]),
                 ])
@@ -147,8 +144,8 @@ pub const TOOL: Tool = Tool::new().help(
             crumbkit_starmap::list_leaf(&["self", "environment", "list"]),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
-                    &["compliance-site/board-fetch/v1"],
-                    "Print the JSON Schema of the record of a board source's fetch",
+                    &["compliance-site/fetch/v1"],
+                    "Print the JSON Schema of the record that a fetch writes beside a report",
                 )])
                 .effects(Effects::read_only())
                 .document(SCHEMAS_SHOW),

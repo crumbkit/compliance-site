@@ -2,6 +2,10 @@ compliance-site build --config invalid.toml --reports reports
   fails with compliance-site::compliance::config_invalid
   hint
 
+compliance-site build --config board-source.toml --reports reports
+  fails with compliance-site::compliance::config_invalid
+  hint
+
 compliance-site build --config trial-outside.toml --reports reports
   fails with compliance-site::compliance::trial_outside_root
   hint

@@ -281,23 +281,6 @@ export const DriftSchema = z.object({
   other_set: z.boolean(),
 });
 
-/** The newest board fetch of a column, which Board refused. */
-export const FetchFailureSchema = z.object({
-  code: z.string(),
-  fetched_at: z.string(),
-  report_commit: z.string().nullable(),
-  report_generated: z.string().nullable(),
-  report_uncommitted: z.boolean().nullable(),
-});
-
-/** The kind of machine that both read a board's report and built the
- * document. The page says "on this Mac" for a Mac, and names no machine
- * for another, such as a CI runner, which a later reader cannot see. */
-export const MachineSchema = z.enum(["mac", "other"]);
-
-/** Where a column's report comes from. */
-export const PlaceSchema = z.enum(["repository", "board"]);
-
 /** One refusal or warning a report met. */
 export const RefusedSchema = z.object({
   code: z.string(),
@@ -321,7 +304,6 @@ export const SourceRunSchema = z.object({
 /** One repository's column. */
 export const RepositoryColumnSchema = z.object({
   age_s: z.number().int().nonnegative().nullable(),
-  board_path: z.string().nullable().optional(),
   board_version: z.string().nullable(),
   code: z.string().nullable(),
   commit: z.string().nullable(),
@@ -331,15 +313,12 @@ export const RepositoryColumnSchema = z.object({
   counts: StateCountsSchema,
   drift: DriftSchema.nullable(),
   every_hours: z.number().int().nonnegative().nullable().optional(),
-  fetch_failure: FetchFailureSchema.nullable().optional(),
-  fetched_here: MachineSchema.nullable().optional(),
   field: z.string().nullable(),
   generated: z.string().nullable(),
   group: z.string().nullable(),
   message: z.string().nullable(),
   name: z.string(),
   newest_run: BranchRunSchema.nullable().optional(),
-  place: PlaceSchema.optional(),
   refused: z.array(RefusedSchema),
   report: ReportStateSchema,
   report_run: BranchRunSchema.nullable().optional(),

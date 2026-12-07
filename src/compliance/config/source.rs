@@ -52,8 +52,7 @@ pub struct BoardAccess {
 }
 
 impl BoardAccess {
-    /// No Board, for a build or a fetch whose config is a file and names no
-    /// board source.
+    /// No Board, for a build or a fetch whose config is a file.
     #[must_use]
     pub const fn none() -> Self {
         Self {
@@ -68,8 +67,7 @@ impl BoardAccess {
 /// are read from and the record it came from.
 pub(in crate::compliance) struct Loaded {
     pub(in crate::compliance) config: Config,
-    /// The directory that `path` sources and `board` directories are read
-    /// from.
+    /// The directory that `path` sources are read from.
     pub(in crate::compliance) base: PathBuf,
     /// The board path of the config record; `None` for a file.
     pub(in crate::compliance) record: Option<String>,
@@ -80,7 +78,9 @@ pub(in crate::compliance) struct Loaded {
 /// # Errors
 ///
 /// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be
-/// read or used, [`ComplianceError::TrialOutsideRoot`] when its trial
+/// read or used, [`ComplianceError::ConfigOldSchema`] when it names the id
+/// that compliance-site 0.1.0 read, [`ComplianceError::ConfigBoardSource`]
+/// when a source's kind is `board`, [`ComplianceError::TrialOutsideRoot`] when its trial
 /// folder is not under its root, [`ComplianceError::NoConfig`] when the
 /// board does not hold the record or Board refuses it, and
 /// [`ComplianceError::NoBoard`] when Board does not start.
@@ -126,6 +126,7 @@ pub(in crate::compliance) fn problem_error(problem: ConfigProblem) -> Compliance
     } = problem;
     match kind {
         ProblemKind::OldSchema { line } => ComplianceError::ConfigOldSchema { line, message },
+        ProblemKind::BoardSource { line } => ComplianceError::ConfigBoardSource { line, message },
         ProblemKind::Invalid => ComplianceError::ConfigInvalid { line, message },
         ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot { line, message },
         ProblemKind::GroupUnknown => ComplianceError::GroupUnknown { line, message },

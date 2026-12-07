@@ -20,6 +20,7 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
 
   it("says how many rules reach how many repositories, and how many fail", () => {
     expect(view.headline).toBe("14 rules reach 4 repositories, and 7 of them fail");
+    expect(view.reportsHeading).toBe("Reports by repository · 4 configured");
   });
 
   it("counts the rules in each tile", () => {

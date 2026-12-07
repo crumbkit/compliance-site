@@ -91,15 +91,6 @@ export function shortMoment(iso: string): string {
   return `${at.getUTCDate()} ${month} ${at.getUTCFullYear()}, ${hours}:${minutes} UTC`;
 }
 
-/** Returns an RFC 3339 time in UTC as its day, month and clock, such as "29 Nov 03:18". */
-export function dayClock(iso: string): string {
-  const at = new Date(iso);
-  const hours = String(at.getUTCHours()).padStart(2, "0");
-  const minutes = String(at.getUTCMinutes()).padStart(2, "0");
-  const month = (MONTHS[at.getUTCMonth()] ?? "").slice(0, 3);
-  return `${at.getUTCDate()} ${month} ${hours}:${minutes}`;
-}
-
 /**
  * Returns the words after the imposed set's commit that say where it came
  * from: ", the rules commit of the newest report" when the newest report

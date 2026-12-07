@@ -73,7 +73,7 @@ Write each repository's newest report from GitHub and the record of its runs, an
 compliance-site fetch --config compliance.toml --reports reports
 ```
 
-Read the config from the board's record, and write each report, a board source's from board rules report.
+Read the config from the board's record, and write each repository's newest report.
 
 ```sh
 compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports
@@ -82,7 +82,7 @@ compliance-site fetch --config board:/projects/compliance/compliance.toml --repo
 ### Columns
 
 - `repository`: The repository, `owner/repo`.
-- `state`: `fetched`, `no_report`, `copied`, `reported` or `failed`.
+- `state`: `fetched`, `no_report`, `copied` or `failed`.
 - `newest_run`: The number of the newest finished run on the branch; null when the workflow has none or the fetch failed.
 - `report_run`: The number of the run the written report came from; null when none holds the artifact.
 - `commits_since`: Commits on the branch since the report's commit; null when not counted.
@@ -267,10 +267,10 @@ Print the JSON Schema of each document
 
 ### Examples
 
-Print the JSON Schema of the record of a board source's fetch.
+Print the JSON Schema of the record that a fetch writes beside a report.
 
 ```sh
-compliance-site schemas show compliance-site/board-fetch/v1
+compliance-site schemas show compliance-site/fetch/v1
 ```
 
 ### Columns

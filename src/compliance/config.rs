@@ -17,14 +17,11 @@ use toml::Spanned;
 use super::report::RuleSource;
 
 mod checks;
+mod lenient;
 pub(super) mod source;
 
 /// The id that the config's `schema` key must hold.
 pub(crate) const SCHEMA: &str = "compliance-site/config/v1";
-
-/// The id that compliance-site 0.1.0 read a config by. A config that names it
-/// is refused with a hint that names [`SCHEMA`].
-const SCHEMA_0_1_0: &str = "flightdeck/compliance-config/v1";
 
 /// The imposed set's root when the config names none.
 const DEFAULT_ROOT: &str = "/rules";
@@ -32,10 +29,6 @@ const DEFAULT_ROOT: &str = "/rules";
 /// The trial folder under the imposed set's root when the config names
 /// none, as answered on 28 November.
 const DEFAULT_TRIAL: &str = "imposed/trial";
-
-/// The board path a `board` source reports on when it names none: the
-/// board itself.
-const DEFAULT_BOARD_PATH: &str = "/";
 
 /// The age in days after which a run reads stale when the config names
 /// none, as answered on 23 November.
@@ -47,8 +40,9 @@ const DEFAULT_STALE_AFTER_DAYS: u32 = 7;
 #[schemars(title = "compliance-site/config/v1")]
 pub(crate) struct ConfigFile {
     /// `compliance-site/config/v1`.
-    #[schemars(with = "String")]
-    schema: Spanned<String>,
+    // [`lenient::problem`] checks the id before this type is read.
+    #[serde(rename = "schema")]
+    _schema: String,
     /// The pages' title, such as `Compliance`.
     title: String,
     /// The most whole days since a report or a suite's run before it reads
@@ -131,7 +125,7 @@ pub(crate) struct OneRow {
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Source {
-    /// `github-artifact`, `path`, `board` or `url`.
+    /// `github-artifact`, `path` or `url`.
     pub(crate) kind: SourceKind,
     /// The workflow file whose newest finished run on the branch holds the
     /// artifact, such as `ci.yml`.
@@ -143,15 +137,9 @@ pub(crate) struct Source {
     /// The branch whose runs count, such as `main`.
     #[serde(default)]
     pub(crate) branch: Option<String>,
-    /// The report's path, for the `path` kind, from the config's directory;
-    /// or for the `board` kind the board path to report on, such as `/` for
-    /// the board itself, `/` when left out.
+    /// The report's path, for the `path` kind, from the config's directory.
     #[serde(default)]
     pub(crate) path: Option<String>,
-    /// The board's directory, for the `board` kind, from the config's
-    /// directory, which `board -C` opens.
-    #[serde(default)]
-    pub(crate) board: Option<String>,
     /// The report's address, for the `url` kind, which `fetch` does not
     /// read yet.
     #[serde(default)]
@@ -172,8 +160,6 @@ pub(crate) enum SourceKind {
     GithubArtifact,
     /// A file.
     Path,
-    /// A board, whose `board rules report` the fetch runs.
-    Board,
     /// An address that serves the report.
     Url,
 }
@@ -314,17 +300,6 @@ pub(crate) struct RepositoryName {
     repo: String,
 }
 
-impl Repository {
-    /// Returns the board path its report covers when its source is a board,
-    /// `/` when the source names none, or `None` for any other source.
-    pub(crate) fn board_path(&self) -> Option<&str> {
-        self.source
-            .as_ref()
-            .filter(|source| source.kind == SourceKind::Board)
-            .map(|source| source.path.as_deref().unwrap_or(DEFAULT_BOARD_PATH))
-    }
-}
-
 impl RepositoryName {
     /// Returns the name, or `None` when it is not `owner/repo` with an
     /// owner of letters, digits and dashes and a repository of letters,
@@ -368,8 +343,8 @@ impl fmt::Display for RepositoryName {
 pub(crate) enum Origin {
     /// A local file, whose sources may name any path.
     File,
-    /// A record in a board, which is shared, so its `path` and `board`
-    /// values stay under the directory compliance-site started in.
+    /// A record in a board, which is shared, so its `path` values stay under
+    /// the directory compliance-site started in.
     Record,
 }
 
@@ -392,6 +367,12 @@ pub(crate) enum ProblemKind {
     /// `schema` at `line` names the id that compliance-site 0.1.0 read.
     OldSchema {
         /// The line of `schema`, from 1.
+        line: usize,
+    },
+    /// The `kind` at `line` of `[source]` or of a repository's source is
+    /// `board`, which compliance-site 0.1.0 read.
+    BoardSource {
+        /// The line of `kind`, from 1.
         line: usize,
     },
     /// `[imposed] trial` is not a folder under `[imposed] root`.
@@ -457,8 +438,8 @@ impl Config {
     /// # Errors
     ///
     /// Returns a [`ConfigProblem`] when the text is not TOML, a key is
-    /// unknown or of the wrong type, `schema` names another id, a
-    /// repository's name is not `owner/repo`, a repository is named
+    /// unknown or of the wrong type, `schema` names another id, a source's
+    /// kind is `board`, a repository's name is not `owner/repo`, a repository is named
     /// twice, one repository's report is another's fetch record, as for
     /// `owner/app` and `owner/app.fetch`, or `[imposed] trial` is not under
     /// `[imposed] root`.
@@ -472,29 +453,18 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// As [`Config::parse`], and also when a `board` source names no board
-    /// or a path that is not a board path, or a record's `path` or `board`
-    /// is absolute or holds `..`.
+    /// As [`Config::parse`], and also when a record's `path` is absolute or
+    /// holds `..`.
     pub(crate) fn parse_from(text: &str, origin: Origin) -> Result<Self, ConfigProblem> {
+        if let Some(problem) = lenient::problem(text) {
+            return Err(problem);
+        }
         let file: ConfigFile = toml::from_str(text).map_err(|error| {
             ConfigProblem::invalid(
                 error.span().map(|span| line_of(text, span.start)),
                 error.message().trim_end().to_owned(),
             )
         })?;
-        if file.schema.get_ref() != SCHEMA {
-            let found = file.schema.get_ref();
-            let line = line_of(text, file.schema.span().start);
-            return Err(ConfigProblem {
-                kind: if found == SCHEMA_0_1_0 {
-                    ProblemKind::OldSchema { line }
-                } else {
-                    ProblemKind::Invalid
-                },
-                line: Some(line),
-                message: format!("schema is {found}, and compliance-site reads {SCHEMA}"),
-            });
-        }
         let at_least_1 = |value: &Spanned<u32>, key: &str| {
             if *value.get_ref() == 0 {
                 Err(ConfigProblem::invalid(

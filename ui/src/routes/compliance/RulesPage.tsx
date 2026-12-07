@@ -4,7 +4,6 @@
 // sortable table of rules and the counts by checker, by when an agent is
 // shown a rule and by kind.
 
-import { boardTag } from "@crumbkit/compliance-headless/board";
 import type { RepositoryColumn } from "@crumbkit/compliance-headless/document";
 import type { RuleEntry } from "@crumbkit/compliance-headless/rules";
 import { commitSource, shortCommit } from "@crumbkit/compliance-headless/words";
@@ -21,27 +20,14 @@ import { useId, useMemo, useRef } from "react";
 import type { PageProps } from "./CompliancePage.tsx";
 import { RunLink, StateChip, TrialTag } from "./parts.tsx";
 
-/**
- * Where a report on the Rules page came from: a board's own report names its
- * board path, such as "board · /", where a repository's names its run, and a
- * report from no run shows a dash.
- */
-function ReportPlace({
-  board,
+/** The CI run a report on the Rules page came from, or a dash for a report from no run. */
+function SourceRun({
   report,
   column,
 }: {
-  readonly board: string | null;
   readonly report: { readonly run: string | null; readonly branch: string | null };
   readonly column: RepositoryColumn | undefined;
 }) {
-  if (board !== null) {
-    return (
-      <span className="cs-mono" style={{ fontSize: 12 }}>
-        {board}
-      </span>
-    );
-  }
   if (report.run === null) return <span className="cs-dash">–</span>;
   return <RunLink column={column} label={`${report.branch ?? "main"} ${report.run}`} />;
 }
@@ -192,15 +178,13 @@ export function RulesPage({ document, search, navigate }: PageProps) {
           <tbody>
             {view.reports.map((report) => {
               const column = document.repositories.find((each) => each.name === report.name);
-              // A board's own report names its board path where a repository's names its run.
-              const board = column === undefined ? null : boardTag(column);
               return (
                 <tr key={report.name}>
                   <td className="cs-mono" style={{ fontSize: 13 }}>
                     {report.name}
                   </td>
                   <td>
-                    <ReportPlace board={board} report={report} column={column} />
+                    <SourceRun report={report} column={column} />
                     {report.runNote === null ? null : (
                       <span className="cs-cap"> · {report.runNote}</span>
                     )}

@@ -23,8 +23,8 @@ Options:
           Print help (see a summary with '-h')
 
 Examples:
-  compliance-site schemas show compliance-site/board-fetch/v1
-          Print the JSON Schema of the record of a board source's fetch
+  compliance-site schemas show compliance-site/fetch/v1
+          Print the JSON Schema of the record that a fetch writes beside a report
 
 Columns:
   id      The document's id, such as `shelf/books-list/v1`.

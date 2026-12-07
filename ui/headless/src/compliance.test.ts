@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import { suiteName } from "./matrix.ts";
+import { matrixHeading, suiteName } from "./matrix.ts";
 import {
   branchRun,
   fixtureDocument,
   withColumn,
+  withEveryCheckCurrent,
   withInvalidReport,
   withoutRepository,
   withStaleReport,
@@ -19,6 +20,15 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
 
   it("says what fails, in how many repositories, and which sent no report", () => {
     expect(view.headline).toBe("12 checks fail in 3 repositories, and 1 repository sent no report");
+  });
+
+  it("counts the repositories in the matrix's heading", () => {
+    expect(view.matrixHeading).toBe("Rules and checks by repository · 4 repositories");
+    expect(matrixHeading(1)).toBe("Rules and checks by repository · 1 repository");
+  });
+
+  it("says every check is current when none fails, is stale or lacks a report", () => {
+    expect(complianceView(withEveryCheckCurrent(), every).headline).toBe("Every check is current");
   });
 
   it("gives each tile its count and the list it links to", () => {
