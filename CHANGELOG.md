@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.2.0] - 2026-12-07
 
 - compliance-site names its documents, failure codes, packages and stored
   view after itself, in place of the names they had in flightdeck. To
@@ -92,8 +92,8 @@
   repository's CI again.
 - The page calls a suite a suite, such as "Gates suite", where it said
   "Gates audit", and says that a review or a CI job judges a written rule.
-- The Rules page's note about a report made against a different commit of the
-  imposed rules names that commit and no longer calls it older.
+- The drift list of `@crumbkit/compliance-headless` says that a report "Reads
+  a different commit of the imposed set", where it said "an older commit".
 - In `@crumbkit/compliance-headless`, `rowName` takes the document's
   repositories, a matrix row has `concern`, a repository's written rules have
   `text`, `concern` and `status`, and the `argv` of `recheck` is null for a
@@ -149,4 +149,5 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.2.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.0
 [0.1.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.1.0
