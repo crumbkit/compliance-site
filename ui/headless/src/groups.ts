@@ -212,7 +212,7 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
         return {
           id: row.id,
           short,
-          name: rowName(row),
+          name: rowName(row, document.repositories),
           checker: checkerWord(row.checker, true),
           rollUp: memberRollUp,
           state: memberState,

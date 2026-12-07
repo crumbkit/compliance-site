@@ -65,13 +65,39 @@
   that names no rules commit, such as one from trew 0.2.0 or earlier, has a
   null `drift.behind` and gets no note.
 - A report's suites join the groups they name. A group's roll-up takes their
-  states, so a failing review audit makes its group fail, and each group
+  states, so a failing review suite makes its group fail, and each group
   cell gains `suites`, the report's pass, fail and no-run counts. A suite in
   a `[matrix] one_row` group draws only in that group's row, with its run's
   age or "no run" under the cell, and the group panel lists it with its
   title and the sentence the Failing or Stale list gives it. A suite in two
   `one_row` groups fails the build with
   `compliance-site::compliance::group_overlap`.
+- The page says why a written rule is stale. A rule with no recorded CI
+  result or review, or with an out-of-date review, was blamed on the age of
+  its report, such as "Its report is 0 days old". The Stale list now has one
+  item for each repository and reason, such as "No CI result or review is
+  recorded for BASE-24 and PROC-1.", and the cells say "no result" or "old
+  review".
+- A rule that the reports give different requirements has a null
+  `requirement` and `purpose` in `compliance-site/compliance/v1`, where it
+  had the first report's. A script that reads `compliance.json` finds null
+  for such a rule. The page names it by its standard and id, such as
+  "rust-standards BASE-24", with its concern's title under the name.
+- At phone width the Rules page and a repository's page stack their columns,
+  filters and tables, so no page is wider than the window and no card covers
+  the rules table.
+- The page no longer tells a reader to run `board rules report`, which Board
+  has removed. For a report that trew wrote it gives `trew report --results
+  results.json`, and for one that Board wrote it says to run the
+  repository's CI again.
+- The page calls a suite a suite, such as "Gates suite", where it said
+  "Gates audit", and says that a review or a CI job judges a written rule.
+- The Rules page's note about a report made against a different commit of the
+  imposed rules names that commit and no longer calls it older.
+- In `@crumbkit/compliance-headless`, `rowName` takes the document's
+  repositories, a matrix row has `concern`, a repository's written rules have
+  `text`, `concern` and `status`, and the `argv` of `recheck` is null for a
+  report that Board wrote.
 - compliance-site's own report holds the suite `gates`, with the results of
   CI's `lane`, `contract` and `ui` jobs, and the crumbkit/standards commit
   of its indexes.

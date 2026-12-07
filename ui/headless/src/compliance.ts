@@ -8,7 +8,7 @@
 // that hold a trial member; the counted figures leave the trial rows out.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
-import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
+import { failurePhrase, type StaleReason, staleAge, stalePhrase, staleReason } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row, StateCounts } from "./document.ts";
 import { FINDING_KINDS, findingMeaning, findingParts } from "./findings.ts";
 import {
@@ -415,10 +415,56 @@ function ruleKind(rules: readonly Row[]): string {
   return written === rules.length ? "written rule" : "rule";
 }
 
-/** Returns the Stale list, oldest first, with a stale report's rules as one item for its repository. */
+/**
+ * Returns the ids that a written rules' item names, such as "BASE-24", as a
+ * reader finds them in their standard. Two rules that share an id are named
+ * with their folder, such as "rust-standards BASE-24".
+ */
+function writtenNames(rules: readonly Row[]): string[] {
+  const shorts = rules.map((rule) => shortName(rule.id));
+  return rules.map((rule, at) => {
+    const short = shorts[at] ?? rule.id;
+    return shorts.filter((each) => each === short).length > 1
+      ? rule.id.replace(/^\/rules\//, "").replaceAll("/", " ")
+      : short;
+  });
+}
+
+/** Why one repository's rules are stale together: a reason its report records for written rules, or the report's own age. */
+type SharedReason = StaleReason | "report";
+
+/** The reasons, in the order a repository's items of one age take. */
+const SHARED_REASONS: readonly SharedReason[] = ["no_run", "report", "stale"];
+
+/** Returns the sentence of `rules`, which are stale in `column` for `reason`. */
+function sharedDetail(
+  column: RepositoryColumn,
+  reason: SharedReason,
+  rules: readonly Row[],
+): string {
+  const one = rules.length === 1;
+  switch (reason) {
+    case "no_run":
+      return `No CI result or review is recorded for ${andList(writtenNames(rules))}.`;
+    case "stale":
+      return `The recorded ${one ? "review" : "reviews"} of ${andList(writtenNames(rules))} ${one ? "is" : "are"} out of date.`;
+    case "report": {
+      const days = column.age_s === null ? "old" : `${daysWord(column.age_s)} old`;
+      return `Its report is ${days}, so the ${andList(staleNames(rules))} ${one ? "rule is" : "rules are"} stale.`;
+    }
+  }
+}
+
+/**
+ * Returns the Stale list, oldest first, with one item for each suite and
+ * zero rule, and one for each repository and reason that its other rules
+ * share. A rule with no result and a suite with no run sort as the oldest.
+ */
 function staleItems(document: ComplianceDocument, rows: readonly MatrixRow[]): CheckItem[] {
   const items: { item: CheckItem; age: number }[] = [];
-  const staleRules = new Map<number, Row[]>();
+  const shared = document.repositories.map(
+    (): Record<SharedReason, Row[]> => ({ no_run: [], report: [], stale: [] }),
+  );
   for (const row of rows) {
     document.repositories.forEach((column, index) => {
       const source = sourceRow(row, column);
@@ -426,9 +472,7 @@ function staleItems(document: ComplianceDocument, rows: readonly MatrixRow[]): C
       if (source === undefined || cell === undefined || cell.state !== "stale") return;
       const said = stalePhrase(source, cell);
       if (said === null) {
-        const list = staleRules.get(index);
-        if (list === undefined) staleRules.set(index, [source]);
-        else list.push(source);
+        shared[index]?.[staleReason(source, cell) ?? "report"].push(source);
         return;
       }
       items.push({
@@ -445,25 +489,27 @@ function staleItems(document: ComplianceDocument, rows: readonly MatrixRow[]): C
       });
     });
   }
-  for (const [index, rules] of staleRules) {
-    const column = document.repositories[index];
-    if (column === undefined) continue;
-    const days = column.age_s === null ? "old" : `${daysWord(column.age_s)} old`;
-    const verb = rules.length === 1 ? "is" : "are";
-    const detail = `Its report is ${days}, so the ${andList(staleNames(rules))} ${rules.length === 1 ? "rule" : "rules"} ${verb} stale.`;
-    items.push({
-      age: column.age_s ?? Number.POSITIVE_INFINITY,
-      item: {
-        key: `report ${column.name}`,
-        repositories: [column.name],
-        name: counted(rules.length, ruleKind(rules)),
-        detail,
-        phrase: [detail],
-        run: runLabel(column),
-        rule: null,
-      },
-    });
-  }
+  document.repositories.forEach((column, index) => {
+    for (const reason of SHARED_REASONS) {
+      const rules = shared[index]?.[reason] ?? [];
+      if (rules.length === 0) continue;
+      const detail = sharedDetail(column, reason, rules);
+      items.push({
+        age: (reason === "no_run" ? null : column.age_s) ?? Number.POSITIVE_INFINITY,
+        item: {
+          key: `${reason} ${column.name}`,
+          repositories: [column.name],
+          name: counted(rules.length, ruleKind(rules)),
+          detail,
+          phrase: [detail],
+          run: runLabel(column),
+          rule: null,
+        },
+      });
+    }
+  });
+  // Two ages that are both infinite differ by NaN, which the sort reads as
+  // equal, so they keep their order.
   return items.sort((a, b) => b.age - a.age).map((entry) => entry.item);
 }
 
@@ -712,12 +758,12 @@ export function complianceView(
     matrixHeading: matrixHeading(document.repositories.length),
     sections,
     written: {
-      heading: "Written rules, judged by an audit",
+      heading: "Written rules, judged by a review or a CI job",
       rows: written,
       toggle: `Show ${counted(written.length, "written rule")}`,
       note: "These rules have no checker, so no cell gets a state of its own.",
     },
-    staleNote: `Stale means a repository's newest report, or a suite's newest clean full run, is older than ${days}. The window is written in the snapshot's document.`,
+    staleNote: `Stale means a repository's newest report, or a suite's newest clean full run, is older than ${days}, or a written rule has no recorded result or an out-of-date review. The window is written in the snapshot's document.`,
     trialNote: trial === null || trialCounts === null ? null : trialNote(trialCounts),
     trialLink: "See the trial list",
     trial,

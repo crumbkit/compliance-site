@@ -27,6 +27,11 @@
 //! gives one of them another value, the first still decides, and the
 //! document's `warnings` name the rule, the field and both reports. The
 //! build still succeeds.
+//!
+//! A row's `requirement` fits every repository in it. trew writes a
+//! repository's own adoption note as a rule's requirement, so when the
+//! reports give a rule different ones the row holds none, and the pages name
+//! it by its standard and id.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -36,7 +41,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::config::Config;
-use super::drift::Drift;
+use super::drift::{self, Drift};
 use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
 use super::joined::{self, JoinedRow};
@@ -402,7 +407,10 @@ pub struct Row {
     pub trial: bool,
     /// What the files must do, from the first report that holds the rule,
     /// taking first the reports on the imposed set's commit; null for a
-    /// suite or a rule that cannot be read.
+    /// suite, for a rule that cannot be read, and for a rule that the
+    /// reports give different requirements. A report that read another
+    /// commit of the set counts only for a rule that no other read report
+    /// holds.
     pub requirement: Option<String>,
     /// Why the requirement exists; null as for `requirement`.
     pub purpose: Option<String>,
@@ -677,6 +685,51 @@ fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Ro
     rows
 }
 
+/// Returns the reports in the order in which they describe a rule, in
+/// tiers: the `readable` ones that did not read another commit of the
+/// imposed set than `rules_commit`, with those that name it ahead of those
+/// that name none, then those that did, whose drift reads behind, then the
+/// `superseded` ones.
+fn tiers_of<'a>(
+    readable: &[Option<&'a Report>],
+    superseded: impl Iterator<Item = &'a Report>,
+    rules_commit: Option<&str>,
+) -> [Vec<&'a Report>; 3] {
+    let (behind, mut describing): (Vec<&Report>, Vec<&Report>) =
+        readable.iter().flatten().copied().partition(|report| {
+            drift::behind(report.board.rules_commit.as_deref(), rules_commit) == Some(true)
+        });
+    // The sort is stable, so each part keeps the config's order.
+    describing.sort_by_key(|report| report.board.rules_commit.is_none());
+    [describing, behind, superseded.collect()]
+}
+
+/// Clears the requirement and the purpose of each row whose rule has more
+/// than one requirement in the first of `tiers` that holds it, because one
+/// repository's own words do not describe the rule in another. A rule that a
+/// report could not read has no requirement to compare.
+fn clear_differing(rows: &mut BTreeMap<RowKey, Row>, tiers: &[Vec<&Report>]) {
+    for ((id, source), row) in rows {
+        let texts: BTreeSet<&str> = tiers
+            .iter()
+            .map(|tier| {
+                tier.iter()
+                    .flat_map(|report| &report.rules)
+                    .filter(|rule| rule.id == *id && Some(rule.source) == *source)
+                    .collect::<Vec<&RuleRow>>()
+            })
+            .find(|rules| !rules.is_empty())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|rule| rule.requirement.as_deref())
+            .collect();
+        if texts.len() > 1 {
+            row.requirement = None;
+            row.purpose = None;
+        }
+    }
+}
+
 /// Builds the document from `config`, what the build read for each of its
 /// repositories in the same order, and `inputs`.
 pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> ComplianceDocument {
@@ -695,23 +748,17 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         rules_commit: rules_commit.clone(),
         ..inputs.clone()
     };
-    // A row describes its rule as the first report that holds it gives it,
-    // so the reports on the current commit of the imposed set come first,
-    // and a superseded report comes last.
-    let on_commit = |report: &&Report| {
-        rules_commit.is_some() && report.board.rules_commit.as_deref() == rules_commit.as_deref()
-    };
-    let (current, others): (Vec<&Report>, Vec<&Report>) =
-        readable.iter().flatten().copied().partition(on_commit);
     let superseded = columns.iter().filter_map(|column| match column {
         Column::Superseded(report) => Some(*report),
         _ => None,
     });
+    let tiers = tiers_of(&readable, superseded, rules_commit.as_deref());
     // Only the reports whose cells the columns draw describe a rule's
     // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
-    let mut rows = rows_of(current.into_iter().chain(others).chain(superseded));
+    let mut rows = rows_of(tiers.iter().flatten().copied());
+    clear_differing(&mut rows, &tiers);
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {

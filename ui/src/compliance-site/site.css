@@ -371,6 +371,9 @@ td {
   padding-top: 7px;
   padding-bottom: 7px;
 }
+.cs-state-head {
+  width: 200px;
+}
 tr:last-child td {
   border-bottom: 0;
 }
@@ -605,6 +608,9 @@ dl.cs-key dd {
 }
 .cs-item > div:first-child {
   min-width: 0;
+}
+.cs-item > .cs-kind {
+  white-space: nowrap;
 }
 
 /* The grouped matrix and its live controls (artboards 66 to 74): the
@@ -962,9 +968,12 @@ a.cs-btn:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Phone width (artboard 73): the controls stack, the tiles go to two
-   columns without their chips, the matrix drops its checker column and the
-   members' names, and each control is 44 px tall. */
+/* Phone width. On the Compliance page (artboard 73) the controls stack, the
+   tiles go to two columns without their chips, the matrix drops its checker
+   column and the members' names, and each control is 44 px tall. On the Rules
+   page (artboard 53) and a repository's page (artboard 56) the columns and the
+   filters stack, the selected rule comes first, and each row of a table marked
+   cs-stack becomes a block: its name and state, then its other cells. */
 @media (max-width: 600px) {
   .cs-page {
     min-width: 0;
@@ -975,8 +984,14 @@ a.cs-btn:hover {
   .cs-top {
     flex-wrap: wrap;
   }
-  .cs-cols2 {
+  .cs-cols2,
+  .cs-cols3,
+  .cs-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .cs-seg,
+  .cs-row.cs-nowrap:has(.cs-seg) {
+    flex-wrap: wrap;
   }
   .cs-wide-only {
     display: none;
@@ -1057,5 +1072,117 @@ a.cs-btn:hover {
   }
   .cs-pop {
     width: min(358px, calc(100vw - 32px));
+  }
+  .cs-head,
+  .cs-hero {
+    flex-wrap: wrap;
+  }
+  .cs-split > .cs-colm {
+    display: contents;
+  }
+  .cs-split .cs-detail {
+    order: -1;
+  }
+  .cs-segs {
+    gap: 10px;
+  }
+  .cs-segs .cs-cap {
+    flex: 0 0 100%;
+  }
+  .cs-segs .cs-seg button {
+    height: 44px;
+  }
+  .cs-ref,
+  .cs-sub2 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cs-item > div:first-child,
+  .cs-detail .cs-lab,
+  .cs-detail td {
+    overflow-wrap: anywhere;
+  }
+  .cs-stack,
+  .cs-stack tbody {
+    display: block;
+  }
+  .cs-stack thead {
+    display: none;
+  }
+  .cs-stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .cs-stack tr:last-child {
+    border-bottom: 0;
+  }
+  .cs-stack td {
+    display: block;
+    order: 2;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cs-stack td:has(> .cs-dash) {
+    display: none;
+  }
+  .cs-stack td:first-child {
+    order: 0;
+    flex: 1 1 calc(100% - 90px);
+    max-width: calc(100% - 90px);
+    font-size: 14px;
+    color: var(--foreground);
+  }
+  .cs-stack td.cs-st {
+    order: 1;
+    width: 82px;
+    text-align: right;
+  }
+  .cs-stack td.cs-st .cs-chip {
+    min-width: 76px;
+  }
+  /* The rules table keeps its two sort buttons, and a rule's caption takes a
+     line of its own under the repositories. */
+  .cs-rt.cs-stack thead {
+    display: block;
+  }
+  .cs-rt.cs-stack thead tr {
+    padding: 0;
+    gap: 16px;
+    border: 0;
+  }
+  .cs-rt.cs-stack th {
+    display: none;
+  }
+  .cs-rt.cs-stack th:has(button) {
+    display: block;
+    width: auto;
+    border: 0;
+    padding: 0;
+  }
+  .cs-rt.cs-stack th button {
+    min-height: 44px;
+  }
+  .cs-rt.cs-stack td.cs-full {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .cs-rt.cs-stack td.cs-st {
+    display: contents;
+    text-align: left;
+  }
+  .cs-rt.cs-stack td.cs-st > .cs-chip {
+    order: 1;
+    align-self: flex-start;
+  }
+  .cs-rt.cs-stack td.cs-st > .cs-cap {
+    order: 4;
+    flex: 0 0 100%;
   }
 }

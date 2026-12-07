@@ -157,9 +157,18 @@
   incomplete, with `omitted.pins` above 0; "applied when a body is
   evaluated" and "a model reads the body against the rubric" under a
   pattern or judged rule whose only target is `body`; "judged by the review
-  audit" under a written rule that `/suites/review` judges; and "owed by
-  pull request #1460", "owed by a review" or "owed by a decision" under an
+  suite" under a written rule that `/suites/review` judges, and "judged by a
+  review or a CI job" under one that names no suite; and "owed by pull
+  request #1460", "owed by a review" or "owed by a decision" under an
   obligation.
+- A row's `requirement` and `purpose` come from the first report that holds
+  the rule. Both are null when the reports give the rule different
+  requirements, as trew's reports do when each repository describes in its
+  own words how it meets a standard's rule. A report made against another
+  commit of the imposed set counts only for a rule that no other report
+  holds.
+- A written rule that trew judges is stale when its report records no CI
+  result or review for it (`no_run`), or an out-of-date review (`stale`).
 
 ### trew's report
 
@@ -291,11 +300,28 @@
     runs and how old its newest run is. A repository whose newest run
     uploaded no report names that run and its commit. Under the header, a
     note names each repository whose report reads `drift.behind: true`,
-    such as "owner/api drifts in another rule: it reads an older commit of
-    the imposed set. It keeps this one as the set says."
+    such as "owner/api's report was made against a different commit of the
+    imposed rules, 86b33d4, so its rules may differ from the set shown
+    here."
   - `#/repositories/<name>`: one repository's page. It shows its report,
     the commits on the branch since the report's run, its measured rules, its rules with nothing to measure, its suites, its
-    written rules, the detail of the selected rule and a legend.
+    written rules, the detail of the selected rule and a legend. The detail
+    says how to check the report again: `trew report --results
+    results.json` for a report that trew wrote, and only a new run of the
+    repository's CI for a report that Board wrote.
+- A rule is named by its requirement. A rule with none is named by its
+  standard and id, such as "rust-standards BASE-24", when trew wrote every
+  report that holds it and it is in its standard's group. The matrix and a
+  repository's page then show the title of its other group, such as
+  "Secrets and safety", under the name. Any other rule with no requirement,
+  such as one in the `local` group, is named by its path.
+- A stale written rule says "no result" or "old review" under its chip, on
+  the Rules page, on its repository's page and in a group cell's panel. The
+  Stale list has one item for each repository and reason, such as "No CI
+  result or review is recorded for BASE-24 and PROC-1." or "The recorded
+  review of BASE-24 is out of date." A rule that is stale because its report
+  is older than the window gives the report's age. A rule with no result and
+  a suite with no run come first, as the oldest.
 - Filters, the sort and the selected rule live in the address, so a reload
   or a shared link opens the same view.
 - The Compliance page's matrix:
@@ -319,7 +345,7 @@
     group when it joins another group's row, such as "local docs-tree";
   - opens a panel beside it when a joined row's cell is pressed, listing
     each member that reaches the repository, failing first, with its
-    requirement, state and value, then the members that do not reach it.
+    requirement or its name, its state and its value, then the members that do not reach it.
     A suite member shows its title and the sentence the Failing or Stale
     list gives it, and a suite of another repository is left out of the
     members that do not reach it;
@@ -341,7 +367,10 @@
   place of No report.
 - At phone width the controls stack and are 44 px tall, the tiles go to two
   columns without their chips, and the matrix drops its Checker column and
-  the members' names and shows one value per cell.
+  the members' names and shows one value per cell. On the Rules page and a
+  repository's page the cards, the filters and each table's row stack, and
+  the selected rule's detail comes first. No page is wider than the window;
+  the matrix scrolls inside its card.
 - The page keeps the removed repositories and hidden categories in its
   address, as `#/?removed=owner%2Fa,owner%2Fb&hidden=suites,written`, so a
   reload, a bookmark or a link keeps them in every browser. It also keeps

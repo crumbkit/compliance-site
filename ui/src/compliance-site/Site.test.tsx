@@ -15,6 +15,7 @@ import {
   REFUSAL_CODE,
   refusedSampleJson,
   sampleJson,
+  trewSampleJson,
   trialSampleJson,
 } from "../../tests/fixtures/compliance/sample.ts";
 import { DOCUMENT_ID, inlineSource } from "./inlineSource.ts";
@@ -204,7 +205,7 @@ describe("the Compliance page", () => {
     expect(matrixRowNames()).toEqual([
       "A Python file stays under 40 KB",
       "Node is at least 22.12",
-      "Python standard audit",
+      "Python standard suite",
     ]);
   });
 
@@ -237,9 +238,9 @@ describe("the Compliance page", () => {
 
   it("writes TypeScript with its capitals in the matrix and the stale list", async () => {
     await drawAt("#/");
-    expect(within(matrix()).getByText("TypeScript standard audit")).toBeInTheDocument();
+    expect(within(matrix()).getByText("TypeScript standard suite")).toBeInTheDocument();
     const stale = screen.getByRole("region", { name: /^Stale checks/ });
-    expect(within(stale).getByText(/TypeScript standard audit/)).toBeInTheDocument();
+    expect(within(stale).getByText(/TypeScript standard suite/)).toBeInTheDocument();
     expect(screen.queryByText(/Typescript/)).toBeNull();
   });
 
@@ -290,7 +291,7 @@ describe("the Compliance page", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "data-pipeline fails 1 rule and 1 audit",
+        name: "data-pipeline fails 1 rule and 1 suite",
       }),
     ).toBeInTheDocument();
   });
@@ -313,9 +314,6 @@ describe("a repository's page", () => {
     ).toContain("1 file over: pipeline/transform/joins.py 46,880");
     const detail = screen.getByRole("region", { name: /^Failing · A Python file/ });
     expect(within(detail).getByText("/rules/python/file-size")).toBeInTheDocument();
-    expect(
-      within(detail).getByText("board rules report --path /repos/data-pipeline"),
-    ).toBeInTheDocument();
   });
 
   it("lists the failing rule first and sets the paths it measured in the mono face", async () => {
@@ -345,10 +343,10 @@ describe("a repository's page", () => {
     expect(within(value("Measured at")).getByText("7f20c4d")).toHaveClass("cs-mono");
   });
 
-  it("names the audit that judges the written rules and the age of its run", async () => {
+  it("says that a review or a CI job judges the written rules", async () => {
     await drawAt("#/repositories/data-pipeline");
     const written = screen.getByRole("region", { name: /^Written rules · / });
-    expect(within(written).getByText("Judged by the Python standard audit, 1 d ago")).toBeVisible();
+    expect(within(written).getByText("Judged by a review or a CI job")).toBeVisible();
   });
 
   it("moves to another rule's detail when its name is pressed", async () => {
@@ -439,7 +437,8 @@ describe("the Rules page", () => {
     const row = within(reports)
       .getAllByRole("row")
       .find((each) => each.textContent?.startsWith("data-pipeline"));
-    expect(row?.textContent).toBe("data-pipelinemain run #3017f20c4d6 h9current");
+    // A phone, whose table has no headings, also shows the words old and rules.
+    expect(row?.textContent).toBe("data-pipelinemain run #3017f20c4d6 h old9 rulescurrent");
     expect(within(present(row)).getByRole("link")).toHaveAttribute(
       "href",
       "https://github.com/platform/data-pipeline/actions/runs/7000301",
@@ -505,7 +504,7 @@ describe("the pages of a document with the fetch's runs (artboards 52, 54 and 55
         .getAllByRole("row")
         .find((each) => each.textContent?.startsWith(name))?.textContent;
     expect(line("mobile-app")).toBe(
-      "mobile-appmain run #2310 · finished without uploading a controls reporte19b04f–5no report",
+      "mobile-appmain run #2310 · finished without uploading a controls reporte19b04f–5 rulesno report",
     );
     expect(line("identity-service")).toContain(
       "main run #77 · Its controls job runs daily, and the newest main run is 9 days old.",
@@ -993,7 +992,7 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
       item.querySelector(".cs-cap")?.textContent,
     ]);
     expect(items).toEqual([
-      ["Review audit", "crumbkit/deadband · failing"],
+      ["Review suite", "crumbkit/deadband · failing"],
       ["Job control", "crumbkit/deadband · 4 written"],
       ["Lifecycle and Owed obligations", "crumbkit/deadband · 1 and 2 written"],
       ["Command-line output", "crumbkit/flare · 3 written"],
@@ -1110,16 +1109,16 @@ describe("the imposed commit's source (artboard 75)", () => {
     );
   });
 
-  it("notes under the Rules page's headline a report that reads an older commit", async () => {
+  it("notes under the Rules page's headline a report made against a different commit", async () => {
     await drawAt("#/rules", newestCommitSampleJson());
-    expect(screen.getByText(/^crumbkit\/starmap drifts in another rule/)).toHaveTextContent(
-      "crumbkit/starmap drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.",
+    expect(screen.getByText(/^crumbkit\/starmap's report was made against/)).toHaveTextContent(
+      "crumbkit/starmap's report was made against a different commit of the imposed rules, 9a41c07, so its rules may differ from the set shown here.",
     );
   });
 
   it("notes no report under the Rules page's headline when each reads the imposed commit", async () => {
     await drawAt("#/rules", groupedSampleJson());
-    expect(screen.queryByText(/drifts in another rule/)).toBeNull();
+    expect(screen.queryByText(/different commit of the imposed rules/)).toBeNull();
   });
 
   it("prints the line as before when the build was told the commit", async () => {
@@ -1152,9 +1151,9 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
     );
   }
 
-  it("draws Tests and reviews among the suites, with each suite's age or no run, and no Review audit row", async () => {
+  it("draws Tests and reviews among the suites, with each suite's age or no run, and no Review suite row", async () => {
     await drawReviews();
-    expect(matrixRowNames().some((name) => name.startsWith("Review audit"))).toBe(false);
+    expect(matrixRowNames().some((name) => name.startsWith("Review suite"))).toBe(false);
     const tests = rowNamed("Tests and reviews");
     expect(tests).toHaveTextContent("3 rules, 6 suites");
     // The Checker cell sets its words in the column's plain face, as
@@ -1183,7 +1182,7 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
     expect(panel).toHaveTextContent("1 of 2 members that reach deadband fails");
     const first = present([...panel.querySelectorAll(".cs-mem")][0]);
     expect(first).toHaveTextContent("/suites/deadband-review");
-    expect(first).toHaveTextContent("Review audit");
+    expect(first).toHaveTextContent("Review suite");
     expect(first).toHaveTextContent(
       "The run at 5c02e7b, 18 days ago, failed 1 case: boundary-typing.",
     );
@@ -1200,6 +1199,113 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
     const panel = screen.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
     expect(within(panel).getByText(/not reach crumbkit\/deadband/)).toHaveTextContent(
       /^2 members do not reach crumbkit\/deadband: standards\/full-audit, standards\/record-paths\.$/,
+    );
+  });
+});
+
+describe("the written rules that trew judges", () => {
+  const BASE_24 = "/rules/rust-standards/BASE-24";
+  const PIPELINE = `#/repositories/data-pipeline?rule=${encodeURIComponent(BASE_24)}`;
+
+  it("names a rule whose reports disagree by its standard and id in the matrix, over its concern", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/", trewSampleJson());
+    const opener = screen.queryByRole("button", { name: /^Show \d+ written rules/ });
+    if (opener !== null) await user.click(opener);
+    const row = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((each) => each.textContent?.startsWith("rust-standards BASE-24")),
+    );
+    const name = present(within(row).getAllByRole("cell")[0]);
+    expect(present([...name.querySelectorAll(".cs-ids")][0])).toHaveTextContent(
+      /^Secrets and safety$/,
+    );
+    expect(row).toHaveTextContent("no result");
+    expect(row).toHaveTextContent("old review");
+  });
+
+  it("gives each reason its own sentence in the Stale list", async () => {
+    await drawAt("#/", trewSampleJson());
+    const stale = screen.getByRole("region", { name: /^Stale checks/ });
+    expect(stale).toHaveTextContent("No CI result or review is recorded for BASE-24 and SVC-12.");
+    expect(stale).toHaveTextContent("The recorded review of BASE-24 is out of date.");
+    expect(stale).toHaveTextContent("Its report is 9 days old");
+  });
+
+  it("lists a repository's written rules with the reason beside the state, and the concern under an id", async () => {
+    await drawAt(PIPELINE, trewSampleJson());
+    const written = screen.getByRole("region", { name: /^Written rules · / });
+    const items = [...written.querySelectorAll(".cs-item")].map((item) => item.textContent);
+    expect(items).toContain("rust-standards BASE-24Secrets and safetystale · no result");
+    expect(items.some((item) => item?.endsWith("Overrides.stale · no result"))).toBe(true);
+  });
+
+  it("opens a rule whose reports disagree with no Requirement line and trew's command", async () => {
+    await drawAt(PIPELINE, trewSampleJson());
+    const detail = screen.getByRole("region", { name: "Stale · rust-standards BASE-24" });
+    expect(within(detail).queryByText("Requirement")).toBeNull();
+    expect(within(detail).getByText("trew report --results results.json")).toHaveClass("cs-code");
+    expect(detail).toHaveTextContent(
+      "Run it in a checkout of data-pipeline, where results.json is the results file that its CI wrote, or re-run its CI on main. The next snapshot shows the newest main run's report.",
+    );
+  });
+
+  it("gives no command for a report that Board wrote", async () => {
+    const { container } = await drawAt("#/repositories/data-pipeline");
+    const detail = screen.getByRole("region", { name: /^Failing · A Python file/ });
+    expect(detail).toHaveTextContent(
+      "To check againRe-run data-pipeline's CI on main. The next snapshot shows the newest main run's report.",
+    );
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it("names the rule, its path and its reason on the Rules page", async () => {
+    await drawAt("#/rules", trewSampleJson());
+    const rules = screen.getByRole("region", { name: /^Rules · / });
+    const row = present(
+      within(rules)
+        .getAllByRole("row")
+        .find((each) => each.textContent?.startsWith("rust-standards BASE-24")),
+    );
+    expect(row).toHaveTextContent(BASE_24);
+    expect(row).toHaveTextContent("data-pipeline: no result");
+  });
+
+  it("names the rule the same way in its group's panel", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/", trewSampleJson(true));
+    const row = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((each) => each.textContent?.startsWith("Secrets and safety")),
+    );
+    await user.click(within(row).getByRole("button", { name: /^data-pipeline/ }));
+    const panel = screen.getByRole("region", { name: "Secrets and safety for data-pipeline" });
+    const member = present(
+      [...panel.querySelectorAll(".cs-mem")].find((each) => each.textContent?.includes(BASE_24)),
+    );
+    expect(member.querySelector("p")).toHaveTextContent(/^rust-standards BASE-24$/);
+    expect(member).toHaveTextContent("no result");
+  });
+
+  it.each([
+    ["the Compliance page", "#/", sampleJson],
+    ["the Rules page", "#/rules", sampleJson],
+    ["a repository's page", "#/repositories/data-pipeline", sampleJson],
+    ["the Compliance page of trew's reports", "#/", trewSampleJson()],
+    ["the Rules page of trew's reports", "#/rules", trewSampleJson()],
+    ["a repository's page of trew's report", PIPELINE, trewSampleJson()],
+  ])("neither names board rules report nor calls a suite an audit on %s", async (_, hash, json) => {
+    const { container } = await drawAt(hash, json);
+    expect(container.textContent).not.toMatch(/board rules report/);
+    expect(container.textContent).not.toMatch(/\baudit\b/);
+  });
+
+  it("says that each repository's main run publishes its report on the Rules page's last line", async () => {
+    await drawAt("#/rules");
+    expect(screen.getByText(/^Read from the newest report/)).toHaveTextContent(
+      "Read from the newest report of each repository that the build's config names. Each repository's main run publishes its report.",
     );
   });
 });

@@ -17,7 +17,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
   const sizeView = repositoryView(fixtureDocument(), "owner/api", size);
 
   it("says what the repository fails and where its report came from", () => {
-    expect(view?.headline).toBe("owner/api fails 7 rules and 1 audit");
+    expect(view?.headline).toBe("owner/api fails 7 rules and 1 suite");
     expect(view?.subtitle).toBe("Report at c9bc29d, 1 h before the snapshot");
     expect(repositoryView(fixtureDocument(), "owner/ci", none)?.subtitle).toBe(
       "Report from run #7 at cc4f451, 1 h before the snapshot",
@@ -78,8 +78,8 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
     ]);
   });
 
-  it("names the suite that judges its written rules and the age of that suite's run", () => {
-    expect(view?.written.caption).toBe("Judged by the Rust standard audit, 1 d ago");
+  it("says that a review or a CI job judges its written rules", () => {
+    expect(view?.written.caption).toBe("Judged by a review or a CI job");
   });
 
   it("heads the failing panel's table with the budget's unit and gives it no Checker or Reads row", () => {
@@ -117,13 +117,6 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
     expect(view?.selected?.id).toBe("/rules/docs/reference");
     expect(view?.selected?.label).toBe("Failing · Each repository has a command reference");
     expect(sizeView?.selected?.over).toEqual([{ file: "/src/main.rs", used: 67 }]);
-    expect(view?.selected?.recheck.argv).toEqual([
-      "board",
-      "rules",
-      "report",
-      "--path",
-      "/repos/api",
-    ]);
   });
 
   it("opens the rule the address names, and ignores one that does not reach the repository", () => {
@@ -153,7 +146,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
       ["No handler serves every route", "failing"],
       ["Pin Rust 1.99 or later", "failing"],
       ["No service still calls the v1 webhook signer", "failing"],
-      ["Rust standard audit", "failing"],
+      ["Rust standard suite", "failing"],
     ]);
   });
 
@@ -168,7 +161,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
       "A budget is over, a pin is behind, a pattern matched, a doc is over its level, too deep or unlinked, an exists or contains rule found no file, a contains rule's files lack an expression, a measure is not 0, or the newest run failed a case.",
     );
     expect(view?.legend[1]?.meaning).toBe(
-      "The newest report or clean run is older than 7 days, or no clean run exists.",
+      "The newest report or clean run is older than 7 days, no clean run exists, or a written rule has no recorded result or an out-of-date review.",
     );
   });
 

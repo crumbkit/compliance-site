@@ -162,7 +162,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
             state.
           </span>
         </div>
-        <table>
+        <table className="cs-stack">
           <thead>
             <tr>
               <th scope="col">Repository</th>
@@ -204,11 +204,17 @@ export function RulesPage({ document, search, navigate }: PageProps) {
                     ) : (
                       <time className="cs-num" dateTime={column.generated} title={column.generated}>
                         {report.age}
+                        <span className="cs-narrow-only"> old</span>
                       </time>
                     )}
                   </td>
-                  <td className="cs-num">{report.rules ?? "–"}</td>
-                  <td>
+                  <td className="cs-num">
+                    {report.rules ?? "–"}
+                    <span className="cs-narrow-only">
+                      {report.rules === 1 ? " rule" : " rules"}
+                    </span>
+                  </td>
+                  <td className="cs-st">
                     <StateChip word={report.word} />
                   </td>
                 </tr>
@@ -239,7 +245,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
           </h2>
           <span className="cs-cap">{sorted}</span>
         </div>
-        <table className="cs-rt">
+        <table className="cs-rt cs-stack">
           <thead>
             <tr>
               <th {...ruleHeader}>
@@ -259,7 +265,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
               <th scope="col" style={{ width: 190 }}>
                 Repositories
               </th>
-              <th {...stateHeader} style={{ width: 200 }}>
+              <th {...stateHeader} className="cs-state-head">
                 <button {...page.getSortButtonProps("state")}>
                   State{glyph(stateHeader["aria-sort"])}
                 </button>
@@ -277,14 +283,15 @@ export function RulesPage({ document, search, navigate }: PageProps) {
                 <td className="cs-kind">{rule.kind}</td>
                 <td className="cs-kind">{rule.checker}</td>
                 <td>
+                  <span className="cs-narrow-only">shown: </span>
                   <span className="cs-mono" style={{ fontSize: 12 }}>
                     {rule.shown}
                   </span>
                 </td>
-                <td>
+                <td className="cs-full">
                   <Reach rule={rule} />
                 </td>
-                <td>
+                <td className="cs-st">
                   <StateChip word={rule.word} />
                   {rule.caption === null ? null : (
                     <span className="cs-cap" style={{ display: "block", marginTop: 2 }}>
@@ -296,7 +303,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
             ))}
             {page.hidden === 0 ? null : (
               <tr>
-                <td colSpan={6}>
+                <td className="cs-full" colSpan={6}>
                   <button className="cs-ghost" {...page.getMoreButtonProps()}>
                     {page.moreLabel} ▸
                   </button>
@@ -356,9 +363,8 @@ export function RulesPage({ document, search, navigate }: PageProps) {
       </div>
 
       <div className="cs-cap">
-        Read from the newest report of each repository that the build's config names. Each report is
-        the output of <span className="cs-mono">board rules report</span> in that repository's main
-        run.
+        Read from the newest report of each repository that the build's config names. Each
+        repository's main run publishes its report.
       </div>
     </>
   );

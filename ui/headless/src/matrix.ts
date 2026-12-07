@@ -33,6 +33,7 @@ import {
   ageWord,
   cellWord,
   checkerWord,
+  concernTitle,
   reportWord,
   rowName,
   shortName,
@@ -90,6 +91,8 @@ export interface MatrixRow {
   readonly joined: JoinedRow | null;
   /** Under a joined row's title: its rule count and members' names; null otherwise. */
   readonly ids: string | null;
+  /** Under a rule named by its standard and id: its concern's title, such as "Secrets and safety"; null otherwise. */
+  readonly concern: string | null;
   readonly cells: readonly MatrixCell[];
 }
 
@@ -122,12 +125,12 @@ const SPELLED: Readonly<Record<string, string>> = {
   javascript: "JavaScript",
 };
 
-/** Returns a suite's name for people from the rest of its path, such as "TypeScript standard audit" from "typescript-standard". */
+/** Returns a suite's name for people from the rest of its path, such as "TypeScript standard suite" from "typescript-standard". */
 export function suiteName(rest: string): string {
   const words = rest.split("-").filter((word) => word !== "");
   const first = words[0] ?? rest;
   const spelled = SPELLED[first] ?? `${first.charAt(0).toUpperCase()}${first.slice(1)}`;
-  return [spelled, ...words.slice(1), "audit"].join(" ");
+  return [spelled, ...words.slice(1), "suite"].join(" ");
 }
 
 /** Returns the matrix cell of `cell`, in `row`, in `column`. */
@@ -161,7 +164,7 @@ function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn
 
 /** Returns the matrix row of a rule. */
 function ruleRow(document: ComplianceDocument, row: Row): MatrixRow {
-  const name = rowName(row);
+  const name = rowName(row, document.repositories);
   return {
     key: `${row.id} ${row.source ?? "suite"}`,
     id: row.id,
@@ -172,6 +175,7 @@ function ruleRow(document: ComplianceDocument, row: Row): MatrixRow {
     rows: [row],
     joined: null,
     ids: null,
+    concern: concernTitle(document, row),
     cells: document.repositories.map((column, index) => {
       const cell = row.cells[index] ?? absent(column.name);
       return matrixCell(name, row, cell, column);
@@ -232,6 +236,7 @@ function suiteRows(document: ComplianceDocument, rows: readonly Row[]): MatrixRo
       rows: members,
       joined: null,
       ids: null,
+      concern: null,
       cells,
     });
   }
@@ -266,6 +271,7 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
     rows: members,
     joined,
     ids: membersLine(joined, members, document.repositories),
+    concern: null,
     cells: document.repositories.map((column, index) => ({
       ...joinedCell(joined, members, index, column, document.repositories),
       caption: null,

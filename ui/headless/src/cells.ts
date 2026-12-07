@@ -26,6 +26,21 @@ import {
 /** What a zero rule's run measured, by measure. */
 type Measures = NonNullable<RuleFacts["zero"]>["measures"];
 
+/** Why a written rule is stale in a report that is not itself the reason: no CI result or review is recorded, or its review is out of date. */
+export type StaleReason = "no_run" | "stale";
+
+/** The words of each reason, under a cell's chip and wherever a page shows what the rule measured. */
+export const STALE_WORDS: Readonly<Record<StaleReason, string>> = {
+  no_run: "no result",
+  stale: "old review",
+};
+
+/** Returns why a stale written rule is stale, or null when its report's age is the reason and for any other cell. */
+export function staleReason(row: Row, cell: Cell): StaleReason | null {
+  if (cell.state !== "stale" || row.section !== "written") return null;
+  return cell.result === "no_run" || cell.result === "stale" ? cell.result : null;
+}
+
 /** Returns how many files a budget found over its limit, with those the report left out. */
 function overCount(facts: RuleFacts): number {
   return facts.over.length + facts.omitted.over;
@@ -97,6 +112,8 @@ export function cellCaption(row: Row, cell: Cell, column: RepositoryColumn): str
       ? null
       : runCaption(cell.run, cell.age_s);
   }
+  const reason = staleReason(row, cell);
+  if (reason !== null) return STALE_WORDS[reason];
   const facts = cell.facts;
   if (facts === null) return null;
   const found = findingCaption(row, cell);
@@ -248,6 +265,8 @@ export function measuredPhrase(row: Row, cell: Cell): Phrase {
   // A result a later Board adds reads as unknown for every checker, so no
   // rule's facts are read as if it passed.
   if (cell.result === "unknown") return ["not readable: a result this build does not know"];
+  const reason = staleReason(row, cell);
+  if (reason !== null) return [STALE_WORDS[reason]];
   if (facts === null) return ["–"];
   const found = findingMeasured(row, cell);
   if (found !== null) return found;

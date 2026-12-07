@@ -9,14 +9,17 @@
 //! - A zero rule reads current at `zero`, stale at `stale` and `no_run`,
 //!   and failing at `not_zero` and `missing_measure`.
 //! - A rule this Board does not measure reads written.
+//! - A written rule that trew judges from a CI result or a recorded review
+//!   reads current at `within`, and stale at `no_run`, when neither is
+//!   recorded, and at `stale`, when its review is out of date.
 //! - `unmeasured`, an `unreadable` rule and a result this build does not
 //!   know read not readable.
 //! - A suite reads failing when its newest clean full run failed a case,
 //!   stale when it has no such run or the run is older than the config's
 //!   `stale_after_days` at the build's time, and current otherwise.
 //!
-//! Stale is by age only, as answered on 23 November: commits since a run
-//! are shown beside the state and never change it.
+//! Commits since a run never make a check stale, as answered on 23 November:
+//! they are shown beside the state.
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -32,7 +35,8 @@ pub enum CellState {
     /// measure is not 0, or the newest run failed a case.
     Failing,
     /// The report or the suite's newest clean run is older than the
-    /// window, or no clean run exists.
+    /// window, no clean run exists, or a written rule has no recorded result
+    /// or an out-of-date review.
     Stale,
     /// The cell cannot be judged: the report holds a refusal, a result
     /// this build does not know, or a rule the repository holds itself.

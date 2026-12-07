@@ -492,3 +492,61 @@ export function withEveryCheckCurrent(
   }));
   return recount({ ...document, repositories, rows });
 }
+
+/** The state each result of a written rule reads as. */
+const WRITTEN_STATES = { within: "current", no_run: "stale", stale: "stale" } as const;
+
+/** What trew records for a written rule in one repository: a pass, no CI result or review, or an out-of-date review. */
+type WrittenResult = keyof typeof WRITTEN_STATES;
+
+/**
+ * Returns `document`, the fixture by default with every report written by
+ * trew, with one more written rule as trew writes it: `id`, such as
+ * "/rules/rust-standards/BASE-24", in its standard's own group and in the
+ * concern group `/rules/groups/rust`, with `results` by repository. The rule
+ * reaches no other repository. Its requirement is null, as the build writes
+ * it when the reports give it different requirements, unless `fields` sets one.
+ */
+export function withTrewRule(
+  id: string,
+  results: Readonly<Record<string, WrittenResult>>,
+  fields: Partial<Row> = {},
+  document: ComplianceDocument = withTrewColumns(),
+): ComplianceDocument {
+  const model = document.rows.find((row) => row.section === "written" && row.source === "imposed");
+  if (model === undefined) throw new Error("the document has no written rule to copy");
+  const standard = id.split("/").at(-2) ?? "";
+  const facts = model.cells.find((cell) => cell.state === "written")?.facts ?? null;
+  const row: Row = {
+    ...model,
+    id,
+    section: "written",
+    source: "imposed",
+    requirement: null,
+    purpose: null,
+    checker: null,
+    judged_by: null,
+    kind: "standing",
+    show: "failing",
+    groups: [`/rules/groups/${standard}`, "/rules/groups/rust"],
+    cells: document.repositories.map((column) => {
+      const result = results[column.name];
+      return {
+        repository: column.name,
+        state: result === undefined ? "absent" : WRITTEN_STATES[result],
+        code: null,
+        result: result ?? null,
+        facts: result === undefined ? null : facts,
+        run: null,
+        age_s: null,
+      };
+    }),
+    ...fields,
+  };
+  const rows = [...document.rows, row].sort(
+    (a, b) =>
+      Number(a.section === "written") - Number(b.section === "written") ||
+      (a.section === "written" ? a.id.localeCompare(b.id) : 0),
+  );
+  return recount({ ...document, rows });
+}
