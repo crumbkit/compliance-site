@@ -11,4 +11,3 @@ compliance-site/self-environment-list/v1  output  document  The environment vari
 compliance-site/schemas-show/v1           output  document  The JSON Schema of each document id given.
 compliance-site/config/v1                 file    document  The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.
 compliance-site/fetch/v1                  file    document  The record beside a report that compliance-site fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.
-compliance-site/board-fetch/v1            file    document  The record beside a board source's last report that compliance-site fetch wrote when Board refused its newest report: Board's code and when the fetch ran.

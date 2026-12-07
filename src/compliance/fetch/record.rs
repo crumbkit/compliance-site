@@ -1,16 +1,11 @@
-//! The records that `compliance-site fetch` writes beside a
-//! repository's report as `<owner>/<repo>.fetch.json`, which the build
-//! reads. A `compliance-site/fetch/v1` record says what the fetch
-//! learned of the repository's GitHub runs. A
-//! `compliance-site/board-fetch/v1` record says that Board refused the
-//! newest report of a `board` source, so the report beside it, when there is
-//! one, is the last one a fetch read.
+//! The `compliance-site/fetch/v1` record that `compliance-site fetch` writes
+//! beside a repository's report as `<owner>/<repo>.fetch.json`, which the
+//! build reads. It says what the fetch learned of the repository's GitHub
+//! runs.
 //!
-//! The first record names runs by their number, address, commit and time.
-//! Neither holds a token or a person: GitHub's run records name the actor
-//! who started a run, and the fetch drops that field, and a board record
-//! keeps Board's code and not its message, which can name a directory of
-//! the machine that fetched.
+//! The record names runs by their number, address, commit and time. It holds
+//! no token and no person: GitHub's run records name the actor who started a
+//! run, and the fetch drops that field.
 
 use std::io::Read as _;
 use std::path::Path;
@@ -23,13 +18,18 @@ use crate::compliance::report::Unread;
 /// The id that a record of GitHub runs holds in `schema`.
 pub(crate) const SCHEMA: &str = "compliance-site/fetch/v1";
 
-/// The id that a record of a refused board report holds in `schema`.
-pub(crate) const BOARD_SCHEMA: &str = "compliance-site/board-fetch/v1";
-
-/// The ids that compliance-site 0.1.0 wrote in a record's `schema`.
-const SCHEMAS_0_1_0: &[&str] = &[
-    "flightdeck/compliance-fetch/v1",
-    "flightdeck/compliance-board-fetch/v1",
+/// The ids that an earlier compliance-site wrote in a record's `schema`, each
+/// with the version that wrote it. No release wrote the last one.
+const EARLIER_SCHEMAS: &[(&str, &str)] = &[
+    ("flightdeck/compliance-fetch/v1", "compliance-site 0.1.0"),
+    (
+        "flightdeck/compliance-board-fetch/v1",
+        "compliance-site 0.1.0",
+    ),
+    (
+        "compliance-site/board-fetch/v1",
+        "an earlier compliance-site",
+    ),
 ];
 
 /// The start of every run's address that a record may hold: a page on
@@ -74,69 +74,6 @@ pub struct FetchRecord {
     pub commits_since_code: Option<String>,
 }
 
-/// A board fetch, written beside the report: one that read the report, or
-/// one that Board refused or whose report compliance-site could not take, beside
-/// the report it kept.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[schemars(title = "compliance-site/board-fetch/v1")]
-pub struct BoardFetchRecord {
-    /// `compliance-site/board-fetch/v1`.
-    pub schema: String,
-    /// The repository, `owner/repo`, whose name the board's origin gives.
-    pub repository: String,
-    /// When the fetch ran, in UTC.
-    pub fetched_at: String,
-    /// The board path the report covers, such as `/`.
-    pub path: String,
-    /// Board's code, such as `board::query::timeout`, or compliance-site's own,
-    /// such as `compliance-site::output::over_budget`; left out when the fetch
-    /// read the report.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
-    /// The first 16 hex digits of the SHA-256 of the name of the machine
-    /// the fetch ran on, which the build compares with its own; left out
-    /// when the name could not be read.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub host_digest: Option<String>,
-    /// For a fetch with a code, the digest of the machine that read the
-    /// report it kept, from that fetch's record; left out otherwise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub report_host_digest: Option<String>,
-}
-
-/// A record beside a report: of GitHub runs, or of a refused board report.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Record {
-    /// What the fetch learned of the repository's GitHub runs.
-    Runs(Box<FetchRecord>),
-    /// Board refused the newest report of a board source.
-    BoardRefused(BoardFetchRecord),
-    /// The fetch read the newest report of a board source.
-    BoardReported(BoardFetchRecord),
-}
-
-impl From<FetchRecord> for Record {
-    fn from(record: FetchRecord) -> Self {
-        Self::Runs(Box::new(record))
-    }
-}
-
-impl From<BoardFetchRecord> for Record {
-    fn from(record: BoardFetchRecord) -> Self {
-        if record.code.is_some() {
-            Self::BoardRefused(record)
-        } else {
-            Self::BoardReported(record)
-        }
-    }
-}
-
-/// The part of a record that says which kind it is.
-#[derive(Deserialize)]
-struct Head {
-    schema: Option<String>,
-}
-
 /// One finished run of a repository's workflow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FetchedRun {
@@ -163,7 +100,7 @@ pub struct FetchedRun {
 ///
 /// Returns [`Unread::Invalid`] when the file cannot be read, is larger than
 /// the build reads, or [`parse`] refuses it.
-pub(crate) fn read(path: &Path, expected: &str) -> Result<Option<Record>, Unread> {
+pub(crate) fn read(path: &Path, expected: &str) -> Result<Option<FetchRecord>, Unread> {
     let invalid = |message: String| Unread::Invalid {
         field: None,
         message,
@@ -187,78 +124,39 @@ pub(crate) fn read(path: &Path, expected: &str) -> Result<Option<Record>, Unread
     parse(&bytes, expected).map(Some)
 }
 
-/// Reads the record of the repository `expected` from `bytes`, of either
-/// kind, by its `schema`.
+/// The part of a record that says which kind it is.
+#[derive(Deserialize)]
+struct Head {
+    schema: Option<String>,
+}
+
+/// Reads the record of the repository `expected` from `bytes`.
 ///
 /// # Errors
 ///
 /// Returns [`Unread::Invalid`], whose message starts "the fetch record",
 /// when the bytes are not JSON, a field is missing or of the wrong type,
-/// `schema` names neither id, the record names another repository, or a
+/// `schema` names another id, the record names another repository, or a
 /// run's `url` does not start with [`RUN_URL_PREFIX`].
-pub(crate) fn parse(bytes: &[u8], expected: &str) -> Result<Record, Unread> {
+pub(crate) fn parse(bytes: &[u8], expected: &str) -> Result<FetchRecord, Unread> {
     let head: Option<Head> = serde_json::from_slice(bytes).ok();
-    match head.and_then(|head| head.schema).as_deref() {
-        Some(BOARD_SCHEMA) => {
-            let record: BoardFetchRecord = typed(bytes)?;
-            check_repository(&record.repository, expected)?;
-            Ok(Record::from(record))
-        }
-        // A record without a readable `schema` fails in `parse_runs` at the
-        // field that is missing or of the wrong type.
-        Some(SCHEMA) | None => Ok(Record::Runs(Box::new(parse_runs(bytes, expected)?))),
-        Some(other) => Err(unknown_schema(other)),
+    // A record without a readable `schema` fails below at the field that is
+    // missing or of the wrong type.
+    if let Some(other) = head.and_then(|head| head.schema)
+        && other != SCHEMA
+    {
+        return Err(unknown_schema(&other));
     }
-}
-
-/// Refuses a record whose `schema` is `other`. A record that compliance-site
-/// 0.1.0 wrote names the fetch that writes it again under the new id.
-fn unknown_schema(other: &str) -> Unread {
-    let message = if SCHEMAS_0_1_0.contains(&other) {
-        format!(
-            "the fetch record's schema is {other}, which compliance-site 0.1.0 wrote; compliance-site reads {SCHEMA} or {BOARD_SCHEMA}, so run compliance-site fetch again"
-        )
-    } else {
-        format!(
-            "the fetch record's schema is {other}, and compliance-site reads {SCHEMA} or {BOARD_SCHEMA}"
-        )
-    };
-    Unread::Invalid {
-        field: Some("schema".to_owned()),
-        message,
-    }
-}
-
-/// Reads `bytes` as `T`, or says which field is wrong.
-fn typed<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, Unread> {
-    let mut deserializer = serde_json::Deserializer::from_slice(bytes);
-    serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
-        let path = error.path().to_string();
-        Unread::Invalid {
-            field: (path != ".").then_some(path),
-            message: format!("the fetch record is invalid: {}", error.into_inner()),
-        }
-    })
-}
-
-/// Refuses a record of `repository` at the path of `expected`.
-fn check_repository(repository: &str, expected: &str) -> Result<(), Unread> {
-    if repository.eq_ignore_ascii_case(expected) {
-        Ok(())
-    } else {
-        Err(Unread::Invalid {
+    let record: FetchRecord = typed(bytes)?;
+    if !record.repository.eq_ignore_ascii_case(expected) {
+        return Err(Unread::Invalid {
             field: Some("repository".to_owned()),
             message: format!(
-                "the fetch record is of {repository}, and its path is that of {expected}"
+                "the fetch record is of {}, and its path is that of {expected}",
+                record.repository
             ),
-        })
+        });
     }
-}
-
-/// Reads a record of GitHub runs of the repository `expected` from `bytes`.
-fn parse_runs(bytes: &[u8], expected: &str) -> Result<FetchRecord, Unread> {
-    let record: FetchRecord = typed(bytes)?;
-    check_repository(&record.repository, expected)?;
     for (field, run) in [
         ("newest_run.url", record.newest_run.as_ref()),
         ("report_run.url", record.report_run.as_ref()),
@@ -276,4 +174,35 @@ fn parse_runs(bytes: &[u8], expected: &str) -> Result<FetchRecord, Unread> {
         }
     }
     Ok(record)
+}
+
+/// Refuses a record whose `schema` is `other`. A record that an earlier
+/// compliance-site wrote names the fetch that replaces or removes it.
+fn unknown_schema(other: &str) -> Unread {
+    let writer = EARLIER_SCHEMAS
+        .iter()
+        .find(|(schema, _)| *schema == other)
+        .map(|(_, writer)| *writer);
+    let message = match writer {
+        Some(writer) => format!(
+            "the fetch record's schema is {other}, which {writer} wrote; compliance-site reads {SCHEMA}, so run compliance-site fetch again"
+        ),
+        None => format!("the fetch record's schema is {other}, and compliance-site reads {SCHEMA}"),
+    };
+    Unread::Invalid {
+        field: Some("schema".to_owned()),
+        message,
+    }
+}
+
+/// Reads `bytes` as `T`, or says which field is wrong.
+fn typed<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, Unread> {
+    let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+    serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
+        let path = error.path().to_string();
+        Unread::Invalid {
+            field: (path != ".").then_some(path),
+            message: format!("the fetch record is invalid: {}", error.into_inner()),
+        }
+    })
 }

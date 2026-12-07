@@ -145,7 +145,6 @@ fn the_compliance_formats_are_released() {
         "compliance-site/config/v1",
         "compliance-site/fetch/v1",
         "compliance-site/fetched/v1",
-        "compliance-site/board-fetch/v1",
     ] {
         assert!(published.contains_key(id), "{id} is not published");
         assert!(

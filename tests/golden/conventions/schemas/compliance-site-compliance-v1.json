@@ -1109,48 +1109,6 @@
         "note"
       ]
     },
-    "FetchFailure": {
-      "description": "The newest board fetch of a column, which Board refused.",
-      "type": "object",
-      "properties": {
-        "code": {
-          "description": "Board's code, such as `board::query::timeout`, or compliance-site's own,\nsuch as `compliance-site::output::over_budget`.",
-          "type": "string"
-        },
-        "fetched_at": {
-          "description": "When the refused fetch ran, in UTC.",
-          "type": "string"
-        },
-        "report_commit": {
-          "description": "The commit the kept report read; null when no report is kept or it\nnames none.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "report_generated": {
-          "description": "When the last report, which the fetch kept, was made; null when no\nreport is kept.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "report_uncommitted": {
-          "description": "Whether a record differed from that commit when the kept report was\nmade; null when no report is kept.",
-          "type": [
-            "boolean",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "code",
-        "fetched_at",
-        "report_generated",
-        "report_commit",
-        "report_uncommitted"
-      ]
-    },
     "FileOver": {
       "description": "One file over a per-file budget, or one directory over a per-directory\none.",
       "type": "object",
@@ -1493,21 +1451,6 @@
         "max"
       ]
     },
-    "Machine": {
-      "description": "The kind of machine that both read a board's report and built the\ndocument. The page says \"on this Mac\" for a Mac, and names no machine\nfor another, such as a CI runner, which a later reader cannot see.",
-      "oneOf": [
-        {
-          "description": "A Mac.",
-          "type": "string",
-          "const": "mac"
-        },
-        {
-          "description": "Any other machine.",
-          "type": "string",
-          "const": "other"
-        }
-      ]
-    },
     "MeasureValue": {
       "description": "One value a run recorded for a measure: a number, a label or a flag.",
       "anyOf": [
@@ -1671,21 +1614,6 @@
         "found"
       ]
     },
-    "Place": {
-      "description": "Where a column's report comes from.",
-      "oneOf": [
-        {
-          "description": "A repository, whose CI run or file gives its report.",
-          "type": "string",
-          "const": "repository"
-        },
-        {
-          "description": "A board, whose own `board rules report` gives its report.",
-          "type": "string",
-          "const": "board"
-        }
-      ]
-    },
     "Refused": {
       "description": "One refusal or warning a report met.",
       "type": "object",
@@ -1791,13 +1719,6 @@
           "format": "uint64",
           "minimum": 0
         },
-        "board_path": {
-          "description": "The board path the board's report covers, such as `/`; absent for a\nrepository.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "board_version": {
           "description": "The Board version that made the report.",
           "type": [
@@ -1866,28 +1787,6 @@
           "format": "uint32",
           "minimum": 0
         },
-        "fetch_failure": {
-          "description": "Why the newest board fetch gave no report, when Board refused it;\nabsent otherwise.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/FetchFailure"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "fetched_here": {
-          "description": "The kind of machine the board's newest report was read on, when it\nis the machine that built the document; absent otherwise.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Machine"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "field": {
           "description": "The path of the field that made the report invalid, such as\n`rules[0].result`, or `$type` for a `rules/report/v1` or\n`rules/report/v2` report or one of another `$type`; null otherwise.",
           "type": [
@@ -1930,10 +1829,6 @@
               "type": "null"
             }
           ]
-        },
-        "place": {
-          "description": "`board` for a board's own column, whose report `board rules report`\nmade; absent for a repository.",
-          "$ref": "#/$defs/Place"
         },
         "refused": {
           "description": "Each refusal and warning the report met, as it lists them.",

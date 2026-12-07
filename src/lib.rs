@@ -1,8 +1,8 @@
 //! compliance-site builds a one-file compliance page from the rules reports
 //! of many repositories. `compliance-site fetch` downloads each repository's
-//! newest rules report, from GitHub or from a board, and `compliance-site
-//! build` joins them into one compliance document and the page that draws
-//! it.
+//! newest rules report from GitHub or copies it from a path, and
+//! `compliance-site build` joins them into one compliance document and the
+//! page that draws it.
 //!
 //! The library holds the whole program, and the `compliance-site` binary
 //! calls [`run_from`]. It exports the [`compliance`], [`commit`] and
@@ -164,7 +164,6 @@ fn build(
         build_url: args.build_url.clone(),
         rules_commit: args.rules_commit.clone().map(commit::Commit::into_string),
         rules_branch: args.rules_branch.clone(),
-        host_digest: compliance::host_digest(),
     };
     let mut document = compliance::build(&request)?;
     let mut notes: Vec<String> = document.warning_lines();
@@ -200,13 +199,12 @@ fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]
         reports: args.reports.clone(),
         gh: spawn::Program::at_launch("gh", launch.as_deref(), environment.path()),
         fetched_at: jiff::Timestamp::now(),
-        host_digest: compliance::host_digest(),
     };
     let result = compliance::fetch(&request);
     crumbkit::finish(run, compliance::fetch::COMPLIANCE_FETCH, result)
 }
 
-/// Returns the Board that a build or fetch runs: the one that
+/// Returns the Board that reads a config record: the one that
 /// `COMPLIANCE_SITE_BOARD_PROGRAM` names, or `board` on `PATH`, on the board
 /// that `COMPLIANCE_SITE_BOARD` names, or the personal board.
 fn board_access(environment: &Environment) -> compliance::BoardAccess {

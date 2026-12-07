@@ -11,7 +11,6 @@
   | Document | `flightdeck/compliance/v1` | `compliance-site/compliance/v1` |
   | Config | `flightdeck/compliance-config/v1` | `compliance-site/config/v1` |
   | Fetch record | `flightdeck/compliance-fetch/v1` | `compliance-site/fetch/v1` |
-  | Board fetch record | `flightdeck/compliance-board-fetch/v1` | `compliance-site/board-fetch/v1` |
   | Fetch output | `flightdeck/compliance-fetched/v1` | `compliance-site/fetched/v1` |
   | Failure codes | `flightdeck::compliance::<reason>` | `compliance-site::compliance::<reason>` |
   | Failure code | `flightdeck::environment::invalid` | `compliance-site::environment::invalid` |
@@ -24,19 +23,30 @@
     config that names the old id fails with
     `compliance-site::compliance::config_invalid`, and the hint names the
     new id.
+  - In the same edit, replace each source of the kind `board`, which
+    compliance-site no longer reads. Name the report's file with a `path`
+    source, or its CI artifact with a `github-artifact` source.
   - Run `compliance-site fetch` again. A repository whose fetch record names
     an old id reads `invalid_report`, and the message names the new id.
   - The page moves a reader's stored view to the new key on their first
     visit and removes the old key. A view the new key already holds wins,
     and an old view that does not read is removed.
-- The page's top bar reads "compliance-site" in place of "flightdeck". The
-  hint for checking a board's report again names `compliance-site fetch` and
-  `compliance-site build`, and the error of a page with no document names
-  `compliance-site build --out`. The Rules page no longer says "Flightdeck
-  stores nothing.", because the page keeps a reader's view in the browser.
-- The descriptions of `compliance-site/fetch/v1` and
-  `compliance-site/board-fetch/v1` that `compliance-site schemas list` prints
-  name the command `compliance-site fetch`.
+- compliance-site no longer reads a report from a board. `fetch` and `build`
+  refuse a config whose source has the kind `board` with
+  `compliance-site::compliance::config_invalid`, name the line of the kind
+  and write nothing. `--config board:<path>` still reads a config from a
+  board.
+  - A config has no `board` key, and a fetch row has no `reported` state.
+  - The page has no column for a board, and a column of
+    `compliance-site/compliance/v1` has no `place`, `board_path`,
+    `fetch_failure` or `fetched_here`.
+  - `@crumbkit/compliance-headless` has no `./board` export.
+- The page's top bar reads "compliance-site" in place of "flightdeck", and
+  the error of a page with no document names `compliance-site build --out`.
+  The Rules page no longer says "Flightdeck stores nothing.", because the
+  page keeps a reader's view in the browser.
+- The description of `compliance-site/fetch/v1` that `compliance-site schemas
+  list` prints names the command `compliance-site fetch`.
 - A report from a Board before the contains checker leaves out which
   expressions a contains rule's files lack. compliance-site wrote that as an
   empty list and 0, so the page said "every expression found". In

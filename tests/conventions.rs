@@ -61,6 +61,18 @@ const INVALID: Failing<'_> = Failing::new(
     &["build", "--config", "invalid.toml", "--reports", "reports"],
 );
 
+/// `build` of a config whose last repository reads its report from a board.
+const BOARD_SOURCE: Failing<'_> = Failing::new(
+    CONFIG_INVALID,
+    &[
+        "build",
+        "--config",
+        "board-source.toml",
+        "--reports",
+        "reports",
+    ],
+);
+
 /// `build` of a config whose trial folder is not under its root.
 const TRIAL_OUTSIDE: Failing<'_> = Failing::new(
     TRIAL_OUTSIDE_ROOT,
@@ -156,6 +168,7 @@ const NO_GH_PROGRAM: Failing<'_> = Failing::new(
 /// The command lines that start compliance-site's recovery chains.
 const STARTS: &[Failing<'_>] = &[
     INVALID,
+    BOARD_SOURCE,
     TRIAL_OUTSIDE,
     UNKNOWN_GROUP,
     OVERLAP_GROUP,
@@ -168,6 +181,7 @@ const STARTS: &[Failing<'_>] = &[
 /// The lines that differ from a refused line by one word and succeed.
 const PAIRS: &[Twin<'_>] = &[
     Twin::new(INVALID, BUILD),
+    Twin::new(BOARD_SOURCE, BUILD),
     Twin::new(TRIAL_OUTSIDE, BUILD),
     Twin::new(UNKNOWN_GROUP, BUILD),
     Twin::new(OVERLAP_GROUP, BUILD),

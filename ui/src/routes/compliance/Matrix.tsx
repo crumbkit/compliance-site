@@ -4,10 +4,9 @@
 // under its chip, a line for each hidden category, and the trial rows of
 // signed artboard 60. A joined row's cell opens the group panel; any other
 // cell links to its rule on the repository's page.
-import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/compliance-headless/board";
 import { captionKey } from "@crumbkit/compliance-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
-import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
+import { type MatrixRow, matrixHeading } from "@crumbkit/compliance-headless/matrix";
 import {
   type Category,
   type MatrixLayout,
@@ -19,7 +18,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useState } from "react";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
 import { MatrixHead } from "./MatrixHead.tsx";
-import { chipClass, PhraseText, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
+import { chipClass, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
 import { TrialSection } from "./TrialSection.tsx";
 
@@ -123,25 +122,20 @@ const PLAIN_CAPTION =
   "Under each name: the age of its newest report at the snapshot. Under a suite's state: run age · commits since.";
 
 /**
- * A cell in a column with no report: a trial row's dashed chip, the word in
- * the stale colour's chip for a board whose newest report Board refused
- * (artboard 65), on any page, a grouped page's "no report" chip (artboard
- * 74), or the cell's word in grey on a page without [matrix] (signed
- * artboard 54).
+ * A cell in a column with no report: a trial row's dashed chip, a grouped
+ * page's "no report" chip (artboard 74), or the cell's word in grey on a
+ * page without [matrix] (signed artboard 54).
  */
 function NoReportCell({
   row,
   word,
   grouped,
-  refused,
 }: {
   readonly row: MatrixRow;
   readonly word: string;
   readonly grouped: boolean;
-  readonly refused: boolean;
 }) {
   if (row.trial) return <StateChip word={word} trial />;
-  if (refused) return <span className={chipClass("stale")}>{word}</span>;
   if (grouped) return <span className={chipClass("stale")}>no report</span>;
   return <span className="cs-cap">{word}</span>;
 }
@@ -179,9 +173,7 @@ function MatrixLine({
         const column = document.repositories[index];
         if (cell === undefined || column === undefined) return <td key={index} className="cs-r" />;
         // A column added on this visit keeps its tint down every cell (artboard 68).
-        // A board's own column is tinted down every cell (artboard 63).
-        const tint = isBoard(column) ? "cs-r cs-boardcol" : "cs-r";
-        const r = added.includes(column.name) ? `${tint} cs-added` : tint;
+        const r = added.includes(column.name) ? "cs-r cs-added" : "cs-r";
         if (cell.state === "absent") {
           return (
             <td key={cell.repository} className={`${r} cs-dash`}>
@@ -193,12 +185,7 @@ function MatrixLine({
         if (column.report === "no_report" || column.report === "invalid_report") {
           return (
             <td key={cell.repository} className={r}>
-              <NoReportCell
-                row={row}
-                word={cell.word}
-                grouped={grouped}
-                refused={(column.fetch_failure ?? null) !== null}
-              />
+              <NoReportCell row={row} word={cell.word} grouped={grouped} />
             </td>
           );
         }
@@ -375,14 +362,9 @@ export function MatrixCard({
     );
   const trialRows = trial === null ? [] : drawnTrial(trial.rows);
   const trialWritten = trial === null ? [] : drawnTrial(trial.written.rows);
-  // A board's own column is left out. When Board refused the board's
-  // newest report, the board's note under the matrix speaks for it; a board
-  // with no readable report and no refused fetch gets no line here, and its
-  // column header and the Missing list say it has no report.
   const degraded = columns.flatMap((index) => {
     const column = document.repositories[index];
     return column !== undefined &&
-      !isBoard(column) &&
       (column.report === "no_report" || column.report === "invalid_report")
       ? [column]
       : [];
@@ -394,10 +376,12 @@ export function MatrixCard({
     <section className={dim ? "cs-card cs-dim" : "cs-card"} aria-labelledby="matrix-heading">
       <div className="cs-head">
         <h2 className="cs-lab" id="matrix-heading">
-          <span className="cs-wide-only">{matrixHeading(document, columns)}</span>
+          <span className="cs-wide-only">{matrixHeading(columns.length)}</span>
           <span className="cs-narrow-only">
             By repository ·{" "}
-            {phoneShared ? sharedHeading(layout) : columnsCounted(document, columns)}
+            {phoneShared
+              ? sharedHeading(layout)
+              : counted(columns.length, "repository", "repositories")}
           </span>
         </h2>
         {grouped && layout.caption === "" ? null : (
@@ -505,15 +489,6 @@ export function MatrixCard({
           ) : null}
         </table>
       </div>
-      {view.boards.flatMap(({ index, note }) =>
-        note === null || !columns.includes(index)
-          ? []
-          : [
-              <div key={index} className="cs-cap">
-                <PhraseText phrase={note} />
-              </div>,
-            ],
-      )}
       {key.length === 0 ? null : (
         <dl className="cs-key" aria-label="What a failing caption says">
           {key.map((entry) => (

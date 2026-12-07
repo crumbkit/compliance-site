@@ -2,11 +2,11 @@
 // applies to, the drift of each, why the first failing repository fails and
 // how to check it again, what the rule checks, and the groups it is in.
 import { counted } from "@crumbkit/ui/a11y";
-import { recheck } from "./board.ts";
 import { failureDetail, measuredText } from "./cells.ts";
 import { CELL_STATES_WORST_FIRST, type ComplianceDocument, type Row } from "./document.ts";
 import { type DriftState, driftItems, driftState, driftsOn, driftWord } from "./drift.ts";
 import { type GroupEntry, groupEntries, groupsAddress } from "./groups.ts";
+import { recheck } from "./recheck.ts";
 import { ruleRows, trialIds } from "./rules.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 import {

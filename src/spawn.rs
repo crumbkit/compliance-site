@@ -2,10 +2,9 @@
 //!
 //! This module and its children are the only places that start a process
 //! (PROC-1). Every thread starts in a `std::thread::scope` that joins it
-//! (SVC-1). The module has three operations, and each states its own five
+//! (SVC-1). The module has two operations, and each states its own five
 //! items of PROC-2: `gh` runs the queries of GitHub that `compliance-site
-//! fetch` makes, `board` runs `board get` of a config record, and
-//! `board::report` runs `board rules report` for a fetch's `board` source.
+//! fetch` makes, and `board` runs `board get` of a config record.
 //!
 //! crumbkit-process starts each child in a process group of its own on
 //! Unix, or in a job object on Windows. When the child exits, or when the
@@ -27,8 +26,6 @@ mod gh;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::board::report::run_report as run_board_report;
-pub use self::board::report::{REPORT_STDOUT_LIMIT, REPORT_TIME_LIMIT, ReportLimits};
 pub(crate) use self::board::run_all as run_board;
 pub use self::board::{
     BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,

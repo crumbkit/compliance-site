@@ -15,7 +15,7 @@ show = "shown"
 source = "inherited"
 
 [variables.COMPLIANCE_SITE_BOARD_PROGRAM]
-purpose = "The Board program that reads a config record and a board source's rules report, by a name on PATH or a path."
+purpose = "The Board program that reads a config record, by a name on PATH or a path."
 type = "path"
 unset = "optional"
 effect = "When unset, compliance-site runs board from PATH."
@@ -23,7 +23,7 @@ show = "shown"
 source = "setting"
 
 [variables.COMPLIANCE_SITE_BOARD]
-purpose = "The directory of the board that a config record and a board source are read from, which compliance-site passes to Board as -C."
+purpose = "The directory of the board that a config record is read from, which compliance-site passes to Board as -C."
 type = "path"
 unset = "optional"
 effect = "When unset, compliance-site reads the person's own board, as `board --personal` does."

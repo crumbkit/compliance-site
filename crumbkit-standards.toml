@@ -67,6 +67,6 @@ note = "profiles names crumbkit and crumbkit-process, the crumbkit crates with a
 
 [[binding]]
 rule = "KIT-PROC-1"
-owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs", "src/spawn/board/report.rs"]
+owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which hold every entry of crumbkit-process's fragment and also refuse Command::new outside src/spawn.rs"]
-note = "spawn::gh, spawn::board and spawn::board::report run gh and Board through crumbkit_process::run, and every test that runs the built binary or a script carries #[expect] with a reason."
+note = "spawn::gh and spawn::board run gh and Board through crumbkit_process::run, and every test that runs the built binary or a script carries #[expect] with a reason."

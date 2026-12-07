@@ -3,8 +3,8 @@ tests/conventions.rs starts in, a fresh copy each time.
 
 - compliance.toml and reports/ are copies of tests/fixtures/compliance,
   which the build examples read.
-- invalid.toml, trial-outside.toml, unknown-group.toml and
-  overlap-group.toml each differ from compliance.toml in one value that
+- invalid.toml, board-source.toml, trial-outside.toml, unknown-group.toml
+  and overlap-group.toml each differ from compliance.toml in one value that
   `build` refuses.
 - local.toml reads one repository's report from a file, so a fetch of it
   starts no gh.

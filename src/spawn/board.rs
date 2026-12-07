@@ -33,9 +33,6 @@
 //!   whole group or ends the job when the child exits, its deadline passes
 //!   or the stop cancels it, and only then reaps it. A query only reads, so
 //!   a stopped child leaves no partial work.
-//!
-//! The [`report`] module holds the second operation, which runs `board rules
-//! report` for a fetch's `board` source, and states its own five items.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -47,8 +44,6 @@ use crumbkit_process::{Cancel, Capture, Outcome, OverLimit, RunOptions};
 pub use crate::commit::Commit;
 
 use super::{Exit, Finished, Program, STDERR_LIMIT, SpawnError, Stdout, at_most};
-
-pub(super) mod report;
 
 #[cfg(unix)]
 #[cfg(test)]

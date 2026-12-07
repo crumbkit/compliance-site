@@ -17,8 +17,8 @@
 //! build and the fetch read with `board get` from the board that
 //! `COMPLIANCE_SITE_BOARD` names, or the personal board. A config read from a
 //! file needs no Board, network or token. A config record's `path` sources
-//! and `board` directories are read from the directory compliance-site started
-//! in, because a record has no directory of its own.
+//! are read from the directory compliance-site started in, because a record
+//! has no directory of its own.
 
 mod config;
 mod document;
@@ -43,12 +43,12 @@ use crumbkit::{Code, Document, Failure, Prose};
 pub use self::config::source::{BoardAccess, ConfigSource};
 use self::config::source::{problem_error, read_config};
 pub use self::document::{
-    BuildRun, BuildWarning, Cell, ComplianceDocument, FetchFailure, INVALID_REPORT, ImposedSet,
-    Machine, NO_REPORT, Place, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row,
-    Section, SiteFiles, StateCounts,
+    BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NO_REPORT,
+    REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section, SiteFiles,
+    StateCounts,
 };
 pub use self::drift::Drift;
-pub use self::fetch::record::{BoardFetchRecord, FetchRecord, FetchedRun};
+pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
 pub use self::groups::{Group, GroupCell};
 pub use self::joined::{JoinedBy, JoinedCell, JoinedRow};
@@ -87,8 +87,7 @@ pub const NO_PAGE: Code = Code::from_spelling("compliance-site::compliance::no_p
 /// refused to read.
 pub const NO_CONFIG: Code = Code::from_spelling("compliance-site::compliance::no_config");
 
-/// The code of a config record, or a `board` source, whose Board cannot be
-/// found or started.
+/// The code of a config record whose Board cannot be found or started.
 pub const NO_BOARD: Code = Code::from_spelling("compliance-site::compliance::no_board");
 
 /// The prefix of `--config` that names a record in the board.
@@ -134,10 +133,6 @@ pub struct BuildRequest {
     pub rules_commit: Option<String>,
     /// The branch of the imposed set's repository that the build reads.
     pub rules_branch: Option<String>,
-    /// The digest of the name of the machine the build runs on, which says
-    /// whether a board's report was read on it; `None` when it cannot be
-    /// read.
-    pub host_digest: Option<String>,
 }
 
 /// Why a compliance build or fetch gave no document.
@@ -164,6 +159,18 @@ pub enum ComplianceError {
     )]
     ConfigOldSchema {
         /// The line of `schema`, from 1.
+        line: usize,
+        /// What is wrong.
+        message: String,
+    },
+    /// A source's kind is `board`, which compliance-site 0.1.0 read.
+    #[failure(
+        code = CONFIG_INVALID,
+        hint = "name the report's file with kind = \"path\" and path, or its CI artifact with kind = \"github-artifact\", workflow, artifact and branch, then run the command again; nothing was written",
+        field(line = u64::try_from(*line).unwrap_or(u64::MAX)),
+    )]
+    ConfigBoardSource {
+        /// The line of the source's `kind`, from 1.
         line: usize,
         /// What is wrong.
         message: String,
@@ -265,7 +272,7 @@ impl fmt::Display for ComplianceError {
                 line: Some(line),
                 message,
             } => write!(f, "the config is invalid at line {line}: {message}"),
-            Self::ConfigOldSchema { line, message } => {
+            Self::ConfigOldSchema { line, message } | Self::ConfigBoardSource { line, message } => {
                 write!(f, "the config is invalid at line {line}: {message}")
             }
             Self::ConfigInvalid {
@@ -310,52 +317,16 @@ impl fmt::Display for ComplianceError {
 
 impl std::error::Error for ComplianceError {}
 
-/// Returns the digest of the name of the machine compliance-site runs on, which
-/// a board fetch records and a build compares with its own, or `None` when
-/// the name cannot be read. The digest keeps the name, which often holds
-/// its owner's name, out of the reports directory.
-///
-/// RUST-10: this reads `uname`'s node name on Unix only. On Windows it
-/// returns `None`, so a page built there never says where a board's report
-/// was read; reading the computer name through the Windows API replaces
-/// this when a Windows build needs it.
-#[must_use]
-pub fn host_digest() -> Option<String> {
-    #[cfg(unix)]
-    {
-        rustix::system::uname()
-            .nodename()
-            .to_str()
-            .ok()
-            .filter(|name| !name.is_empty())
-            .map(host_digest_of)
-    }
-    #[cfg(not(unix))]
-    {
-        None
-    }
-}
-
-/// Returns the first 16 hex digits of the SHA-256 of `name`. Only Unix
-/// reads a machine name, so other builds compile it for the tests alone.
-#[cfg(any(unix, test))]
-fn host_digest_of(name: &str) -> String {
-    use sha2::Digest as _;
-
-    sha2::Sha256::digest(name.as_bytes())
-        .iter()
-        .take(8)
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
 /// Builds the compliance document that `request` asks for.
 ///
 /// # Errors
 ///
 /// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be
-/// read or used, and [`ComplianceError::TrialOutsideRoot`] when its trial
-/// folder is not under its root. Returns [`ComplianceError::GroupUnknown`]
+/// read or used, [`ComplianceError::ConfigOldSchema`] when it names the id
+/// that compliance-site 0.1.0 read, [`ComplianceError::ConfigBoardSource`]
+/// when a source's kind is `board`, and [`ComplianceError::TrialOutsideRoot`]
+/// when its trial folder is not under its root. Returns
+/// [`ComplianceError::GroupUnknown`]
 /// when its `[matrix] one_row` names a group no report carries, and
 /// [`ComplianceError::GroupOverlap`] when it names two groups that share a
 /// rule. A report that is missing or invalid gives its column a code and is
@@ -397,7 +368,6 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
         config: loaded.record,
-        host_digest: request.host_digest.clone(),
     };
     Ok(document::build(&config, &reads, &inputs))
 }

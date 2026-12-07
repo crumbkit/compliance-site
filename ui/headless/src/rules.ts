@@ -5,7 +5,6 @@
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { filterRows, type RowTest, type Sort, sortRows } from "@crumbkit/ui/table";
-import { placesNoun, reportsHeading } from "./board.ts";
 import { cellCaption } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import { addedRules, type DriftState, driftItems, driftState, driftWord } from "./drift.ts";
@@ -171,7 +170,7 @@ export interface CountEntry {
 /** Everything the Rules page shows. */
 export interface RulesView {
   readonly headline: string;
-  /** Over the reports, such as "Reports by repository · 1 board and 3 repositories". */
+  /** Over the reports, such as "Reports by repository · 4 configured". */
   readonly reportsHeading: string;
   readonly snapshot: Snapshot;
   readonly address: RulesAddress;
@@ -557,12 +556,8 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
   const at = commit === null ? "" : ` at ${commit}`;
   const repositories = counted(document.repositories.length, "repository", "repositories");
   return {
-    reportsHeading: reportsHeading(document),
-    headline: `${counted(entries.length, "rule")} reach ${placesNoun(
-      document,
-      document.repositories.map((_, index) => index),
-      document.repositories.length,
-    )}, and ${failing} of them ${failing === 1 ? "fails" : "fail"}`,
+    reportsHeading: `Reports by repository · ${document.repositories.length} configured`,
+    headline: `${counted(entries.length, "rule")} reach ${repositories}, and ${failing} of them ${failing === 1 ? "fails" : "fail"}`,
     snapshot: snapshotOf(document),
     address,
     sort,

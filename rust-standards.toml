@@ -10,14 +10,14 @@ profiles = ["base", "cli", "child-process"]
 
 [[binding]]
 rule = "PROC-1"
-owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs", "src/spawn/board/report.rs"]
+owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs"]
 checks = [
   "clippy disallowed_methods and disallowed_types (clippy.toml)",
   "the program and search path tests in src/spawn/tests.rs",
-  "the argument, time-limit and output-limit tests in src/spawn/board/tests.rs and src/spawn/board/report/tests.rs",
+  "the argument and time-limit tests in src/spawn/board/tests.rs",
   "the gh and Board failure tests in tests/compliance_fetch.rs",
 ]
-note = "spawn has three operations, and each runs its child through crumbkit-process. spawn::gh runs the fixed GitHub queries of spawn::GhQuery, spawn::board runs `board get` of a config record, at most two at a time on the threads of a std::thread::scope with one deadline for the whole call, and spawn::board::report runs `board rules report` for a fetch's board source. crumbkit-process starts the child in a process group of its own on Unix and in a job object on Windows, and kills the child's whole group, or ends its job, when the child exits or its time limit passes, before it reaps the child. A descendant that leaves the group, such as one that calls setsid, is not stopped. Each module's documentation states the five items of PROC-2."
+note = "spawn has two operations, and each runs its child through crumbkit-process. spawn::gh runs the fixed GitHub queries of spawn::GhQuery, and spawn::board runs `board get` of a config record, at most two at a time on the threads of a std::thread::scope with one deadline for the whole call. crumbkit-process starts the child in a process group of its own on Unix and in a job object on Windows, and kills the child's whole group, or ends its job, when the child exits or its time limit passes, before it reaps the child. A descendant that leaves the group, such as one that calls setsid, is not stopped. Each module's documentation states the five items of PROC-2."
 
 [[binding]]
 rule = "BASE-50"

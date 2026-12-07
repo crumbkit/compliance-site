@@ -22,7 +22,6 @@ const IDS: &[&str] = &[
     "compliance-site/config/v1",
     "compliance-site/fetch/v1",
     "compliance-site/fetched/v1",
-    "compliance-site/board-fetch/v1",
 ];
 
 /// Returns the JSON Schema that `compliance-site schemas show` prints for
