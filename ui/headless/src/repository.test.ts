@@ -4,9 +4,14 @@ import {
   branchRun,
   fixtureDocument,
   withColumn,
+  withEveryCheckCurrent,
+  withFacts,
   withPassing,
+  withRow,
   withStaleReport,
+  withState,
   withSupersededReport,
+  withTrial,
 } from "./testDocuments.ts";
 
 const none = repositoryAddress.parse("");
@@ -17,7 +22,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
   const sizeView = repositoryView(fixtureDocument(), "owner/api", size);
 
   it("says what the repository fails and where its report came from", () => {
-    expect(view?.headline).toBe("owner/api fails 7 rules and 1 suite");
+    expect(view?.headline).toBe(
+      "owner/api fails 7 rules and 1 suite, and 1 of its checks is not readable",
+    );
     expect(view?.subtitle).toBe("Report at e36c021, 1 h before the snapshot");
     expect(repositoryView(fixtureDocument(), "owner/ci", none)?.subtitle).toBe(
       "Report from run #7 at a490ff2, 1 h before the snapshot",
@@ -181,7 +188,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("counts a stale report's checks", () => {
     const ci = repositoryView(withStaleReport("owner/ci", 9), "owner/ci", none);
-    expect(ci?.headline).toBe("owner/ci fails 3 rules, and 4 of its checks are stale");
+    expect(ci?.headline).toBe(
+      "owner/ci fails 3 rules, 4 of its checks are stale, and 1 is not readable",
+    );
   });
 });
 
@@ -228,5 +237,98 @@ describe("repositoryView of a document with the fetch's runs (artboard 55)", () 
     expect(view?.legend[3]?.meaning).toBe(
       "The repository's newest main run uploaded no report, so its rules have no state.",
     );
+  });
+});
+
+describe("a repository's headline counts the checks that are not readable", () => {
+  /** `document`, every check current by default, with owner/app's cell of each of `rules` reading `state`. */
+  const reading = (
+    state: "failing" | "stale" | "not_readable",
+    rules: readonly string[],
+    document = withEveryCheckCurrent(),
+  ) => rules.reduce((each, rule) => withState("owner/app", rule, state, each), document);
+  const headline = (document: ReturnType<typeof withEveryCheckCurrent>) =>
+    repositoryView(document, "owner/app", none)?.headline;
+
+  it("says the repository passes every check only when none is unreadable", () => {
+    expect(headline(withEveryCheckCurrent())).toBe("owner/app passes every check");
+    expect(headline(reading("not_readable", ["/rules/rust/file-size"]))).toBe(
+      "owner/app fails nothing, and 1 of its checks is not readable",
+    );
+    expect(headline(reading("not_readable", ["/rules/rust/file-size", "/rules/docs/tree"]))).toBe(
+      "owner/app fails nothing, and 2 of its checks are not readable",
+    );
+  });
+
+  it("counts them after the stale checks", () => {
+    const stale = reading("stale", ["/rules/docs/reference"]);
+    expect(headline(stale)).toBe("owner/app fails nothing, and 1 of its checks is stale");
+    expect(headline(reading("not_readable", ["/rules/rust/file-size"], stale))).toBe(
+      "owner/app fails nothing, 1 of its checks is stale, and 1 is not readable",
+    );
+    const two = reading("stale", ["/rules/privacy/owner-name"], stale);
+    expect(
+      headline(reading("not_readable", ["/rules/rust/file-size", "/rules/docs/tree"], two)),
+    ).toBe("owner/app fails nothing, 2 of its checks are stale, and 2 are not readable");
+  });
+
+  it("counts them after the failing and stale checks", () => {
+    const failing = reading("failing", ["/rules/toolchains/rust"]);
+    expect(headline(failing)).toBe("owner/app fails 1 rule");
+    expect(headline(reading("not_readable", ["/rules/rust/file-size"], failing))).toBe(
+      "owner/app fails 1 rule, and 1 of its checks is not readable",
+    );
+    const both = reading("stale", ["/rules/docs/reference"], failing);
+    expect(headline(both)).toBe("owner/app fails 1 rule, and 1 of its checks is stale");
+    expect(headline(reading("not_readable", ["/rules/rust/file-size"], both))).toBe(
+      "owner/app fails 1 rule, 1 of its checks is stale, and 1 is not readable",
+    );
+  });
+
+  it("leaves out a trial rule's unreadable check", () => {
+    const trial = withTrial(["/rules/rust/file-size"], withEveryCheckCurrent());
+    expect(headline(reading("not_readable", ["/rules/rust/file-size"], trial))).toBe(
+      "owner/app passes every check",
+    );
+  });
+
+  it("says a repository whose report is unreadable sent no report, as before", () => {
+    expect(repositoryView(fixtureDocument(), "owner/gone", none)?.headline).toBe(
+      "owner/gone sent no report",
+    );
+  });
+});
+
+describe("the limit a repository's page gives a budget", () => {
+  const SIZE = "/rules/rust/file-size";
+  /** `document` with `repository`'s file-size cell judged against `max`. */
+  const judged = (repository: string, max: number | null, document = fixtureDocument()) =>
+    withFacts(repository, SIZE, (facts) => ({ ...facts, max }), document);
+  const checker = (document: ReturnType<typeof fixtureDocument>, repository: string) =>
+    repositoryView(document, repository, none)?.measured.rows.find((row) => row.id === SIZE)
+      ?.checker;
+
+  it("gives the limit that judged the repository beside the shared one when they differ", () => {
+    const raised = "budget · bytes per file · max 120 here, shared limit 60";
+    expect(checker(judged("owner/app", 120), "owner/app")).toBe(raised);
+    expect(checker(judged("owner/api", 120), "owner/api")).toBe(raised);
+    expect(checker(judged("owner/app", 120, withStaleReport("owner/app", 9)), "owner/app")).toBe(
+      raised,
+    );
+    expect(checker(judged("owner/app", 30), "owner/app")).toBe(
+      "budget · bytes per file · max 30 here, shared limit 60",
+    );
+  });
+
+  it("gives the shared limit alone when the limits match or the report gives none", () => {
+    expect(checker(judged("owner/app", 60), "owner/app")).toBe("budget · bytes per file · max 60");
+    expect(checker(judged("owner/app", null), "owner/app")).toBe(
+      "budget · bytes per file · max 60",
+    );
+  });
+
+  it("gives a repository's own rule its own limit alone", () => {
+    const own = withRow(SIZE, { source: "repository" }, judged("owner/app", 120));
+    expect(checker(own, "owner/app")).toBe("budget · bytes per file · max 120");
   });
 });

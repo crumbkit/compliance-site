@@ -131,12 +131,14 @@ export function trialNote(counts: StateCounts): string {
  * Returns the headline of a document with trial rows and no counted check
  * failing, such as "No counted check fails in 5 repositories, and none is
  * stale" or "No counted check fails in 3 repositories, and 1 has no current
- * report", over the repositories at `columns` and their `stale` cells.
+ * report", over the repositories at `columns`, their `stale` cells and their
+ * `unreadable` ones.
  */
 export function trialHeadline(
   document: ComplianceDocument,
   columns: readonly number[] = document.repositories.map((_, index) => index),
   stale: number = document.counts.stale,
+  unreadable = 0,
 ): string {
   const reports = columns.flatMap((index) => {
     const column: RepositoryColumn | undefined = document.repositories[index];
@@ -149,6 +151,7 @@ export function trialHeadline(
   const first = `No counted check fails in ${counted(withReport, "repository", "repositories")}`;
   const rest = [
     ...(stale > 0 ? [`${stale} ${stale === 1 ? "is" : "are"} stale`] : []),
+    ...(unreadable > 0 ? [`${unreadable} ${unreadable === 1 ? "is" : "are"} not readable`] : []),
     ...(noReport > 0 ? [`${noReport} ${noReport === 1 ? "has" : "have"} no current report`] : []),
   ];
   const last = rest.at(-1);

@@ -7,10 +7,13 @@ import {
   withColumn,
   withEveryCheckCurrent,
   withInvalidReport,
+  withJoined,
   withoutRepository,
   withStaleReport,
+  withState,
   withSuiteWithoutRun,
   withSupersededReport,
+  withTrial,
 } from "./testDocuments.ts";
 
 const every = complianceAddress.parse("");
@@ -19,7 +22,9 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
   const view = complianceView(fixtureDocument(), every);
 
   it("says what fails, in how many repositories, and which sent no report", () => {
-    expect(view.headline).toBe("12 checks fail in 3 repositories, and 1 repository sent no report");
+    expect(view.headline).toBe(
+      "12 checks fail in 3 repositories, 3 are not readable, and 1 repository sent no report",
+    );
   });
 
   it("counts the repositories in the matrix's heading", () => {
@@ -246,7 +251,7 @@ describe("complianceView with stale and missing reports", () => {
   it("lists a stale report's rules once for its repository, and the report among the missing after those with none", () => {
     const view = complianceView(withStaleReport("owner/ci", 9), every);
     expect(view.headline).toBe(
-      "12 checks fail in 3 repositories, 4 are stale, and 1 repository sent no report",
+      "12 checks fail in 3 repositories, 4 are stale, 3 are not readable, and 1 repository sent no report",
     );
     expect(view.stale.count).toBe(4);
     expect(view.stale.items.map((item) => [item.repositories, item.name, item.detail])).toEqual([
@@ -380,5 +385,107 @@ describe("complianceView of a document with the fetch's runs (artboard 54)", () 
     expect(complianceView(document, every).snapshot.rules).toBe("owner/controls");
     const branched = { ...document, imposed: { ...document.imposed, branch: "main" } };
     expect(complianceView(branched, every).snapshot.rules).toBe("controls · main");
+  });
+});
+
+describe("the headline's count of the checks that are not readable", () => {
+  /** owner/app, owner/api and owner/ci with every check current. */
+  const current = () => withEveryCheckCurrent(withoutRepository("owner/gone"));
+  /** `document` with each of `cells`, a repository and a rule, reading `state`. */
+  const reading = (
+    state: "failing" | "stale" | "not_readable",
+    cells: readonly (readonly [string, string])[],
+    document = current(),
+  ) =>
+    cells.reduce((each, [repository, rule]) => withState(repository, rule, state, each), document);
+  const headline = (document: ReturnType<typeof current>, columns?: readonly number[]) =>
+    complianceView(document, every, columns).headline;
+  const app = (rule: string) => ["owner/app", rule] as const;
+  const api = (rule: string) => ["owner/api", rule] as const;
+  const ci = (rule: string) => ["owner/ci", rule] as const;
+
+  it("says every check is current only when none is unreadable", () => {
+    expect(headline(current())).toBe("Every check is current");
+    expect(headline(reading("not_readable", [app("/rules/rust/file-size")]))).toBe(
+      "1 check is not readable",
+    );
+    expect(
+      headline(
+        reading("not_readable", [
+          app("/rules/rust/file-size"),
+          api("/rules/rust/file-size"),
+          ci("/rules/docs/tree"),
+        ]),
+      ),
+    ).toBe("3 checks are not readable");
+  });
+
+  it("counts them after the stale checks", () => {
+    const stale = reading("stale", [app("/rules/docs/tree"), api("/rules/docs/tree")]);
+    expect(headline(stale)).toBe("2 are stale");
+    expect(headline(reading("not_readable", [ci("/rules/docs/tree")], stale))).toBe(
+      "2 are stale, and 1 is not readable",
+    );
+  });
+
+  it("counts them after the failing and stale checks", () => {
+    const failing = reading("failing", [app("/rules/docs/tree")]);
+    expect(headline(failing)).toBe("1 check fails in 1 repository");
+    expect(headline(reading("not_readable", [ci("/rules/docs/tree")], failing))).toBe(
+      "1 check fails in 1 repository, and 1 is not readable",
+    );
+    const both = reading(
+      "stale",
+      [ci("/rules/docs/tree")],
+      reading("failing", [app("/rules/docs/reference"), api("/rules/docs/reference")]),
+    );
+    expect(headline(both)).toBe("2 checks fail in 2 repositories, and 1 is stale");
+    expect(headline(reading("not_readable", [ci("/rules/rust/file-size")], both))).toBe(
+      "2 checks fail in 2 repositories, 1 is stale, and 1 is not readable",
+    );
+  });
+
+  it("counts them after the stale checks of a page that joins a group into one row", () => {
+    const rust = [{ group: "/rules/groups/rust", title: "Rust", by: "one_row" }] as const;
+    const both = reading(
+      "stale",
+      [ci("/rules/docs/tree")],
+      reading("failing", [app("/rules/docs/reference"), api("/rules/docs/reference")]),
+    );
+    expect(headline(withJoined(rust, both))).toBe(
+      "2 checks fail in 2 repositories, and 1 more is stale",
+    );
+    const unreadable = reading("not_readable", [ci("/rules/rust/file-size")], both);
+    expect(headline(withJoined(rust, unreadable))).toBe(
+      "2 checks fail in 2 repositories, 1 more is stale, and 1 is not readable",
+    );
+  });
+
+  it("counts them before the repositories that sent no report, whose checks it leaves out", () => {
+    const gone = withSupersededReport("owner/gone", withEveryCheckCurrent());
+    expect(headline(gone)).toBe("1 repository sent no report");
+    expect(headline(withInvalidReport("owner/gone", "data.rules", withEveryCheckCurrent()))).toBe(
+      "1 repository sent no report",
+    );
+    expect(headline(reading("not_readable", [app("/rules/rust/file-size")], gone))).toBe(
+      "1 check is not readable, and 1 repository sent no report",
+    );
+  });
+
+  it("leaves out the checks of a repository the reader removed", () => {
+    const unreadable = reading("not_readable", [app("/rules/rust/file-size")]);
+    expect(headline(unreadable, [1, 2])).toBe("Every check is current");
+    expect(headline(unreadable, [0, 1])).toBe("1 check is not readable");
+  });
+
+  it("counts them on a page with rules in trial, and leaves out the trial checks", () => {
+    const trial = withTrial(["/rules/rust/file-size"], current());
+    expect(headline(trial)).toBe("No counted check fails in 3 repositories, and none is stale");
+    expect(headline(reading("not_readable", [app("/rules/rust/file-size")], trial))).toBe(
+      "No counted check fails in 3 repositories, and none is stale",
+    );
+    expect(headline(reading("not_readable", [app("/rules/docs/tree")], trial))).toBe(
+      "No counted check fails in 3 repositories, and 1 is not readable",
+    );
   });
 });

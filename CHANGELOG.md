@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- The headings of the Compliance page and of a repository's page count the
+  checks that are not readable, such as a word limit that matches no file.
+  They said "Every check is current" or "owner/app passes every check" while
+  such a check was in the matrix. They now say "1 check is not readable" or
+  "owner/app fails nothing, and 1 of its checks is not readable", after any
+  failing and stale checks. A repository with no report, or an invalid one,
+  is still counted once as a repository, and its checks are not counted
+  again.
+- A repository's page gives a budget the limit that its report judged it by.
+  A repository that raised its limit read the shared limit, such as "max
+  200", beside a larger file that its report called current. When the two
+  limits differ, the Checker column now says "budget · words per file · max
+  400 here, shared limit 200". A repository's own rule gives its own limit
+  alone.
+
 ## [0.2.0] - 2026-12-07
 
 - compliance-site names its documents, failure codes, packages and stored

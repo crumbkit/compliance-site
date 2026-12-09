@@ -185,7 +185,7 @@ describe("counts over the shown repositories (artboards 68 and 70)", () => {
     expect(count("current")).toBe(7);
     expect(count("no_report")).toBe(0);
     expect(view.failing.count).toBe(9);
-    expect(view.headline).toBe("9 checks fail in 2 repositories");
+    expect(view.headline).toBe("9 checks fail in 2 repositories, and 2 are not readable");
     const layout = matrixLayout(view, { columns: [0, 1], rows: "shared", hidden: ["suites"] });
     expect(drawn(layout).some((key) => key.startsWith("/suites/"))).toBe(false);
     expect(layout.hidden).toEqual([

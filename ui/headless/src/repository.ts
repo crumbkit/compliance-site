@@ -22,10 +22,12 @@ import {
   ageWord,
   cellWord,
   checkerField,
+  checkerNumber,
   checkerWord,
   checkKind,
   concernTitle,
   mono,
+  numberWord,
   type Phrase,
   phrase,
   phraseText,
@@ -215,29 +217,58 @@ function runText(cell: Cell): string {
   return `${ago}${at}`.trim();
 }
 
-/** Returns the page's headline, such as "owner/app fails 1 rule, and 2 of its checks are stale". */
+/**
+ * Returns the page's headline, such as "owner/app fails 1 rule, and 2 of its
+ * checks are stale", with the checks that are not readable after the stale
+ * ones: "owner/app fails nothing, 1 of its checks is stale, and 1 is not readable".
+ */
 function headline(column: RepositoryColumn, reached: readonly Reached[]): string {
   if (column.report === "no_report") {
     return `${column.name} sent no report`;
   }
   if (column.report === "invalid_report")
     return `${column.name} sent a report this build cannot read`;
+  const count = (state: CellState) => reached.filter(({ cell }) => cell.state === state).length;
   const failing = reached.filter(({ cell }) => cell.state === "failing");
   const rules = failing.filter(({ row }) => row.section !== "suite").length;
   const suites = failing.length - rules;
-  const stale = reached.filter(({ cell }) => cell.state === "stale").length;
   const fails = [
     ...(rules > 0 ? [counted(rules, "rule")] : []),
     ...(suites > 0 ? [counted(suites, "suite")] : []),
   ];
-  const staleWords = `${stale} of its checks ${stale === 1 ? "is" : "are"} stale`;
-  if (fails.length === 0) {
-    return stale === 0
-      ? `${column.name} passes every check`
-      : `${column.name} fails nothing, and ${staleWords}`;
+  const notes: string[] = [];
+  for (const [state, words] of [
+    ["stale", "stale"],
+    ["not_readable", "not readable"],
+  ] as const) {
+    const n = count(state);
+    const of = notes.length === 0 ? " of its checks" : "";
+    if (n > 0) notes.push(`${n}${of} ${n === 1 ? "is" : "are"} ${words}`);
   }
-  const failsWords = `${column.name} fails ${fails.join(" and ")}`;
-  return stale === 0 ? failsWords : `${failsWords}, and ${staleWords}`;
+  if (fails.length === 0 && notes.length === 0) return `${column.name} passes every check`;
+  const first = `${column.name} fails ${fails.length === 0 ? "nothing" : fails.join(" and ")}`;
+  const last = notes.at(-1);
+  return last === undefined ? first : `${[first, ...notes.slice(0, -1)].join(", ")}, and ${last}`;
+}
+
+/**
+ * Returns a measured rule's checker as this page names it. A budget names
+ * the limit the report judged the repository by, its cell's `facts.max`: a
+ * shared rule's beside the shared limit when the two differ, and a
+ * repository's own rule's alone.
+ */
+function checkerHere({ row, cell }: Reached): string {
+  const kind = checkKind(row.checker);
+  // Artboard 55 names a version rule's checker alone and a budget's with
+  // its limit, beside a measure that names the pinned version.
+  const long = checkerWord(row.checker, kind !== "version");
+  const here = cell.facts?.max ?? null;
+  const shared = checkerNumber(row.checker, "max");
+  if (kind !== "budget" || here === null || here === shared) return long;
+  const limit = `${checkerWord(row.checker, false)} · max ${numberWord(here)}`;
+  return row.source === "repository" || shared === null
+    ? limit
+    : `${limit} here, shared limit ${numberWord(shared)}`;
 }
 
 /** Returns the line under the headline, such as "Report from run #301 at 7f20c4d, 6 h before the snapshot". */
@@ -351,9 +382,7 @@ export function repositoryView(
   const measured = worstFirst(of("measured")).map(
     (each): RuleLine => ({
       ...line(document, column, each),
-      // Artboard 55 names a version rule's checker alone and a budget's with
-      // its limit, beside a measure that names the pinned version.
-      checker: checkerWord(each.row.checker, checkKind(each.row.checker) !== "version"),
+      checker: checkerHere(each),
       measured: measuredText(each.row, each.cell),
       measuredPhrase: measuredPhrase(each.row, each.cell),
     }),

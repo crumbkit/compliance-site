@@ -27,7 +27,7 @@ describe("complianceView of a document with trial rows (artboard 60)", () => {
   const view = complianceView(trialFixture(withoutRepository("owner/gone")), every);
 
   it("says that no counted check fails, and how many repositories it read", () => {
-    expect(view.headline).toBe("No counted check fails in 3 repositories, and none is stale");
+    expect(view.headline).toBe("No counted check fails in 3 repositories, and 3 are not readable");
   });
 
   it("notes under the headline what the trial checks read and that they are not counted", () => {
@@ -92,13 +92,15 @@ describe("complianceView of a document with trial rows and a column with no repo
   it("says how many repositories have no current report", () => {
     const view = complianceView(trialFixture(), every);
     expect(view.headline).toBe(
-      "No counted check fails in 3 repositories, and 1 has no current report",
+      "No counted check fails in 3 repositories, 3 are not readable, and 1 has no current report",
     );
   });
 
   it("keeps the counted headline when a counted check fails", () => {
     const view = complianceView(withTrial(["/rules/rust/file-size"]), every);
-    expect(view.headline).toBe("11 checks fail in 3 repositories, and 1 repository sent no report");
+    expect(view.headline).toBe(
+      "11 checks fail in 3 repositories, 3 are not readable, and 1 repository sent no report",
+    );
   });
 
   it("names a report older than the trial rules in the In trial heading and the Trial list", () => {
@@ -235,7 +237,9 @@ describe("the pages beside the Compliance page", () => {
   it("tag a trial rule on a repository's page and leave it out of the headline", () => {
     const view = repositoryView(document, "owner/api", repositoryAddress.parse(""));
     expect(view?.measured.rows.find((row) => row.id === "/rules/rust/file-size")?.trial).toBe(true);
-    expect(view?.headline).toBe("owner/api fails 6 rules and 1 suite");
+    expect(view?.headline).toBe(
+      "owner/api fails 6 rules and 1 suite, and 1 of its checks is not readable",
+    );
   });
 });
 
@@ -250,7 +254,7 @@ describe("the trial headline over the shown repositories", () => {
     const gone = document.repositories.findIndex((column) => column.name === "owner/gone");
     const shown = complianceView(document, every, [0, gone]);
     expect(shown.headline).toBe(
-      "No counted check fails in 1 repository, and 1 has no current report",
+      "No counted check fails in 1 repository, 1 is not readable, and 1 has no current report",
     );
     const without = complianceView(document, every, [0]);
     expect(without.headline).not.toContain("no current report");

@@ -9,8 +9,10 @@ import {
   type RuleFacts,
 } from "@crumbkit/compliance-headless/document";
 import {
+  withFacts,
   withJoined,
   withPassing,
+  withState,
   withTrewColumns,
   withTrewRule,
   withTrial,
@@ -453,4 +455,23 @@ export function uncheckedSampleJson(): unknown {
   );
   const data = { ...document, rows: [...document.rows, readme, commands] };
   return { schema: sample.schema, failures: sample.failures, data };
+}
+
+/** The rule whose limit `limitsSampleJson` changes. */
+const LIMIT_RULE = "/rules/agents/context-budget";
+
+/**
+ * Returns the sample with what trew v0.4.0 writes for a word limit: in
+ * infra-terraform a limit that matched no file, which reads not readable, and
+ * in payments-api a limit raised to 2,000 words, which its report judged it by.
+ */
+export function limitsSampleJson(): unknown {
+  const unreadable = withState("infra-terraform", LIMIT_RULE, "not_readable", sampleDocument());
+  const raised = withFacts(
+    "payments-api",
+    LIMIT_RULE,
+    (facts) => ({ ...facts, max: 2000 }),
+    unreadable,
+  );
+  return { schema: sample.schema, failures: sample.failures, data: raised };
 }
