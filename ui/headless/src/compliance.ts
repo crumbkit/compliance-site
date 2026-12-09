@@ -274,14 +274,25 @@ export function shownCounts(
  * Returns the page's headline over the repositories at `columns`, such as "6
  * checks fail in 5 repositories, 5 are stale, and 1 repository sent no
  * report" (artboard 54), or on a grouped page "10 checks fail in 7
- * repositories, and 3 more are stale" (artboard 66).
+ * repositories, and 3 more are stale" (artboard 66). The checks that are
+ * not readable come after the stale ones, as in "2 are stale, and 1 is not
+ * readable".
  */
 function headline(document: ComplianceDocument, columns: readonly number[]): string {
   if (columns.length === 0) return "No repository is shown";
   const { counted: counts, failingIn } = shownCounts(document, columns);
   const failing = counts.failing;
   const stale = counts.stale;
-  if (failing === 0 && hasTrial(document)) return trialHeadline(document, columns, stale);
+  // Only a report that was read adds its unreadable checks; a repository
+  // with no report, or an invalid one, is counted once, as a repository.
+  const read = columns.filter((index) => {
+    const report = document.repositories[index]?.report;
+    return report === "current" || report === "stale";
+  });
+  const unreadable = shownCounts(document, read).counted.not_readable;
+  if (failing === 0 && hasTrial(document)) {
+    return trialHeadline(document, columns, stale, unreadable);
+  }
   const noReport = columns.filter((index) => {
     const report = document.repositories[index]?.report;
     return report === "no_report" || report === "invalid_report";
@@ -296,6 +307,10 @@ function headline(document: ComplianceDocument, columns: readonly number[]): str
   if (grouped)
     parts.push(stale === 0 ? "none is stale" : `${stale} more ${stale === 1 ? "is" : "are"} stale`);
   else if (stale > 0) parts.push(`${stale} ${stale === 1 ? "is" : "are"} stale`);
+  if (unreadable > 0) {
+    const count = parts.length === 0 ? counted(unreadable, "check") : String(unreadable);
+    parts.push(`${count} ${unreadable === 1 ? "is" : "are"} not readable`);
+  }
   if (noReport > 0) {
     parts.push(`${counted(noReport, "repository", "repositories")} sent no report`);
   }

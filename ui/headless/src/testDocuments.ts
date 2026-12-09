@@ -140,9 +140,12 @@ export function withSuiteWithoutRun(suite: string, repository: string): Complian
   return recount({ ...document, rows });
 }
 
-/** Returns the fixture with `repository`'s report invalid at `field`. */
-export function withInvalidReport(repository: string, field: string): ComplianceDocument {
-  const document = fixtureDocument();
+/** Returns `document`, the fixture by default, with `repository`'s report invalid at `field`. */
+export function withInvalidReport(
+  repository: string,
+  field: string,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
   const index = document.repositories.findIndex((column) => column.name === repository);
   const code = "compliance-site::compliance::invalid_report";
   const repositories = document.repositories.map((column, at) =>
@@ -253,6 +256,38 @@ export function withPassing(
           cells: row.cells.map((cell) =>
             cell.repository === repository
               ? { ...cell, state: "current" as const, result: "within" as const }
+              : cell,
+          ),
+        }
+      : row,
+  );
+  return recount({ ...document, rows });
+}
+
+/**
+ * Returns `document`, the fixture by default, with `repository`'s cell of
+ * the rule `rule` reading `state`, recounted. A not-readable cell gets the
+ * code trew gives a word limit that matches no file.
+ */
+export function withState(
+  repository: string,
+  rule: string,
+  state: CellState,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const unreadable = state === "not_readable";
+  const rows = document.rows.map((row) =>
+    row.id === rule
+      ? {
+          ...row,
+          cells: row.cells.map((cell) =>
+            cell.repository === repository
+              ? {
+                  ...cell,
+                  state,
+                  code: unreadable ? "trew::limits::no_file" : null,
+                  result: unreadable ? ("unreadable" as const) : cell.result,
+                }
               : cell,
           ),
         }

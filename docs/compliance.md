@@ -308,7 +308,13 @@
     written rules, the detail of the selected rule and a legend. The detail
     says how to check the report again: `trew report --results
     results.json` for a report that trew wrote, and only a new run of the
-    repository's CI for a report that Board wrote.
+    repository's CI for a report that Board wrote. A budget's Checker names
+    the limit the report judged the repository by, beside the shared limit
+    when the two differ: "max 400 here, shared limit 200".
+- The headings of the Compliance page and of a repository's page count the
+  failing, stale and not-readable checks of the reports that were read, in
+  that order, such as "2 are stale, and 1 is not readable". A repository
+  with no report, or an invalid one, is counted once, as a repository.
 - A rule is named by its requirement. A rule with none is named by its
   standard and id, such as "rust-standards BASE-24", when trew wrote every
   report that holds it and it is in its standard's group. The matrix and a

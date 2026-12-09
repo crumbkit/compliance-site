@@ -230,20 +230,22 @@ describe("the headline of a grouped page (artboards 66 and 69)", () => {
 
   it("says none is stale when no shown check is stale", () => {
     const view = complianceView(withJoined([RUST]), every, [0, 1]);
-    expect(view.headline).toBe("9 checks fail in 2 repositories, and none is stale");
+    expect(view.headline).toBe(
+      "9 checks fail in 2 repositories, none is stale, and 2 are not readable",
+    );
   });
 
   it("says how many more checks are stale beside the failing ones", () => {
     const document = withJoined([RUST], withStaleReport("owner/ci", 9));
     const view = complianceView(document, every, [0, 1, 2]);
     expect(view.headline).toMatch(
-      /^\d+ checks fail in 3 repositories, and \d+ more (is|are) stale$/,
+      /^\d+ checks fail in 3 repositories, \d+ more (is|are) stale, and 3 are not readable$/,
     );
   });
 
   it("keeps the headline of a page without [matrix] as signed artboard 54 words it", () => {
     const view = complianceView(fixtureDocument(), every, [0, 1]);
-    expect(view.headline).toBe("9 checks fail in 2 repositories");
+    expect(view.headline).toBe("9 checks fail in 2 repositories, and 2 are not readable");
   });
 });
 
