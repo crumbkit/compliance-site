@@ -123,7 +123,7 @@ fn trews_report_reads_current_and_the_page_holds_its_document() {
     let column = &document["repositories"][0];
     assert_eq!(column["name"], "acme/widgets");
     assert_eq!(column["report"], "current", "{column:#}");
-    assert_eq!(column["board_version"], "trew 0.3.0");
+    assert_eq!(column["board_version"], "trew 0.4.0");
 }
 
 #[test]
@@ -209,7 +209,7 @@ mod check {
 
     /// The line of ci.yml that calls trew's compliance.yml at `commit`.
     fn call(commit: &str) -> String {
-        format!("    uses: crumbkit/trew/.github/workflows/compliance.yml@{commit} # v0.3.0\n")
+        format!("    uses: crumbkit/trew/.github/workflows/compliance.yml@{commit} # v0.4.0\n")
     }
 
     /// Runs the script in a checkout whose ci.yml is `workflow` and whose
@@ -276,6 +276,13 @@ mod check {
             assert!(said.contains("ci.yml"), "{said}");
         }
         let output = check(&call(PIN), "{}\n", Some("{}\n"));
+        assert!(output.status.success(), "{output:?}");
+    }
+
+    #[test]
+    fn a_workflow_that_calls_one_commit_twice_is_admitted() {
+        let workflow = format!("{}{}", call(PIN), call(PIN));
+        let output = check(&workflow, "{}\n", Some("{}\n"));
         assert!(output.status.success(), "{output:?}");
     }
 

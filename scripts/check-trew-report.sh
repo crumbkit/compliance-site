@@ -26,14 +26,15 @@ copy=tests/fixtures/trew/report.json
 workflow=.github/workflows/ci.yml
 
 # Each commit that a `uses:` line of ci.yml pins for compliance.yml, one a
-# line. It handles a `uses:` written on one line without quotes, as ci.yml
+# line and each once, since the `compliance` and `standards` jobs both call
+# it. It handles a `uses:` written on one line without quotes, as ci.yml
 # writes it, and finds no commit in any other form, which is refused below.
 commits=$(sed -n \
   's|^ *uses: crumbkit/trew/\.github/workflows/compliance\.yml@\([0-9a-f]\{40\}\)\( .*\)\{0,1\}$|\1|p' \
-  "$root/$workflow")
+  "$root/$workflow" | sort -u)
 case $commits in
   "") refuse 2 "$workflow pins no commit of crumbkit/trew's compliance.yml" ;;
-  *[!0-9a-f]*) refuse 2 "$workflow calls crumbkit/trew's compliance.yml more than once; pin one commit" ;;
+  *[!0-9a-f]*) refuse 2 "$workflow calls crumbkit/trew's compliance.yml at more than one commit; pin one commit" ;;
 esac
 
 url=$base/$commits/crates/trew-cli/tests/golden/report.json
