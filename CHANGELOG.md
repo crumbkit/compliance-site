@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.2.1] - 2026-12-13
 
 - The headings of the Compliance page and of a repository's page count the
   checks that are not readable, such as a word limit that matches no file.
@@ -166,5 +166,6 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.2.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.1
 [0.2.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.0
 [0.1.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.1.0
