@@ -8,7 +8,8 @@
 # macOS once a week. `compliance` uploads trew's report of standards.toml from
 # every run on main that is not a pull request or the merge queue, with the
 # results file that `results` writes from the results of `lane`, `contract`
-# and `ui`, so those three also run on both schedules.
+# and `ui`, so those three also run on both schedules. `standards` runs
+# trew's gate on each pull request and in the merge queue.
 name: CI
 
 on:
@@ -232,6 +233,21 @@ jobs:
           echo "lane: $LANE, contract: $CONTRACT, ui: $UI"
           test "$LANE" = success && test "$CONTRACT" = success && test "$UI" = success
 
+  # trew's judgement of the rules that the indexes in standards/ declare a
+  # limit or a pin for, such as REPO-1's limit of 200 words on each
+  # AGENTS.md (repo-standards.toml). The reusable workflow runs `trew
+  # validate` and `trew report --gate`, which fails when a rule is failing or
+  # not_readable, and uploads nothing. It runs on each pull request and in
+  # the merge queue, and the ruleset requires its check, `standards /
+  # compliance`. It calls the same commit as `compliance`.
+  standards:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0
+    with:
+      gate: true
+
   # The tests on Windows, where crumbkit-process runs gh and Board in a job
   # object.
   # The tests that run a fake tool written as a shell script, or that signal
@@ -396,6 +412,6 @@ jobs:
       && github.ref == 'refs/heads/main'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@b33d2ceefe34ea88872a181fe50e2747bf5b5223 # v0.3.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0
     with:
       results-artifact: ${{ needs.results.result == 'success' && 'compliance-results' || '' }}

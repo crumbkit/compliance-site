@@ -7,7 +7,7 @@ schema = "trew/index/v2"
 standard = "typescript-standards"
 source = "crumbkit/typescript-standards"
 commit = "3d453b84667e6ddb6590341b9d329a3f4f153bb0"
-groups_commit = "d43f3261290cea722e7283d0df301bbe4111ee4c"
+groups_commit = "177cb9c6615183ea607c649c181918b8943abf2e"
 
 [groups]
 "build" = "Build and lints"
