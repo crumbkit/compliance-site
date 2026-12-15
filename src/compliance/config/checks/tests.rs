@@ -153,12 +153,13 @@ fn a_workflow_or_artifact_that_breaks_the_name_rule_is_refused_at_its_line() {
         let text = default_source(&format!(
             "kind = \"github-artifact\"\nworkflow = {workflow:?}\nartifact = {artifact:?}\nbranch = \"main\"\n"
         ));
+        let article = if key == "artifact" { "an" } else { "a" };
         assert_eq!(
             refused(&text, Origin::File),
             (
                 Some(line),
                 format!(
-                    "[source] names the {key} {value:?}, and a {key} is 1 to 255 letters, digits, dots, dashes and underscores that does not start with a dash"
+                    "[source] names the {key} {value:?}, and {article} {key} is 1 to 255 letters, digits, dots, dashes and underscores that does not start with a dash"
                 )
             ),
             "{key} = {value:?}"

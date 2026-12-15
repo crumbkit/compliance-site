@@ -20,14 +20,14 @@
   with `compliance-site::compliance::config_invalid` at the line of that
   key, or of `kind` for a missing key, and write nothing. Before, only that
   repository's fetch row failed, with
-  `compliance-site::compliance::source_invalid`, a code no row has now. A
-  config that built before and now fails has a `github-artifact` source
-  without `workflow`, `artifact` or `branch`, a `path` source without
-  `path`, a name that breaks the rules in docs/compliance.md, or an
-  incomplete `[source]` that every repository replaces with its own. Fix
-  the line the failure names, or delete the unused `[source]`. A config
-  record's path that is absolute or holds `..` is refused at its `path`
-  line in place of its repository's line.
+  `compliance-site::compliance::source_invalid`, a code that
+  compliance-site no longer gives. A config that built before and now fails
+  has a `github-artifact` source without `workflow`, `artifact` or
+  `branch`, a `path` source without `path`, a name that breaks the rules in
+  docs/compliance.md, or an incomplete `[source]` that every repository
+  replaces with its own. Fix the line the failure names, or delete the
+  unused `[source]`. A config record's path that is absolute or holds `..`
+  is refused at its `path` line in place of its repository's line.
 
 ## [0.3.0] - 2026-12-15
 

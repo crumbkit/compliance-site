@@ -41,21 +41,21 @@ pub(super) fn source(
                     ),
                 )
             };
-            let plain = |value: &Spanned<String>, key: &str| {
+            let plain = |value: &Spanned<String>, key: &str, article: &str| {
                 at(
                     value.span().start,
                     format!(
-                        "{place} names the {key} {:?}, and a {key} is 1 to 255 letters, digits, dots, dashes and underscores that does not start with a dash",
+                        "{place} names the {key} {:?}, and {article} {key} is 1 to 255 letters, digits, dots, dashes and underscores that does not start with a dash",
                         value.get_ref()
                     ),
                 )
             };
             let workflow = file.workflow.as_ref().ok_or_else(|| missing("workflow"))?;
-            let workflow =
-                WorkflowName::new(workflow.get_ref()).ok_or_else(|| plain(workflow, "workflow"))?;
+            let workflow = WorkflowName::new(workflow.get_ref())
+                .ok_or_else(|| plain(workflow, "workflow", "a"))?;
             let artifact = file.artifact.as_ref().ok_or_else(|| missing("artifact"))?;
-            let artifact =
-                ArtifactName::new(artifact.get_ref()).ok_or_else(|| plain(artifact, "artifact"))?;
+            let artifact = ArtifactName::new(artifact.get_ref())
+                .ok_or_else(|| plain(artifact, "artifact", "an"))?;
             let branch = file.branch.as_ref().ok_or_else(|| missing("branch"))?;
             let branch = BranchName::new(branch.get_ref()).ok_or_else(|| {
                 at(
