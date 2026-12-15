@@ -322,7 +322,7 @@ fn build_with_schema(id: &str) -> (Output, bool) {
 }
 
 #[test]
-fn a_config_of_the_old_id_fails_with_a_hint_that_names_the_new_id_and_writes_nothing() {
+fn a_config_of_the_old_id_fails_with_a_repair_that_names_the_new_id_and_writes_nothing() {
     let (output, written) = build_with_schema("flightdeck/compliance-config/v1");
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -331,11 +331,20 @@ fn a_config_of_the_old_id_fails_with_a_hint_that_names_the_new_id_and_writes_not
         "compliance-site::compliance::config_invalid"
     );
     assert_eq!(failure["fields"]["line"], 3, "{failure}");
-    assert_eq!(failure["recovery"]["kind"], "hint", "{failure}");
+    assert_eq!(
+        failure["recovery"],
+        serde_json::json!({
+            "kind": "after",
+            "repair": "write schema = \"compliance-site/config/v1\" at the line named",
+            "then": {"kind": "retry"},
+        }),
+        "{failure}"
+    );
     assert!(
-        failure["recovery"]
-            .to_string()
-            .contains("compliance-site/config/v1"),
+        failure["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("; nothing was written"),
         "{failure}"
     );
     assert!(!written);

@@ -38,7 +38,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use crumbkit::help::FileFormat;
-use crumbkit::{Code, Document, Failure, Prose};
+use crumbkit::{Code, Document, Failure, Program, Prose, Recovery, Then};
 
 pub use self::config::source::{BoardAccess, ConfigSource};
 use self::config::source::{problem_error, read_config};
@@ -142,7 +142,7 @@ pub enum ComplianceError {
     /// rules.
     #[failure(
         code = CONFIG_INVALID,
-        hint = "fix the config at the line named, then build again",
+        recovery = Recovery::after("fix the config at the line named", Then::Retry),
         field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
     )]
     ConfigInvalid {
@@ -154,7 +154,7 @@ pub enum ComplianceError {
     /// The config names the id that compliance-site 0.1.0 read.
     #[failure(
         code = CONFIG_INVALID,
-        hint = "write schema = \"compliance-site/config/v1\" at the line named, then run the command again; nothing was written",
+        recovery = Recovery::after("write schema = \"compliance-site/config/v1\" at the line named", Then::Retry),
         field(line = u64::try_from(*line).unwrap_or(u64::MAX)),
     )]
     ConfigOldSchema {
@@ -166,7 +166,7 @@ pub enum ComplianceError {
     /// A source's kind is `board`, which compliance-site 0.1.0 read.
     #[failure(
         code = CONFIG_INVALID,
-        hint = "name the report's file with kind = \"path\" and path, or its CI artifact with kind = \"github-artifact\", workflow, artifact and branch, then run the command again; nothing was written",
+        recovery = Recovery::after("name the report's file with kind = \"path\" and path, or its CI artifact with kind = \"github-artifact\", workflow, artifact and branch", Then::Retry),
         field(line = u64::try_from(*line).unwrap_or(u64::MAX)),
     )]
     ConfigBoardSource {
@@ -179,7 +179,7 @@ pub enum ComplianceError {
     /// root`.
     #[failure(
         code = TRIAL_OUTSIDE_ROOT,
-        hint = "name a folder under [imposed] root in [imposed] trial, or leave it out for <root>/imposed/trial, then build again; nothing was written",
+        recovery = Recovery::after("name a folder under [imposed] root in [imposed] trial, or leave it out for <root>/imposed/trial", Then::Retry),
         field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
     )]
     TrialOutsideRoot {
@@ -192,7 +192,7 @@ pub enum ComplianceError {
     /// carries.
     #[failure(
         code = GROUP_UNKNOWN,
-        hint = "fix the group's path in the config, or write the group record, then build again; nothing was written",
+        recovery = Recovery::after("fix the group's path in the config, or write the group record", Then::Retry),
         field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
     )]
     GroupUnknown {
@@ -205,7 +205,7 @@ pub enum ComplianceError {
     /// or a suite.
     #[failure(
         code = GROUP_OVERLAP,
-        hint = "narrow one group's members so each rule and suite draws in one row, then build again; nothing was written",
+        recovery = Recovery::after("narrow one group's members so each rule and suite draws in one row", Then::Retry),
         field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
     )]
     GroupOverlap {
@@ -217,7 +217,7 @@ pub enum ComplianceError {
     /// The document cannot be written into the `--out` directory.
     #[failure(
         code = OUT_FAILED,
-        hint = "create the directory or make it writable, then build again; the earlier file that failed to be replaced is unchanged",
+        recovery = Recovery::after("create the directory or make it writable", Then::Retry),
     )]
     OutFailed {
         /// What failed.
@@ -227,14 +227,14 @@ pub enum ComplianceError {
     /// only `compliance.json` was written.
     #[failure(
         code = NO_PAGE,
-        hint = "run `pnpm run build` in ui/, which writes the page with its marker, then build compliance-site again; compliance.json was written",
+        recovery = Recovery::program(Program::new("pnpm"), ["--dir", "ui", "run", "build"]),
     )]
     NoPage,
     /// The board does not hold the config record, or Board refused to read
     /// it. Nothing was written.
     #[failure(
         code = NO_CONFIG,
-        hint = "put the config record in the board, or name the one it holds, then run again; nothing was written",
+        recovery = Recovery::after("put the config record in the board, or name the one it holds", Then::Retry),
         field(board_code = code.as_deref().map_or(crumbkit::FieldValue::Null, crumbkit::FieldValue::from)),
     )]
     NoConfig {
@@ -247,7 +247,7 @@ pub enum ComplianceError {
     /// Nothing was written.
     #[failure(
         code = NO_BOARD,
-        hint = "install Board, or set COMPLIANCE_SITE_BOARD_PROGRAM to its path, then run again; nothing was written",
+        recovery = Recovery::after("install Board, or set COMPLIANCE_SITE_BOARD_PROGRAM to its path", Then::Retry),
     )]
     NoBoard {
         /// What failed.
@@ -257,7 +257,7 @@ pub enum ComplianceError {
     /// was written.
     #[failure(
         code = fetch::NO_GH,
-        hint = "install gh on PATH, give it a token with Actions read on each repository in GH_TOKEN, then fetch again; nothing was written",
+        recovery = Recovery::after("install gh on PATH, give it a token with Actions read on each repository in GH_TOKEN", Then::Retry),
     )]
     NoGh {
         /// What failed.
@@ -267,7 +267,7 @@ pub enum ComplianceError {
     /// written.
     #[failure(
         code = fetch::FETCH_BUSY,
-        hint = "wait for the other fetch to end, then fetch again; nothing was written",
+        recovery = Recovery::after("wait for the other fetch to end", Then::Retry),
     )]
     FetchBusy {
         /// The lock file.
@@ -277,7 +277,7 @@ pub enum ComplianceError {
     /// cannot take the lock. Nothing was written.
     #[failure(
         code = fetch::WRITE_FAILED,
-        hint = "make the reports directory writable, then fetch again; nothing was written",
+        recovery = Recovery::after("make the reports directory writable", Then::Retry),
     )]
     FetchLockUnwritable {
         /// The lock file.
@@ -287,6 +287,9 @@ pub enum ComplianceError {
     },
 }
 
+/// The end of each error line whose failure wrote no file.
+const NOTHING_WRITTEN: &str = "; nothing was written";
+
 impl fmt::Display for ComplianceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -294,17 +297,31 @@ impl fmt::Display for ComplianceError {
                 line: Some(line),
                 message,
             } => write!(f, "the config is invalid at line {line}: {message}"),
-            Self::ConfigOldSchema { line, message } | Self::ConfigBoardSource { line, message } => {
-                write!(f, "the config is invalid at line {line}: {message}")
-            }
             Self::ConfigInvalid {
                 line: None,
                 message,
             } => write!(f, "the config is invalid: {message}"),
+            Self::ConfigOldSchema { line, message } | Self::ConfigBoardSource { line, message } => {
+                write!(
+                    f,
+                    "the config is invalid at line {line}: {message}{NOTHING_WRITTEN}"
+                )
+            }
             Self::TrialOutsideRoot {
                 line: Some(line),
                 message,
-            } => write!(f, "the config is invalid at line {line}: {message}"),
+            }
+            | Self::GroupUnknown {
+                line: Some(line),
+                message,
+            }
+            | Self::GroupOverlap {
+                line: Some(line),
+                message,
+            } => write!(
+                f,
+                "the config is invalid at line {line}: {message}{NOTHING_WRITTEN}"
+            ),
             Self::TrialOutsideRoot {
                 line: None,
                 message,
@@ -316,33 +333,30 @@ impl fmt::Display for ComplianceError {
             | Self::GroupOverlap {
                 line: None,
                 message,
-            } => write!(f, "the config is invalid: {message}"),
-            Self::GroupUnknown {
-                line: Some(line),
-                message,
-            }
-            | Self::GroupOverlap {
-                line: Some(line),
-                message,
-            } => write!(f, "the config is invalid at line {line}: {message}"),
-            Self::OutFailed { message } => write!(f, "cannot write the site: {message}"),
+            } => write!(f, "the config is invalid: {message}{NOTHING_WRITTEN}"),
+            Self::OutFailed { message } => write!(
+                f,
+                "cannot write the site: {message}; the earlier file that failed to be replaced is unchanged"
+            ),
             Self::NoPage => write!(
                 f,
-                "the page embedded in compliance-site has no place for the document, so only {OUT_FILE} was written"
+                "the page embedded in compliance-site has no place for the document, so only {OUT_FILE} was written; build compliance-site again after the page is rebuilt"
             ),
-            Self::NoGh { message } => write!(f, "gh does not start: {message}"),
+            Self::NoGh { message } => write!(f, "gh does not start: {message}{NOTHING_WRITTEN}"),
             Self::FetchBusy { lock } => write!(
                 f,
-                "another fetch holds {}, so this fetch did not start",
+                "another fetch holds {}, so this fetch did not start{NOTHING_WRITTEN}",
                 lock.display()
             ),
             Self::FetchLockUnwritable { lock, message } => write!(
                 f,
-                "the fetch cannot open its lock {}: {message}",
+                "the fetch cannot open its lock {}: {message}{NOTHING_WRITTEN}",
                 lock.display()
             ),
-            Self::NoConfig { message, .. } => f.write_str(message),
-            Self::NoBoard { message } => write!(f, "Board does not start: {message}"),
+            Self::NoConfig { message, .. } => write!(f, "{message}{NOTHING_WRITTEN}"),
+            Self::NoBoard { message } => {
+                write!(f, "Board does not start: {message}{NOTHING_WRITTEN}")
+            }
         }
     }
 }
