@@ -28,6 +28,11 @@
   replaces with its own. Fix the line the failure names, or delete the
   unused `[source]`. A config record's path that is absolute or holds `..`
   is refused at its `path` line in place of its repository's line.
+- When `fetch` cannot put an old report back after a failed record write,
+  the row's message now says the old report "is kept at <path> until the
+  next fetch". The next fetch removes that copy when a report is already in
+  place, so the old message's "is kept at <path>" overstated how long it
+  stays.
 
 ## [0.3.0] - 2026-12-15
 

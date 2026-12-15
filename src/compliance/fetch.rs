@@ -905,7 +905,7 @@ fn put_back(parked: tempfile::TempDir, old: &Path, report: &Path, failed: Failed
             Failed::new(
                 failed.code,
                 format!(
-                    "{}; the old report could not be put back ({error}) and is kept at {}",
+                    "{}; the old report could not be put back ({error}) and is kept at {} until the next fetch",
                     failed.message,
                     old.display()
                 ),

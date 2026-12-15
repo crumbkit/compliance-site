@@ -54,9 +54,10 @@ fn an_old_report_that_cannot_be_put_back_is_kept_and_named() {
         failed.message
     );
     assert!(
-        failed
-            .message
-            .ends_with(&format!(") and is kept at {}", old.display())),
+        failed.message.ends_with(&format!(
+            ") and is kept at {} until the next fetch",
+            old.display()
+        )),
         "{}",
         failed.message
     );
