@@ -17,7 +17,10 @@
   it, as trew's own report does, and the rule still reads stale on its own
   control. A phone's summary of a repository names its not reported rules,
   such as "2 not reported", and the trial roll-up's caption counts trial
-  members that are not reported, opted out or n/a.
+  members that are not reported, opted out or n/a. A group whose members
+  reach a repository only as not reported, opted out or n/a rules reads
+  "not reached" there, as trew's `not_reached`, on the Groups page and in
+  the trial roll-up.
 - The document's type is now `compliance-site/compliance/v2`, because
   cells, columns and counts gained fields. A page reads only v2.
 - A fetch that was killed, or that ran beside another fetch, no longer

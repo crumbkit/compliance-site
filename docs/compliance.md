@@ -203,6 +203,13 @@
   `not_applicable` result from the map's profiles draw no row on their
   own. Each column lists, in `not_reported`, the rules of its report that
   read `not_reported` and that no row draws. No count holds those rules.
+- A rule that reads `not_reported`, `opted_out` or `not_applicable` takes
+  no part in its group's `state`, as in trew's own report. A group whose
+  counted members reach a repository only as such rules reads
+  `not_reached` there, and so does a group whose rules no row draws when
+  the repository's report counts them in the group. The Groups page and
+  the trial roll-up read such a group "not reached", never "current" and
+  never the dash of a repository that does not use the standard.
 
 ### trew's report
 
