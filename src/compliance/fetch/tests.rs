@@ -37,6 +37,10 @@ fn an_old_report_that_cannot_be_put_back_is_kept_and_named() {
     std::fs::create_dir(&report).unwrap();
     std::fs::write(report.join("held"), "a file\n").unwrap();
 
+    // The same rename fails the same way, so its error is the one that
+    // put_back names.
+    let error = std::fs::rename(&old, &report).unwrap_err();
+
     let failed = put_back(
         parked,
         &old,
@@ -46,19 +50,11 @@ fn an_old_report_that_cannot_be_put_back_is_kept_and_named() {
 
     assert_eq!(std::fs::read_to_string(&old).unwrap(), "old report\n");
     assert_eq!(failed.code, WRITE_FAILED);
-    assert!(
-        failed
-            .message
-            .starts_with("the record failed; the old report could not be put back ("),
-        "{}",
-        failed.message
-    );
-    assert!(
-        failed.message.ends_with(&format!(
-            ") and is kept at {} until the next fetch",
+    assert_eq!(
+        failed.message,
+        format!(
+            "the record failed; the old report could not be put back ({error}); it remains at {} and the next fetch will restore it if no report exists, or delete it if a new report is present",
             old.display()
-        )),
-        "{}",
-        failed.message
+        )
     );
 }
