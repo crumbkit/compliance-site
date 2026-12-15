@@ -123,7 +123,7 @@ fn trews_report_reads_current_and_the_page_holds_its_document() {
     let column = &document["repositories"][0];
     assert_eq!(column["name"], "acme/widgets");
     assert_eq!(column["report"], "current", "{column:#}");
-    assert_eq!(column["board_version"], "trew 0.4.0");
+    assert_eq!(column["board_version"], "trew 0.5.0");
 }
 
 #[test]
