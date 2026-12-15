@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::report_commit;
+use super::{Failed, PARKED_PREFIX, WRITE_FAILED, put_back, report_commit};
 
 /// Returns the commit that a report naming `commit` gives the fetch.
 fn read(commit: &str) -> Option<String> {
@@ -20,4 +20,44 @@ fn a_report_commit_of_40_or_64_lowercase_hex_digits_is_read() {
 #[test]
 fn a_report_commit_with_uppercase_digits_is_read_as_no_commit() {
     assert_eq!(read("07DEE52642E50BB3F69169D5CAFFF3E30DE876B2"), None);
+}
+
+#[test]
+fn an_old_report_that_cannot_be_put_back_is_kept_and_named() {
+    let owner = tempfile::tempdir().unwrap();
+    let parked = tempfile::Builder::new()
+        .prefix(PARKED_PREFIX)
+        .tempdir_in(owner.path())
+        .unwrap();
+    let old = parked.path().join("ci.json");
+    std::fs::write(&old, "old report\n").unwrap();
+    // A directory that holds a file where the report goes, which no file
+    // can be renamed over.
+    let report = owner.path().join("ci.json");
+    std::fs::create_dir(&report).unwrap();
+    std::fs::write(report.join("held"), "a file\n").unwrap();
+
+    let failed = put_back(
+        parked,
+        &old,
+        &report,
+        Failed::new(WRITE_FAILED, "the record failed"),
+    );
+
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "old report\n");
+    assert_eq!(failed.code, WRITE_FAILED);
+    assert!(
+        failed
+            .message
+            .starts_with("the record failed; the old report could not be put back ("),
+        "{}",
+        failed.message
+    );
+    assert!(
+        failed
+            .message
+            .ends_with(&format!(") and is kept at {}", old.display())),
+        "{}",
+        failed.message
+    );
 }

@@ -34,8 +34,13 @@ compliance-site fetch --config compliance.toml --reports fetched (with PATH=bin)
   fails with compliance-site::compliance::no_gh
   hint
 
+compliance-site fetch --config local.toml --reports local.toml
+  fails with compliance-site::compliance::write_failed
+  hint
+
 codes that no start provokes:
   compliance-site::compliance::no_page: It needs a binary whose embedded page lacks the document's marker, and every build embeds ui/dist/compliance.html, which has one; tests/compliance_site.rs provokes it with a page that lacks it.
+  compliance-site::compliance::fetch_busy: It needs another fetch that holds the lock of the same reports directory, and each start runs alone; tests/compliance_fetch.rs provokes it by holding the lock while the fetch runs.
   compliance-site::environment::invalid: starmap.toml declares only variables of the type path, which take every value, so no environment provokes it; it stays declared for a variable with a stricter type.
 
 codes whose recoveries the check did not follow, because no declared code spells them: 0
