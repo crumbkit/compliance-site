@@ -12,7 +12,12 @@
   muted tile, and the Rules page lists every opt-out with its reason. On a
   page of trew's reports a dash means the repository does not use the
   standard. A rule that only a `not_reported` result or the map's profiles
-  name draws no row, and each repository's page lists those rules.
+  name draws no row, and each repository's page lists those rules. A not
+  reported rule leaves its group's state as the group's other rules make
+  it, as trew's own report does, and the rule still reads stale on its own
+  control. A phone's summary of a repository names its not reported rules,
+  such as "2 not reported", and the trial roll-up's caption counts trial
+  members that are not reported, opted out or n/a.
 - The document's type is now `compliance-site/compliance/v2`, because
   cells, columns and counts gained fields. A page reads only v2.
 - A fetch that was killed, or that ran beside another fetch, no longer

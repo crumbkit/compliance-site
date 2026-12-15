@@ -680,7 +680,7 @@ function summaries(
   heads: readonly ColumnHead[],
 ): RepositorySummary[] {
   return document.repositories.map((column, index) => {
-    const { failing, stale } = column.counts;
+    const { failing, stale, not_reported: unreported } = column.counts;
     const head = heads[index];
     let summary: string;
     let word: string;
@@ -692,6 +692,9 @@ function summaries(
       const parts = [
         ...(failing > 0 ? [`${failing} failing`] : []),
         ...(stale > 0 ? [`${stale} stale`] : []),
+        // trew's not reported rules are named after the stale ones, and
+        // leave the repository's word as it is.
+        ...(unreported > 0 ? [`${unreported} not reported`] : []),
       ];
       summary = `${parts.length === 0 ? "all current" : parts.join(", ")} · ${head?.caption ?? ""}`;
       if (failing > 0) word = "failing";

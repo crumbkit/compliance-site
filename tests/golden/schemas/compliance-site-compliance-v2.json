@@ -1274,7 +1274,7 @@
           "type": "string"
         },
         "state": {
-          "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial, or `absent` when no other member reaches\nit.",
+          "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial and the rules the repository does not\nreport, or `absent` when no other member reaches it.",
           "$ref": "#/$defs/CellState"
         },
         "suites": {

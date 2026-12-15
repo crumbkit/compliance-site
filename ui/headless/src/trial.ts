@@ -188,13 +188,16 @@ export interface TrialRollUp {
   readonly note: string;
 }
 
-/** The states a trial members' caption names, worst first. */
+/** The states a trial members' caption names, worst first: every state but absent. */
 const CAPTION_STATES: readonly CellState[] = [
   "failing",
   "stale",
+  "not_reported",
   "not_readable",
   "current",
   "written",
+  "opted_out",
+  "not_applicable",
 ];
 
 /** Returns how many of a cell's trial members reach the repository. */

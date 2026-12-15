@@ -1,7 +1,9 @@
 // The groups of controls (artboard 58), such as Rust and Server, and the
 // state each control and each group rolls up to over the repositories. A
 // control's state in a repository is its cell's, except that a repository
-// that overrides or lacks it drifts; a group's is its worst control's. A
+// that overrides or lacks it drifts; a group's is its worst control's,
+// leaving out a rule a repository does not report, which reads stale on its
+// control alone. A
 // control in trial is listed and marked, and takes no part in its group's
 // state, roll-up, drift or the headline, so a group whose every control is
 // in trial reads "trial only". The expanded group and the marked control
@@ -118,6 +120,17 @@ function statesOf(document: ComplianceDocument, row: Row): (ControlState | null)
   return document.repositories.map((column, index) => controlState(row, row.cells[index], column));
 }
 
+/**
+ * Returns a control's part in its group's roll-up in each repository: its
+ * state, except that a rule the repository does not report takes no part,
+ * as trew's own report keeps such a group's state.
+ */
+function groupStatesOf(document: ComplianceDocument, row: Row): (ControlState | null)[] {
+  return statesOf(document, row).map((state, index) =>
+    state === "stale" && row.cells[index]?.state === "not_reported" ? null : state,
+  );
+}
+
 /** One control in a group. */
 export interface MemberEntry {
   readonly id: string;
@@ -180,10 +193,9 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
     });
     const memberStates = members.map((row) => statesOf(document, row));
     // The group rolls up over its counted controls alone.
-    const countedStates = memberStates.filter((_, at) => {
-      const row = members[at];
-      return row !== undefined && !inTrial(row);
-    });
+    const countedStates = members
+      .filter((row) => !inTrial(row))
+      .map((row) => groupStatesOf(document, row));
     const repositoryStates = document.repositories.flatMap((_, index) => {
       const states = countedStates.flatMap((states) => {
         const state = states[index];

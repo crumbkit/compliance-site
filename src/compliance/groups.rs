@@ -6,7 +6,9 @@
 //! `rust-server` counts in both `rust` and `server`, and the suite rows
 //! whose `groups` name it, from each report's `suites[].groups`. A
 //! failing suite run turns its group failing, and a suite with no run turns
-//! it stale. A repository's own
+//! it stale. A rule the repository does not report takes no part in the
+//! state, as in trew's own report, and the report still counts it. A
+//! repository's own
 //! rules are left out, even its copy of an imposed rule, which Board never
 //! measures: drift sits beside a state and never changes one. The build
 //! recomputes each roll-up from the cells, worst first, because a
@@ -47,8 +49,8 @@ pub struct GroupCell {
     /// The repository's name.
     pub repository: String,
     /// The worst state of the members' cells in this repository, leaving
-    /// out the members in trial, or `absent` when no other member reaches
-    /// it.
+    /// out the members in trial and the rules the repository does not
+    /// report, or `absent` when no other member reaches it.
     pub state: CellState,
     /// How many of the group's members found each result, as the
     /// repository's report counted them; null when the report holds no
@@ -103,7 +105,8 @@ pub(crate) fn roll_up(
                         .values()
                         .filter(|row| !row.trial)
                         .filter_map(|row| row.cells.get(column))
-                        .map(|cell| cell.state);
+                        .map(|cell| cell.state)
+                        .filter(|state| *state != CellState::NotReported);
                     let trial_counts = rules.values().any(|row| row.trial).then(|| {
                         let mut counts = StateCounts::default();
                         for cell in rules

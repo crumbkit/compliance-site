@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::{API, APP, at_days, at_hours, built, cell, fixtures, missing, read, row, value};
+use super::{API, APP, CI, at_days, at_hours, built, cell, fixtures, missing, read, row, value};
 use crate::compliance::document::{ComplianceDocument, Section};
 use crate::compliance::report::{DeclaredBy, RuleResult, RuleSource};
 use crate::compliance::state::{self, CellState};
@@ -408,4 +408,35 @@ fn a_group_counts_trews_three_results_and_a_v3_group_counts_none() {
     let api = group.cells[1].counts.unwrap();
     assert_eq!(api.opted_out, 0);
     assert_eq!(api.not_reported, 0);
+}
+
+#[test]
+fn a_not_reported_rule_leaves_its_groups_roll_up_as_its_other_members_make_it() {
+    // owner/ci's rust group holds only current and written members; trew
+    // keeps such a group passing beside a rule it does not report, and
+    // counts the rule.
+    let app = trew(APP, vec![opted_out()]);
+    let ci = trew(
+        CI,
+        vec![rule(
+            "/rules/rust/durable",
+            "not_reported",
+            None,
+            None,
+            Value::Null,
+        )],
+    );
+    let document = built([read(&app), missing(), read(&ci), missing()], &at_hours(1));
+    assert_eq!(
+        state_of(&document, "/rules/rust/durable", "owner/ci"),
+        CellState::NotReported
+    );
+    let rust = super::group(&document, "/rules/groups/rust");
+    assert!(
+        rust.members
+            .iter()
+            .any(|member| member == "/rules/rust/durable")
+    );
+    assert_eq!(rust.cells[2].repository, "owner/ci");
+    assert_eq!(rust.cells[2].state, CellState::Current);
 }

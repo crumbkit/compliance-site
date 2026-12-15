@@ -332,7 +332,7 @@ describe("the Rules page with trew's reports", () => {
 });
 
 describe("the groups page with trew's reports", () => {
-  it("rolls not reported up as stale and leaves opted out and n/a out of a control's roll-up", () => {
+  it("rolls not reported up as stale on a control and leaves opted out and n/a out of its roll-up", () => {
     const declared = withDeclaredRule(DUR_1, {
       "owner/app": { result: "opted_out", reason: "Appends.", by: "standards.toml" },
       "owner/ci": { result: "not_reported" },
@@ -349,5 +349,30 @@ describe("the groups page with trew's reports", () => {
     );
     const member = rust?.members.find((each) => each.id === DUR_1);
     expect([member?.rollUp, member?.word]).toEqual(["1 stale", "stale"]);
+  });
+
+  it("keeps a group whose other controls are current current beside a rule a repository does not report", () => {
+    const everywhere = (result: "within" | "not_reported") =>
+      Object.fromEntries(
+        withTrewReports().repositories.map((column) => [column.name, { result }] as const),
+      );
+    const current = withDeclaredRule(SVC_1, everywhere("within"));
+    const declared = withDeclaredRule(
+      DUR_1,
+      { ...everywhere("within"), "owner/ci": { result: "not_reported" } },
+      current,
+    );
+    const document = {
+      ...declared,
+      groups: declared.groups.map((group) =>
+        group.title === "Rust" ? { ...group, members: [SVC_1, DUR_1] } : group,
+      ),
+    };
+    const rust = groupsView(document, groupsAddress.parse("")).groups.find(
+      (group) => group.title === "Rust",
+    );
+    const member = rust?.members.find((each) => each.id === DUR_1);
+    expect([member?.word, rust?.state, rust?.word]).toEqual(["stale", "current", "current"]);
+    expect(rust?.rollUp).not.toContain("stale");
   });
 });
