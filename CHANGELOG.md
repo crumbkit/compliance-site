@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-15
 
-- The build reads trew's own report type, `trew/compliance-report/v1`, as
-  well as `rules/report/v3`. A rule that a repository opted out of reads
-  "opted out", one that does not apply reads "n/a", and one that the
+- The build reads trew's own report type, `trew/compliance-report/v1`,
+  which trew 0.5.0 writes, as well as `rules/report/v3`. A rule that a
+  repository opted out of reads "opted out", one that does not apply reads
+  "n/a", and one that the
   repository's report neither measures nor declares reads "not reported",
   which counts like stale. The reason shows when the pointer rests on the
   cell, when its link takes the focus, and in the rule's detail on the
@@ -20,7 +21,9 @@
   members that are not reported, opted out or n/a. A group whose members
   reach a repository only as not reported, opted out or n/a rules reads
   "not reached" there, as trew's `not_reached`, on the Groups page and in
-  the trial roll-up.
+  the trial roll-up. On a page that also holds trew's reports, the column
+  of a `rules/report/v3` report reads "older report: a dash may also be a
+  rule it does not state" under its caption.
 - The document's type is now `compliance-site/compliance/v2`, because
   cells, columns and counts gained fields. A page reads only v2.
 - A fetch that was killed, or that ran beside another fetch, no longer
@@ -200,6 +203,7 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.3.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.3.0
 [0.2.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.1
 [0.2.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.0
 [0.1.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.1.0
