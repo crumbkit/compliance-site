@@ -1,5 +1,5 @@
 // This file is generated. Do not edit it by hand.
-// ui/scripts/schemas/zodFromJsonSchema.ts wrote it from tests/golden/schemas/compliance-site-compliance-v1.json.
+// ui/scripts/schemas/zodFromJsonSchema.ts wrote it from tests/golden/schemas/compliance-site-compliance-v2.json.
 // Change the source and run `pnpm run schemas` in ui/ to write it again.
 import { z } from "../../zod.ts";
 
@@ -37,6 +37,10 @@ export const BuildWarningSchema = z.object({
   reports: z.array(z.string()),
   rule: z.string(),
 });
+
+/** What declared a rule opted out or not applicable, as trew's report names
+ * it. A value this build does not know reads as `unknown`. */
+export const DeclaredBySchema = z.enum(["standards.toml", "profile", "unknown"]);
 
 /** One version a file pins. */
 export const PinSchema = z.object({
@@ -133,7 +137,7 @@ export const RuleFactsSchema = z.object({
  * values to v3 in place, as it added `lacking`, and its schema asks a reader
  * to read a value it does not know as unknown, so such a value reads as
  * `unknown` and never fails the report. */
-export const RuleResultSchema = z.enum(["within", "over", "behind", "zero", "not_zero", "no_run", "stale", "missing_measure", "matched", "unlinked", "missing", "lacking", "written", "unmeasured", "unreadable", "unknown"]);
+export const RuleResultSchema = z.enum(["within", "over", "behind", "zero", "not_zero", "no_run", "stale", "missing_measure", "matched", "unlinked", "missing", "lacking", "written", "not_reported", "opted_out", "not_applicable", "unmeasured", "unreadable", "unknown"]);
 
 /** One case that failed or erred. */
 export const FailedCaseSchema = z.object({
@@ -153,13 +157,16 @@ export const SuiteRunSchema = z.object({
 });
 
 /** What one cell reads. */
-export const CellStateSchema = z.enum(["failing", "stale", "not_readable", "current", "written", "absent"]);
+export const CellStateSchema = z.enum(["failing", "stale", "not_reported", "not_readable", "current", "written", "opted_out", "not_applicable", "absent"]);
 
 /** One rule's or suite's cell in one repository. */
 export const CellSchema = z.object({
   age_s: z.number().int().nonnegative().nullable(),
   code: z.string().nullable(),
+  declared_by: DeclaredBySchema.nullable(),
   facts: RuleFactsSchema.nullable(),
+  link: z.string().nullable(),
+  reason: z.string().nullable(),
   repository: z.string(),
   result: RuleResultSchema.nullable(),
   run: SuiteRunSchema.nullable(),
@@ -174,7 +181,10 @@ export const StateCountsSchema = z.object({
   absent: z.number().int().nonnegative(),
   current: z.number().int().nonnegative(),
   failing: z.number().int().nonnegative(),
+  not_applicable: z.number().int().nonnegative(),
   not_readable: z.number().int().nonnegative(),
+  not_reported: z.number().int().nonnegative(),
+  opted_out: z.number().int().nonnegative(),
   stale: z.number().int().nonnegative(),
   written: z.number().int().nonnegative(),
 });
@@ -188,7 +198,10 @@ export const ResultCountsSchema = z.object({
   missing: z.number().int().nonnegative(),
   missing_measure: z.number().int().nonnegative(),
   no_run: z.number().int().nonnegative(),
+  not_applicable: z.number().int().nonnegative(),
+  not_reported: z.number().int().nonnegative(),
   not_zero: z.number().int().nonnegative(),
+  opted_out: z.number().int().nonnegative(),
   over: z.number().int().nonnegative(),
   stale: z.number().int().nonnegative(),
   unlinked: z.number().int().nonnegative(),
@@ -319,9 +332,11 @@ export const RepositoryColumnSchema = z.object({
   message: z.string().nullable(),
   name: z.string(),
   newest_run: BranchRunSchema.nullable().optional(),
+  not_reported: z.array(z.string()),
   refused: z.array(RefusedSchema),
   report: ReportStateSchema,
   report_run: BranchRunSchema.nullable().optional(),
+  report_type: z.string().nullable(),
   rules_commit: z.string().nullable(),
   rules_from: z.string().nullable(),
   source_run: SourceRunSchema.nullable(),
@@ -540,5 +555,5 @@ export const ComplianceEnvelopeSchema = z.object({
     sentence: z.string().optional(),
     url: z.string().optional(),
   })),
-  schema: z.literal("compliance-site/compliance/v1"),
+  schema: z.literal("compliance-site/compliance/v2"),
 });

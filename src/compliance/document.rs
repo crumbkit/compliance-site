@@ -1,4 +1,4 @@
-//! The `compliance-site/compliance/v1` document: one column per repository, one
+//! The `compliance-site/compliance/v2` document: one column per repository, one
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
@@ -10,7 +10,12 @@
 //! byte for byte.
 //!
 //! Rows join on a rule's path and source, and on a suite's path. A rule
-//! that a report does not hold reads absent in that column. A column whose
+//! that a report does not hold reads absent in that column. A rule gets a
+//! row only when some report measures or binds it, or its standards.toml
+//! declares it: a rule that trew's reports call `not_reported`, or
+//! `not_applicable` because the map adopts none of its profiles, in every
+//! report draws no row. Each column lists its own such not-reported rules
+//! in `not_reported`, and no count holds them. A column whose
 //! report is missing or invalid reads that code in every cell, and the
 //! other columns still render.
 //!
@@ -46,8 +51,8 @@ use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
 use super::joined::{self, JoinedRow};
 use super::report::{
-    self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
-    SuiteRun, Target, Unread,
+    self, DeclaredBy, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource,
+    SourceRun, SuiteRow, SuiteRun, Target, Unread,
 };
 use super::state::{self, CellState};
 
@@ -203,12 +208,18 @@ pub struct StateCounts {
     pub failing: usize,
     /// Cells that read stale.
     pub stale: usize,
+    /// Cells that read not reported, which the pages count like stale.
+    pub not_reported: usize,
     /// Cells that read not readable.
     pub not_readable: usize,
     /// Cells that read current.
     pub current: usize,
     /// Cells that read written.
     pub written: usize,
+    /// Cells that read opted out.
+    pub opted_out: usize,
+    /// Cells that read not applicable.
+    pub not_applicable: usize,
     /// Cells that read absent.
     pub absent: usize,
 }
@@ -219,9 +230,12 @@ impl StateCounts {
         let count = match state {
             CellState::Failing => &mut self.failing,
             CellState::Stale => &mut self.stale,
+            CellState::NotReported => &mut self.not_reported,
             CellState::NotReadable => &mut self.not_readable,
             CellState::Current => &mut self.current,
             CellState::Written => &mut self.written,
+            CellState::OptedOut => &mut self.opted_out,
+            CellState::NotApplicable => &mut self.not_applicable,
             CellState::Absent => &mut self.absent,
         };
         *count += 1;
@@ -290,6 +304,9 @@ pub struct RepositoryColumn {
     /// Whether a tracked file differed from the commit; null without a
     /// readable report.
     pub uncommitted: Option<bool>,
+    /// The report's `$type`: `rules/report/v3` or
+    /// `trew/compliance-report/v1`; null without a readable report.
+    pub report_type: Option<String>,
     /// The Board version that made the report.
     pub board_version: Option<String>,
     /// The rules board's origin the report read.
@@ -307,6 +324,11 @@ pub struct RepositoryColumn {
     /// How many of the column's rule and suite cells read each state,
     /// leaving out the trial rows' cells.
     pub counts: StateCounts,
+    /// The path of each rule of an adopted profile that the report neither
+    /// measures nor declares and that no row draws, because no report
+    /// measures, binds or declares it, by path. No count holds them. Empty
+    /// for a `rules/report/v3` report.
+    pub not_reported: Vec<String>,
     /// The newest finished run of the repository's workflow on its branch,
     /// from the fetch record; absent without one, or when the workflow has
     /// no run.
@@ -468,6 +490,15 @@ pub struct Cell {
     /// What the rule's checker measured; null for a suite or an absent
     /// rule.
     pub facts: Option<RuleFacts>,
+    /// Why the rule is opted out or does not apply, from trew's report;
+    /// null for any other cell.
+    pub reason: Option<String>,
+    /// The decision or issue that the rule's declaration links, as trew's
+    /// report gives it; null when it links none, and for any other cell.
+    pub link: Option<String>,
+    /// What declared the rule opted out or not applicable; null for any
+    /// other cell.
+    pub declared_by: Option<DeclaredBy>,
     /// The suite's newest qualifying run as the report gives it, with its
     /// commits since; null for a rule or a suite with no run.
     pub run: Option<SuiteRun>,
@@ -490,6 +521,9 @@ impl Cell {
             code: code.map(str::to_owned),
             result: None,
             facts: None,
+            reason: None,
+            link: None,
+            declared_by: None,
             run: None,
             age_s: None,
         }
@@ -685,6 +719,26 @@ fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Ro
     rows
 }
 
+/// Removes from `rows` each rule row that no report of `reports` draws, by
+/// [`RuleRow::draws`], and returns their keys.
+fn undrawn<'a>(
+    rows: &mut BTreeMap<RowKey, Row>,
+    reports: impl Iterator<Item = &'a Report>,
+) -> BTreeSet<RowKey> {
+    let drawn: BTreeSet<RowKey> = reports
+        .flat_map(|report| &report.rules)
+        .filter(|rule| rule.draws())
+        .map(|rule| (rule.id.clone(), Some(rule.source)))
+        .collect();
+    let hidden: BTreeSet<RowKey> = rows
+        .keys()
+        .filter(|key| key.1.is_some() && !drawn.contains(*key))
+        .cloned()
+        .collect();
+    rows.retain(|key, _| !hidden.contains(key));
+    hidden
+}
+
 /// Returns the reports in the order in which they describe a rule, in
 /// tiers: the `readable` ones that did not read another commit of the
 /// imposed set than `rules_commit`, with those that name it ahead of those
@@ -758,6 +812,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
     let mut rows = rows_of(tiers.iter().flatten().copied());
+    let unreported = undrawn(&mut rows, tiers.iter().flatten().copied());
     clear_differing(&mut rows, &tiers);
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
@@ -784,6 +839,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         .zip(columns.iter().zip(reads))
         .enumerate()
         .map(|(index, (repository, (column, read)))| {
+            let column_read = *column;
             let mut column_counts = StateCounts::default();
             for row in &rows {
                 let Some(cell) = row.cells.get(index) else {
@@ -807,6 +863,17 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 column_counts,
             );
             column.every_hours = repository.every_hours;
+            if let Column::Read(report) = column_read {
+                column.not_reported = report
+                    .rules
+                    .iter()
+                    .filter(|rule| rule.result == RuleResult::NotReported)
+                    .filter(|rule| unreported.contains(&(rule.id.clone(), Some(rule.source))))
+                    .map(|rule| rule.id.clone())
+                    .collect::<BTreeSet<String>>()
+                    .into_iter()
+                    .collect();
+            }
             if let Ok(Some(record)) = &read.fetch {
                 add_runs(&mut column, record, inputs.built_at);
             }
@@ -1070,6 +1137,9 @@ fn cell_of(
             code: suite.code.clone(),
             result: None,
             facts: None,
+            reason: None,
+            link: None,
+            declared_by: None,
             run: suite.run.clone(),
             age_s,
         }
@@ -1092,6 +1162,9 @@ fn cell_of(
             code: rule.code.clone(),
             result: Some(rule.result),
             facts: Some(rule.facts()),
+            reason: rule.reason.clone(),
+            link: rule.link.clone(),
+            declared_by: rule.declared_by,
             run: None,
             age_s: None,
         }
@@ -1123,6 +1196,7 @@ fn column_of(
         commit: None,
         committed: None,
         uncommitted: None,
+        report_type: None,
         board_version: None,
         rules_from: None,
         rules_commit: None,
@@ -1130,6 +1204,7 @@ fn column_of(
         drift: None,
         refused: Vec::new(),
         counts,
+        not_reported: Vec::new(),
         newest_run: None,
         report_run: None,
         commits_since: None,
@@ -1167,6 +1242,7 @@ fn column_of(
             column.commit.clone_from(&report.repository.commit);
             column.committed.clone_from(&report.repository.committed);
             column.uncommitted = Some(report.repository.uncommitted);
+            column.report_type = Some(report.kind.clone());
             column.board_version = Some(report.board.version.clone());
             column.rules_from.clone_from(&report.board.rules_from);
             column.rules_commit.clone_from(&report.board.rules_commit);

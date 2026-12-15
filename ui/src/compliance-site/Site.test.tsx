@@ -11,7 +11,9 @@ import {
   reviewsSampleJson,
 } from "../../tests/fixtures/compliance/grouped.ts";
 import {
+  declaredSampleJson,
   joinedSampleJson,
+  OPT_OUT_REASON,
   REFUSAL_CODE,
   refusedSampleJson,
   sampleJson,
@@ -1307,5 +1309,141 @@ describe("the written rules that trew judges", () => {
     expect(screen.getByText(/^Read from the newest report/)).toHaveTextContent(
       "Read from the newest report of each repository that the build's config names. Each repository's main run publishes its report.",
     );
+  });
+});
+
+describe("the cells of trew's own report (the opted-out mockup)", () => {
+  /** Opens the written rules of the matrix over the declared sample. */
+  async function drawDeclared() {
+    const user = userEvent.setup();
+    await drawAt("#/", declaredSampleJson());
+    await user.click(screen.getByRole("button", { name: /^Show \d+ written rules/ }));
+    return user;
+  }
+
+  /** Returns the matrix row whose name is `name`. */
+  function rowNamed(name: string) {
+    const row = within(matrix())
+      .getAllByRole("row")
+      .find((each) => within(each).queryAllByRole("cell")[0]?.textContent?.startsWith(name));
+    if (row === undefined) throw new Error(`no row ${name}`);
+    return row;
+  }
+
+  it("draws opted out as a grey bordered chip, n/a as a muted mark and not reported in the stale colour", async () => {
+    await drawDeclared();
+    const row = rowNamed("rust-standards DUR-1");
+    expect(within(row).getByText("opted out", { selector: "span.cs-chip" })).toHaveClass(
+      "cs-optout",
+    );
+    expect(within(row).getByText("n/a", { selector: "span" })).toHaveClass("cs-na");
+    const unreported = within(row).getByText("not reported", { selector: "span.cs-chip" });
+    expect(unreported).toHaveClass("cs-stale");
+    expect(unreported).toHaveClass("cs-nr");
+  });
+
+  it("describes a declared cell's link with its tooltip: the state, the reason cut short and its source", async () => {
+    await drawDeclared();
+    const row = rowNamed("rust-standards DUR-1");
+    const link = within(row).getByRole("link", { name: /opted out/ });
+    const tip = document.getElementById(link.getAttribute("aria-describedby") ?? "");
+    expect(tip).toHaveAttribute("role", "tooltip");
+    expect(tip?.textContent).toBe(
+      `Opted out${OPT_OUT_REASON.slice(0, 109)}…declared in standards.toml · no decision or issue linked`,
+    );
+    const unreported = within(row).getByRole("link", { name: /not reported/ });
+    const said = document.getElementById(unreported.getAttribute("aria-describedby") ?? "");
+    expect(said?.textContent).toBe(
+      "Not reportedbilling-worker adopts this rule's standard and profile, and its report neither measures nor declares DUR-1. Counts like stale.",
+    );
+  });
+
+  it("titles a dash in a column of trew's report and leaves an older report's dash alone", async () => {
+    await drawDeclared();
+    const row = rowNamed("rust-standards DUR-1");
+    const dashes = within(row)
+      .getAllByText("–")
+      .map((dash) => dash.closest("td"));
+    const titles = dashes.map((cell) => cell?.getAttribute("title") ?? null);
+    expect(titles).toContain("This repository does not use this standard.");
+    expect(titles).toContain(null);
+  });
+
+  it("captions the older report's column", async () => {
+    await drawDeclared();
+    expect(
+      within(matrix()).getByText("older report: a dash may also be a rule it does not state"),
+    ).toBeInTheDocument();
+  });
+
+  it("counts not reported in its own tile and opted out and n/a in one muted tile", async () => {
+    await drawDeclared();
+    const reported = screen.getByRole("button", { name: /^Not reported/ });
+    expect(reported).toHaveTextContent("Not reported1not reported");
+    const muted = screen.getByRole("button", { name: /^Opted out · n\/a, not counted/ });
+    expect(muted).toHaveClass("cs-muted");
+    expect(muted).toHaveTextContent("Opted out · n/a, not counted1 · 2");
+  });
+
+  it("keeps only the rows with an opted-out or n/a cell once the muted tile is pressed", async () => {
+    const user = await drawDeclared();
+    await user.click(screen.getByRole("button", { name: /^Opted out · n\/a, not counted/ }));
+    expect(window.location.hash).toContain("tile=declared");
+    const names = matrixRowNames();
+    expect(names.some((name) => name.startsWith("rust-standards DUR-1"))).toBe(true);
+    expect(names.some((name) => name.startsWith("No Dockerfile"))).toBe(false);
+  });
+
+  it("draws the legend of every state under the matrix", async () => {
+    await drawDeclared();
+    const legend = screen.getByLabelText("What each state means");
+    const terms = within(legend)
+      .getAllByRole("term")
+      .map((term) => term.textContent);
+    expect(terms).toEqual(["failing", "stale", "not reported", "current", "opted out", "n/a", "–"]);
+    expect(within(legend).getByText("opted out")).toHaveClass("cs-optout");
+    expect(within(legend).getByText("n/a")).toHaveClass("cs-na");
+  });
+
+  it("draws no legend of states on a page of older reports", async () => {
+    await drawAt("#/");
+    expect(screen.queryByLabelText("What each state means")).toBeNull();
+  });
+
+  it("gives a repository's page the reason, the link and the rules no row draws", async () => {
+    await drawAt(
+      `#/repositories/web-portal?rule=${encodeURIComponent("/rules/rust-standards/SVC-1")}`,
+      declaredSampleJson(),
+    );
+    const issue = screen.getByRole("link", {
+      name: "https://github.com/platform/web-portal/issues/7",
+    });
+    expect(issue).toHaveAttribute("href", "https://github.com/platform/web-portal/issues/7");
+    expect(screen.getByText("No service runs here.")).toBeInTheDocument();
+    cleanup();
+    await drawAt("#/repositories/data-pipeline", declaredSampleJson());
+    const list = screen.getByRole("region", { name: /^Not reported, not in the matrix · 2/ });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["rust-standards BASE-5", "rust-standards BASE-50"]);
+  });
+
+  it("draws a declaration's link that is not https as text", async () => {
+    await drawAt(
+      `#/repositories/web-portal?rule=${encodeURIComponent("/rules/rust-standards/SVC-1")}`,
+      declaredSampleJson("javascript:alert(1)"),
+    );
+    expect(screen.queryByRole("link", { name: "javascript:alert(1)" })).toBeNull();
+    expect(screen.getByText("javascript:alert(1)")).toBeInTheDocument();
+  });
+
+  it("lists every opt-out on the Rules page with its repository and reason", async () => {
+    await drawAt("#/rules", declaredSampleJson());
+    const list = screen.getByRole("region", { name: /^Opted out · 1/ });
+    expect(within(list).getByText("payments-api")).toBeInTheDocument();
+    expect(within(list).getByText(OPT_OUT_REASON)).toBeInTheDocument();
+    expect(within(list).getByText("rust-standards DUR-1")).toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ use super::fetch::record::{self as fetch_record, FetchRecord, FetchedRun};
 use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, Unread};
 use super::state::{self, CellState};
 
+mod declared;
 mod imposed;
 mod joined;
 mod requirement;

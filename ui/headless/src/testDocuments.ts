@@ -25,9 +25,12 @@ function recount(document: ComplianceDocument): ComplianceDocument {
   const zero = (): Record<CellState, number> => ({
     failing: 0,
     stale: 0,
+    not_reported: 0,
     not_readable: 0,
     current: 0,
     written: 0,
+    opted_out: 0,
+    not_applicable: 0,
     absent: 0,
   });
   const total = zero();
@@ -82,13 +85,18 @@ export function withTrial(
           .filter((row) => row.trial !== true)
           .map((row) => row.cells[index]?.state ?? "absent");
         const ranks = counted.map((state) => CELL_STATES_WORST_FIRST.indexOf(state));
-        const state = CELL_STATES_WORST_FIRST[Math.min(5, ...ranks)] ?? "absent";
+        const state =
+          CELL_STATES_WORST_FIRST[Math.min(CELL_STATES_WORST_FIRST.length - 1, ...ranks)] ??
+          "absent";
         const trial: Record<CellState, number> = {
           failing: 0,
           stale: 0,
+          not_reported: 0,
           not_readable: 0,
           current: 0,
           written: 0,
+          opted_out: 0,
+          not_applicable: 0,
           absent: 0,
         };
         for (const row of members.filter((each) => each.trial === true)) {
@@ -173,6 +181,9 @@ export function withInvalidReport(
             code,
             result: null,
             facts: null,
+            reason: null,
+            link: null,
+            declared_by: null,
             run: null,
             age_s: null,
           }
@@ -376,6 +387,9 @@ export function withSupersededReport(
             code,
             result: null,
             facts: null,
+            reason: null,
+            link: null,
+            declared_by: null,
             run: null,
             age_s: null,
           }
@@ -490,7 +504,7 @@ export function withJoined(
             state: row.cells[index]?.state ?? ("absent" as const),
           }));
           const rank = Math.min(
-            5,
+            CELL_STATES_WORST_FIRST.length - 1,
             ...states.map((each) => CELL_STATES_WORST_FIRST.indexOf(each.state)),
           );
           const state = CELL_STATES_WORST_FIRST[rank] ?? "absent";
@@ -572,6 +586,9 @@ export function withTrewRule(
         code: null,
         result: result ?? null,
         facts: result === undefined ? null : facts,
+        reason: null,
+        link: null,
+        declared_by: null,
         run: null,
         age_s: null,
       };
@@ -584,4 +601,75 @@ export function withTrewRule(
       (a.section === "written" ? a.id.localeCompare(b.id) : 0),
   );
   return recount({ ...document, rows });
+}
+
+/** The report type trew 0.5 and later write. */
+export const TREW_REPORT = "trew/compliance-report/v1";
+
+/**
+ * Returns `document`, the fixture by default, with the reports of `names`,
+ * or of every column with a report, written by trew 0.5 as
+ * `trew/compliance-report/v1`.
+ */
+export function withTrewReports(
+  names: readonly string[] | null = null,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const repositories = document.repositories.map((column) =>
+    column.board_version !== null && (names === null || names.includes(column.name))
+      ? { ...column, board_version: "trew 0.5.0", report_type: TREW_REPORT }
+      : column,
+  );
+  return { ...document, repositories };
+}
+
+/** What trew's report says of a rule in one repository. */
+export interface Declared {
+  readonly result: "opted_out" | "not_applicable" | "not_reported" | "within";
+  readonly reason?: string;
+  readonly link?: string;
+  readonly by?: "standards.toml" | "profile";
+}
+
+/** The state each of trew's results reads as. */
+const DECLARED_STATES = {
+  opted_out: "opted_out",
+  not_applicable: "not_applicable",
+  not_reported: "not_reported",
+  within: "current",
+} as const;
+
+/**
+ * Returns `document`, the fixture by default with every report written by
+ * trew 0.5, with one more written rule `id`, such as
+ * "/rules/rust-standards/DUR-1", whose cell in each repository of
+ * `declared` reads as trew's report says. The rule reaches no other
+ * repository.
+ */
+export function withDeclaredRule(
+  id: string,
+  declared: Readonly<Record<string, Declared>>,
+  document: ComplianceDocument = withTrewReports(),
+): ComplianceDocument {
+  const added = withTrewRule(id, {}, {}, document);
+  const rows = added.rows.map((row) =>
+    row.id !== id
+      ? row
+      : {
+          ...row,
+          cells: row.cells.map((cell) => {
+            const said = declared[cell.repository];
+            if (said === undefined) return cell;
+            return {
+              ...cell,
+              state: DECLARED_STATES[said.result],
+              result: said.result,
+              reason: said.reason ?? null,
+              link: said.link ?? null,
+              declared_by: said.by ?? null,
+            };
+          }),
+        },
+  );
+  return recount({ ...added, rows });
 }

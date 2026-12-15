@@ -9,11 +9,14 @@ import {
   type RuleFacts,
 } from "@crumbkit/compliance-headless/document";
 import {
+  withColumn,
+  withDeclaredRule,
   withFacts,
   withJoined,
   withPassing,
   withState,
   withTrewColumns,
+  withTrewReports,
   withTrewRule,
   withTrial,
 } from "../../../headless/src/testDocuments.ts";
@@ -70,6 +73,9 @@ export function refusedSampleJson(): unknown {
       code: "compliance-site::compliance::invalid_report",
       result: null,
       facts: null,
+      reason: null,
+      link: null,
+      declared_by: null,
       run: null,
       age_s: null,
     });
@@ -297,6 +303,9 @@ function v3Row(
         code: null,
         result: failed === undefined ? "within" : failed[0],
         facts: { ...NO_FACTS, ...failed?.[1] },
+        reason: null,
+        link: null,
+        declared_by: null,
         run: null,
         age_s: null,
       };
@@ -474,4 +483,58 @@ export function limitsSampleJson(): unknown {
     unreadable,
   );
   return { schema: sample.schema, failures: sample.failures, data: raised };
+}
+
+/** The reason of the sample's opt-out, longer than a tooltip shows. */
+export const OPT_OUT_REASON =
+  "The job history is an append-only JSON Lines file, and a temporary file with a rename cannot append. Each line is one write.";
+
+/**
+ * Returns the sample with every report but identity-service's written by
+ * trew 0.5, and the opted-out mockup's three states: payments-api opts out
+ * of DUR-1, which the map's profiles rule out in web-portal and which
+ * billing-worker does not report; web-portal declares SVC-1 not applicable
+ * with `link`; and data-pipeline lists two rules that no row draws.
+ */
+export function declaredSampleJson(
+  link = "https://github.com/platform/web-portal/issues/7",
+): unknown {
+  const trew = withTrewReports(
+    sampleDocument()
+      .repositories.map((column) => column.name)
+      .filter((name) => name !== "identity-service"),
+    sampleDocument(),
+  );
+  let document = withDeclaredRule(
+    "/rules/rust-standards/DUR-1",
+    {
+      "payments-api": { result: "opted_out", reason: OPT_OUT_REASON, by: "standards.toml" },
+      "web-portal": {
+        result: "not_applicable",
+        reason: "The map adopts no durable-state profile.",
+        by: "profile",
+      },
+      "billing-worker": { result: "not_reported" },
+    },
+    trew,
+  );
+  document = withDeclaredRule(
+    "/rules/rust-standards/SVC-1",
+    {
+      "web-portal": {
+        result: "not_applicable",
+        reason: "No service runs here.",
+        link,
+        by: "standards.toml",
+      },
+      "payments-api": { result: "within" },
+    },
+    document,
+  );
+  document = withColumn(
+    "data-pipeline",
+    { not_reported: ["/rules/rust-standards/BASE-5", "/rules/rust-standards/BASE-50"] },
+    document,
+  );
+  return { schema: sample.schema, failures: sample.failures, data: document };
 }

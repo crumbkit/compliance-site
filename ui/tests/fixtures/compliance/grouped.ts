@@ -88,6 +88,9 @@ function absent(repository: string): Cell {
     code: null,
     result: null,
     facts: null,
+    reason: null,
+    link: null,
+    declared_by: null,
     run: null,
     age_s: null,
   };
@@ -125,6 +128,9 @@ function pinned(found: string, file: string): Omit<Cell, "repository"> {
     code: null,
     result: "within",
     facts: { ...NO_FACTS, files: [file], pins: [{ file, line: 1, found }] },
+    reason: null,
+    link: null,
+    declared_by: null,
     run: null,
     age_s: null,
   };
@@ -138,6 +144,9 @@ function budget(used: number, max: number, file: string): Omit<Cell, "repository
     code: null,
     result: over ? "over" : "within",
     facts: { ...NO_FACTS, used, max, files: [file] },
+    reason: null,
+    link: null,
+    declared_by: null,
     run: null,
     age_s: null,
   };
@@ -150,6 +159,9 @@ function suite(state: "failing" | "stale", days: number | null): Omit<Cell, "rep
     code: null,
     result: null,
     facts: null,
+    reason: null,
+    link: null,
+    declared_by: null,
     run:
       days === null
         ? null
@@ -172,6 +184,9 @@ const WRITTEN: Omit<Cell, "repository"> = {
   code: null,
   result: "written",
   facts: NO_FACTS,
+  reason: null,
+  link: null,
+  declared_by: null,
   run: null,
   age_s: null,
 };

@@ -588,6 +588,87 @@ dl.cs-key dd {
   border-radius: 3px;
   padding: 0 4px;
 }
+/* The states of trew's own report (the opted-out mockup): an opted-out chip
+   with a grey border, n/a as a muted mark, not reported in the stale colour,
+   a tooltip that shows a cell's reason on hover and on focus, and the legend
+   of every state under the matrix. */
+.cs-chip.cs-optout {
+  background: var(--card);
+  color: var(--quiet-foreground);
+  border-color: var(--dash);
+}
+.cs-chip.cs-nr {
+  font-weight: 500;
+}
+.cs-na {
+  color: var(--dash);
+  font-size: 12px;
+  font-style: italic;
+}
+.cs-older {
+  display: block;
+  font-weight: 400;
+}
+.cs-mx td.cs-tipc {
+  position: relative;
+  cursor: help;
+}
+.cs-tip {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 280px;
+  text-align: left;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 8px 10px;
+  font: 12px / 1.45 var(--sans);
+  font-style: normal;
+  white-space: normal;
+  box-shadow: 0 4px 14px oklch(0% 0 0 / 0.15);
+}
+.cs-mx td.cs-tipc:hover .cs-tip,
+.cs-mx td.cs-tipc:focus-within .cs-tip {
+  display: block;
+}
+.cs-tip b {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.cs-tip .cs-src {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+dl.cs-key.cs-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.cs-key.cs-states > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+dl.cs-key.cs-states dt {
+  min-width: 0;
+  font-weight: 400;
+  color: inherit;
+}
+ul.cs-bare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cs-tiles.cs-six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
 @media (max-width: 900px) {
   .cs-key {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1043,7 +1124,8 @@ a.cs-btn:hover {
     height: 44px;
   }
   .cs-tiles,
-  .cs-tiles.cs-five {
+  .cs-tiles.cs-five,
+  .cs-tiles.cs-six {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }

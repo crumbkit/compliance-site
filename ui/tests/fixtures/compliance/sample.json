@@ -1,5 +1,5 @@
 {
-  "schema": "compliance-site/compliance/v1",
+  "schema": "compliance-site/compliance/v2",
   "data": {
     "title": "Compliance",
     "built_at": "2026-11-25T06:00:00Z",
@@ -20,9 +20,12 @@
     "counts": {
       "failing": 6,
       "stale": 6,
+      "not_reported": 0,
       "not_readable": 6,
       "current": 18,
       "written": 31,
+      "opted_out": 0,
+      "not_applicable": 0,
       "absent": 117
     },
     "reports": {
@@ -44,6 +47,7 @@
         "commit": "a3c9e219aa05d52a23f6185bb6961af37d0994ca",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -64,11 +68,15 @@
         "counts": {
           "failing": 1,
           "stale": 0,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 4,
           "written": 6,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 12
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7001184,
@@ -104,6 +112,7 @@
         "commit": "5d71b0a62e3481799b7757608e9670cff332b2b7",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -124,11 +133,15 @@
         "counts": {
           "failing": 1,
           "stale": 0,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 3,
           "written": 4,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 15
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7000902,
@@ -164,6 +177,7 @@
         "commit": "08e6f3c86272db8248293909e8025c3be5c50c5c",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -184,11 +198,15 @@
         "counts": {
           "failing": 1,
           "stale": 0,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 4,
           "written": 5,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 13
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7000415,
@@ -224,6 +242,7 @@
         "commit": "c41a9d84557b9c8f30c4e9398687e03ace0136b0",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -244,11 +263,15 @@
         "counts": {
           "failing": 0,
           "stale": 5,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 0,
           "written": 4,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 14
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7000077,
@@ -284,6 +307,7 @@
         "commit": null,
         "committed": null,
         "uncommitted": null,
+        "report_type": null,
         "board_version": null,
         "rules_from": null,
         "rules_commit": null,
@@ -293,11 +317,15 @@
         "counts": {
           "failing": 0,
           "stale": 0,
+          "not_reported": 0,
           "not_readable": 6,
           "current": 0,
           "written": 0,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 17
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7002310,
@@ -332,6 +360,7 @@
         "commit": "9a0d7c3973de66af9f18a9dac788e31b3557c2ec",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -352,11 +381,15 @@
         "counts": {
           "failing": 0,
           "stale": 0,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 3,
           "written": 3,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 17
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7000655,
@@ -392,6 +425,7 @@
         "commit": "7f20c4d72b1d05c08a8e916201c6f7fc77df3f3e",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -412,11 +446,15 @@
         "counts": {
           "failing": 2,
           "stale": 0,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 2,
           "written": 6,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 13
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7000301,
@@ -452,6 +490,7 @@
         "commit": "2be5f903d72c008a267ef89e65d2707b0ab01d32",
         "committed": null,
         "uncommitted": false,
+        "report_type": "rules/report/v3",
         "board_version": "0.2.0",
         "rules_from": "platform/platform-controls",
         "rules_commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
@@ -472,11 +511,15 @@
         "counts": {
           "failing": 1,
           "stale": 1,
+          "not_reported": 0,
           "not_readable": 0,
           "current": 2,
           "written": 3,
+          "opted_out": 0,
+          "not_applicable": 0,
           "absent": 16
         },
+        "not_reported": [],
         "every_hours": 24,
         "newest_run": {
           "run_id": 7000128,
@@ -552,6 +595,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -588,6 +634,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -624,6 +673,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -660,6 +712,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -669,6 +724,9 @@
             "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -705,6 +763,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -741,6 +802,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -777,6 +841,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -806,6 +873,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -842,6 +912,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -851,6 +924,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -860,6 +936,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -869,6 +948,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -878,6 +960,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -887,6 +972,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -923,6 +1011,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -980,6 +1071,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -989,6 +1083,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1025,6 +1122,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1061,6 +1161,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1070,6 +1173,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1079,6 +1185,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1120,6 +1229,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1129,6 +1241,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -1156,6 +1271,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1165,6 +1283,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1174,6 +1295,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1183,6 +1307,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1192,6 +1319,9 @@
             "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1201,6 +1331,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1210,6 +1343,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1219,6 +1355,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -1246,6 +1385,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1282,6 +1424,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1291,6 +1436,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1300,6 +1448,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1309,6 +1460,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1318,6 +1472,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1327,6 +1484,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1369,6 +1529,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -1423,6 +1586,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1432,6 +1598,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1468,6 +1637,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1504,6 +1676,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1513,6 +1688,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1522,6 +1700,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1558,6 +1739,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1567,6 +1751,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -1594,6 +1781,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1603,6 +1793,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1612,6 +1805,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1621,6 +1817,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1630,6 +1829,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1672,6 +1874,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1681,6 +1886,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1690,6 +1898,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -1754,6 +1965,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1763,6 +1977,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1807,6 +2024,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1851,6 +2071,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1860,6 +2083,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1869,6 +2095,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1878,6 +2107,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1887,6 +2119,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -1910,6 +2145,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1919,6 +2157,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1928,6 +2169,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": {
               "id": "/suites/billing-worker-python-standard/runs/20261121T0500Z",
               "finished": "2026-11-21T05:00:00Z",
@@ -1945,6 +2189,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1954,6 +2201,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1963,6 +2213,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1972,6 +2225,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -1981,6 +2237,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2004,6 +2263,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2013,6 +2275,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2022,6 +2287,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2031,6 +2299,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2040,6 +2311,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2049,6 +2323,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2058,6 +2335,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": {
               "id": "/suites/data-pipeline-python-standard/runs/20261124T0400Z",
               "finished": "2026-11-24T04:00:00Z",
@@ -2080,6 +2360,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2103,6 +2386,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2112,6 +2398,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2121,6 +2410,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2130,6 +2422,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2139,6 +2434,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2148,6 +2446,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2157,6 +2458,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2166,6 +2470,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2189,6 +2496,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2198,6 +2508,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2207,6 +2520,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2216,6 +2532,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": {
               "id": "/suites/identity-service-python-standard/runs/20261113T0500Z",
               "finished": "2026-11-13T05:00:00Z",
@@ -2233,6 +2552,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2242,6 +2564,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2251,6 +2576,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2260,6 +2588,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2283,6 +2614,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2292,6 +2626,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2301,6 +2638,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2310,6 +2650,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2319,6 +2662,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2328,6 +2674,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": {
               "id": "/suites/infra-terraform-terraform-standard/runs/20261120T0500Z",
               "finished": "2026-11-20T05:00:00Z",
@@ -2345,6 +2694,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2354,6 +2706,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2377,6 +2732,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2386,6 +2744,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2395,6 +2756,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2404,6 +2768,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2413,6 +2780,9 @@
             "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2422,6 +2792,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2431,6 +2804,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2440,6 +2816,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2463,6 +2842,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": {
               "id": "/suites/payments-api-python-standard/runs/20261123T0500Z",
               "finished": "2026-11-23T05:00:00Z",
@@ -2480,6 +2862,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2489,6 +2874,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2498,6 +2886,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2507,6 +2898,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2516,6 +2910,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2525,6 +2922,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2534,6 +2934,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2557,6 +2960,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2566,6 +2972,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": {
               "id": "/suites/web-portal-typescript-standard/runs/20261122T0500Z",
               "finished": "2026-11-22T05:00:00Z",
@@ -2583,6 +2992,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2592,6 +3004,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2601,6 +3016,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2610,6 +3028,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2619,6 +3040,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2628,6 +3052,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2682,6 +3109,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2718,6 +3148,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2754,6 +3187,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2790,6 +3226,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2799,6 +3238,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2808,6 +3250,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2844,6 +3289,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2853,6 +3301,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -2877,6 +3328,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2886,6 +3340,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2895,6 +3352,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2904,6 +3364,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2913,6 +3376,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2922,6 +3388,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2958,6 +3427,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -2967,6 +3439,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -3019,6 +3494,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3028,6 +3506,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3064,6 +3545,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3073,6 +3557,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3082,6 +3569,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3091,6 +3581,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3127,6 +3620,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3136,6 +3632,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -3193,6 +3692,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3202,6 +3704,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3211,6 +3716,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3220,6 +3728,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3229,6 +3740,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3238,6 +3752,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3247,6 +3764,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3256,6 +3776,9 @@
             "code": null,
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -3311,6 +3834,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3347,6 +3873,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3383,6 +3912,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3419,6 +3951,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3428,6 +3963,9 @@
             "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3464,6 +4002,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3500,6 +4041,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3536,6 +4080,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -3587,6 +4134,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3623,6 +4173,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3659,6 +4212,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3695,6 +4251,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3704,6 +4263,9 @@
             "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3740,6 +4302,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3776,6 +4341,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3812,6 +4380,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }
@@ -3866,6 +4437,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3902,6 +4476,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3938,6 +4515,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3974,6 +4554,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -3983,6 +4566,9 @@
             "code": "compliance-site::compliance::no_report",
             "result": null,
             "facts": null,
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -4019,6 +4605,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -4055,6 +4644,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           },
@@ -4091,6 +4683,9 @@
               "missing": [],
               "lacking": []
             },
+            "reason": null,
+            "link": null,
+            "declared_by": null,
             "run": null,
             "age_s": null
           }

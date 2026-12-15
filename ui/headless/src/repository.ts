@@ -3,7 +3,7 @@
 // selects with its detail, the phone's single list and the legend of states.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, id } from "@crumbkit/ui/address";
-import { measuredPhrase, measuredText, STALE_WORDS, staleReason } from "./cells.ts";
+import { declaredSource, measuredPhrase, measuredText, STALE_WORDS, staleReason } from "./cells.ts";
 import { runLabel } from "./compliance.ts";
 import {
   CELL_STATES_WORST_FIRST,
@@ -26,6 +26,8 @@ import {
   checkerWord,
   checkKind,
   concernTitle,
+  declares,
+  link,
   mono,
   numberWord,
   type Phrase,
@@ -146,6 +148,18 @@ export interface RepositoryView {
   readonly selected: Detail | null;
   readonly legend: readonly LegendEntry[];
   readonly readFrom: string;
+  /** The rules of the standards it adopts that its report neither measures nor declares and that no matrix row draws, uncounted; null when there are none. */
+  readonly unreported: {
+    readonly heading: string;
+    readonly note: string;
+    /** Each rule by its standard and id, such as "rust-standards BASE-5". */
+    readonly rules: readonly string[];
+  } | null;
+}
+
+/** Returns a rule's standard and id, such as "rust-standards BASE-5" for /rules/rust-standards/BASE-5. */
+function standardAndId(id: string): string {
+  return id.replace(/^\/rules\//, "").replaceAll("/", " ");
 }
 
 /** The rows that reach a repository, each with its cell there. */
@@ -239,6 +253,7 @@ function headline(column: RepositoryColumn, reached: readonly Reached[]): string
   const notes: string[] = [];
   for (const [state, words] of [
     ["stale", "stale"],
+    ["not_reported", "not reported"],
     ["not_readable", "not readable"],
   ] as const) {
     const n = count(state);
@@ -290,7 +305,9 @@ function detail(document: ComplianceDocument, column: RepositoryColumn, reached:
   const { row, cell } = reached;
   const name = line(document, column, reached).name;
   const word = cellWord(cell.state, cell.code);
-  const label = `${word.charAt(0).toUpperCase()}${word.slice(1)} · ${name}`;
+  // A rule that does not apply is "Not applicable" in words, where its chip says "n/a".
+  const said = spokenState(cell.state, cell.code);
+  const label = `${said.charAt(0).toUpperCase()}${said.slice(1)} · ${name}`;
   const fields: { term: string; value: string; phrase: Phrase }[] = [];
   const add = (term: string, value: Phrase | null) => {
     const text = value === null ? "" : phraseText(value);
@@ -312,6 +329,30 @@ function detail(document: ComplianceDocument, column: RepositoryColumn, reached:
     );
     add("Capture", code(checkerField(row.checker, "capture")));
   }
+  if (cell.state === "opted_out" || cell.state === "not_applicable") {
+    add("Reason", plain(cell.reason));
+    add("Decision or issue", cell.link === null ? ["None linked."] : [link(cell.link)]);
+    const table = cell.state === "opted_out" ? "[[opt_out]]" : "[[not_applicable]]";
+    add(
+      "Declared in",
+      cell.declared_by === "profile"
+        ? [declaredSource(cell)]
+        : [mono(`standards.toml, ${table} ${row.id.replace(/^\/rules\//, "")}`)],
+    );
+    add(
+      "Counts",
+      cell.state === "opted_out"
+        ? [
+            "Not in the headline or any tile but its own. The Rules page lists every opt-out with its reason.",
+          ]
+        : ["Not in the headline or any tile but its own."],
+    );
+  }
+  if (cell.state === "not_reported") add("Counts", ["Counts like stale."]);
+  if (declares(column) && row.section !== "suite") {
+    add("Report", plain(`${column.board_version ?? "trew"}, ${column.report_type ?? ""}`));
+    add("Other columns", plain(otherColumns(document, row, column)));
+  }
   const commit = column.commit === null ? null : shortCommit(column.commit);
   const run = column.source_run === null ? "" : `, in run #${column.source_run.run_number}`;
   add("Measured at", commit === null ? null : phrase(mono(commit), run));
@@ -327,6 +368,27 @@ function detail(document: ComplianceDocument, column: RepositoryColumn, reached:
     behind: cell.facts?.behind ?? [],
     recheck: recheck(column, "snapshot"),
   };
+}
+
+/**
+ * Returns what a rule reads in the other columns, those of one word
+ * together by short name, such as "api: n/a · ci: not reported", or null
+ * when no other column holds the rule.
+ */
+function otherColumns(
+  document: ComplianceDocument,
+  row: Row,
+  column: RepositoryColumn,
+): string | null {
+  const byWord = new Map<string, string[]>();
+  document.repositories.forEach((other, index) => {
+    const cell = row.cells[index];
+    if (other.name === column.name || cell === undefined) return;
+    const word = cellWord(cell.state, cell.code);
+    byWord.set(word, [...(byWord.get(word) ?? []), shortName(other.name)]);
+  });
+  if (byWord.size === 0) return null;
+  return [...byWord].map(([word, names]) => `${names.join(", ")}: ${word}`).join(" · ");
 }
 
 /** Returns `reached` with its worst states first and in the document's order otherwise, as artboard 55's measured table lists them. */
@@ -360,8 +422,23 @@ function legend(document: ComplianceDocument, column: RepositoryColumn): LegendE
           ? "No report was found for the repository, so its rules have no state."
           : `The repository's newest ${branch} run uploaded no report, so its rules have no state.`,
     },
+    ...(declares(column) ? DECLARED_LEGEND : []),
   ];
 }
+
+/** The legend of the three states that only trew's report gives, as the opted-out mockup words them. */
+const DECLARED_LEGEND: readonly LegendEntry[] = [
+  {
+    word: "not reported",
+    meaning:
+      "The repository adopted this rule and its report neither checks nor declares it. Counts like stale.",
+  },
+  {
+    word: "opted out",
+    meaning: "The repository chose not to follow this rule and gave a reason. Not counted.",
+  },
+  { word: "n/a", meaning: "The rule does not apply here, with a reason. Not counted." },
+];
 
 /** Returns the page of the repository `name` in `document`, or null when the document has no such repository. */
 export function repositoryView(
@@ -441,5 +518,13 @@ export function repositoryView(
     selected: chosen === null ? null : detail(document, column, chosen),
     legend: legend(document, column),
     readFrom: `Read from ${column.name}'s report${run === null ? "" : ` of ${run.toLowerCase()}`}, as it stood at the snapshot.`,
+    unreported:
+      readable && column.not_reported.length > 0
+        ? {
+            heading: `Not reported, not in the matrix · ${column.not_reported.length}`,
+            note: "Rules of standards this repository adopts that its report neither measures nor declares, and that no other report checks or declares. No count holds them.",
+            rules: column.not_reported.map(standardAndId),
+          }
+        : null,
   };
 }

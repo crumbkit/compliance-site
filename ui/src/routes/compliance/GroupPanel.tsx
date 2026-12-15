@@ -19,7 +19,7 @@ import {
   rowName,
   shortName,
 } from "@crumbkit/compliance-headless/words";
-import { PhraseText, repositoryHash, StateChip } from "./parts.tsx";
+import { PhraseText, repositoryHash, StateMark } from "./parts.tsx";
 
 /** The verb of a joined cell's summary, by its state and how many members decide it. */
 function decides(state: Cell["state"], count: number): string {
@@ -112,7 +112,7 @@ export function GroupPanel({
         </button>
       </div>
       <div className="cs-row">
-        <StateChip word={matrixCell.word} />
+        <StateMark word={matrixCell.word} />
         <span className="cs-cap">{summary}</span>
       </div>
       <div>
@@ -123,7 +123,7 @@ export function GroupPanel({
             <div key={member.id} className="cs-mem">
               <div className="cs-row cs-between">
                 <span className="cs-mono cs-small">{member.id}</span>
-                <StateChip word={cellWord(own.state, own.code)} />
+                <StateMark word={cellWord(own.state, own.code)} />
               </div>
               <p>
                 {owed ? <span className="cs-owed">owed </span> : null}

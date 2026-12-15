@@ -13,6 +13,21 @@ export function PhraseText({ phrase }: { readonly phrase: Phrase }) {
     <>
       {phrase.map((piece, at) => {
         if (typeof piece === "string") return piece;
+        if ("link" in piece) {
+          // A declaration's link comes from a report others wrote, so only an
+          // https address becomes a link.
+          return piece.link.startsWith("https://") ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a phrase's pieces never move, so their place is their key.
+            <OutLink key={at} href={piece.link}>
+              {piece.link}
+            </OutLink>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a phrase's pieces never move, so their place is their key.
+            <span key={at} className="cs-mono">
+              {piece.link}
+            </span>
+          );
+        }
         if ("code" in piece) {
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: a phrase's pieces never move, so their place is their key.
@@ -42,6 +57,12 @@ export function chipClass(word: string): string {
     case "current":
     case "matches":
       return "cs-chip cs-state cs-current";
+    // Not reported counts like stale, so it takes the stale colour; its word tells it apart.
+    case "not reported":
+      return "cs-chip cs-state cs-stale cs-nr";
+    // Opted out neither passes nor fails: a neutral chip with a grey border.
+    case "opted out":
+      return "cs-chip cs-state cs-optout";
     default:
       return "cs-chip cs-state cs-quiet";
   }
@@ -66,6 +87,22 @@ export function StateChip({
   readonly trial?: boolean;
 }) {
   return <span className={trial ? trialChipClass(word) : chipClass(word)}>{word}</span>;
+}
+
+/**
+ * A state as the matrix and the legends draw it: "n/a" as a muted italic
+ * mark, "–" as a dash, and any other word as its chip.
+ */
+export function StateMark({
+  word,
+  trial = false,
+}: {
+  readonly word: string;
+  readonly trial?: boolean;
+}) {
+  if (word === "n/a") return <span className="cs-na">n/a</span>;
+  if (word === "–") return <span className="cs-dash">–</span>;
+  return <StateChip word={word} trial={trial} />;
 }
 
 /** The tag beside the name of a rule in trial. */

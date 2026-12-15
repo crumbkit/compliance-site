@@ -10,7 +10,16 @@ import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
 
 /** The tiles that narrow the matrix. */
-export const TILES = ["failing", "stale", "current", "no_report", "written", "trial"] as const;
+export const TILES = [
+  "failing",
+  "stale",
+  "not_reported",
+  "current",
+  "no_report",
+  "written",
+  "declared",
+  "trial",
+] as const;
 
 /** The tile, group and rows filters' address: `?tile=failing&group=Platform&rows=all`. */
 export const filtersAddress = defineAddress({
@@ -51,7 +60,7 @@ export function shownColumns(
   });
 }
 
-/** Returns the counted rows the tile keeps: those with a cell in its state among `columns`, every row for All and No report, and none for In trial. */
+/** Returns the counted rows the tile keeps: those with a cell in its state among `columns` (opted out or n/a for Declared), every row for All and No report, and none for In trial. */
 export function shownRows(
   rows: readonly MatrixRow[],
   filters: Filters,
@@ -60,7 +69,14 @@ export function shownRows(
   const tile = filters.tile;
   if (tile === "all" || tile === "no_report") return [...rows];
   if (tile === "trial") return [];
-  return rows.filter((row) => columns.some((index) => row.cells[index]?.state === tile));
+  return rows.filter((row) =>
+    columns.some((index) => {
+      const state = row.cells[index]?.state;
+      return tile === "declared"
+        ? state === "opted_out" || state === "not_applicable"
+        : state === tile;
+    }),
+  );
 }
 
 /** Returns the trial rows the tile keeps: every one for All, No report and In trial, and none for a counted state's tile, whose count leaves them out. */

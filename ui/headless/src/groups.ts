@@ -77,7 +77,7 @@ function countWord(state: ControlState): string {
   return state === "drifts" ? "drifting" : controlWord(state);
 }
 
-/** Returns what a control reads in `column`, or null when it does not apply there. */
+/** Returns what a control reads in `column`, or null when it does not apply there or the repository declares it opted out or not applicable. */
 function controlState(
   row: Row,
   cell: Cell | undefined,
@@ -88,8 +88,14 @@ function controlState(
   if (cell.state === "failing") return "failing";
   if (row.source === "imposed" && driftsOn(column, row.id)) return "drifts";
   switch (cell.state) {
+    // A rule a report neither measures nor declares counts like stale; one it
+    // opts out of or declares not applicable is in no roll-up.
     case "stale":
+    case "not_reported":
       return "stale";
+    case "opted_out":
+    case "not_applicable":
+      return null;
     case "not_readable":
       return "not_readable";
     case "current":

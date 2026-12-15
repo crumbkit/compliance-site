@@ -16,6 +16,14 @@ export const NO_REPORT = "compliance-site::compliance::no_report";
 /** The code of a column whose report file is not a report the build reads. */
 export const INVALID_REPORT = "compliance-site::compliance::invalid_report";
 
+/** The type of the report trew 0.5 and later write, which declares opt-outs and the rules that do not apply. */
+export const TREW_REPORT = "trew/compliance-report/v1";
+
+/** Whether `column`'s report is trew's own, which gives every rule of the standards it adopts a result. */
+export function declares(column: Pick<RepositoryColumn, "report_type">): boolean {
+  return column.report_type === TREW_REPORT;
+}
+
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -255,6 +263,8 @@ export function cellWord(state: CellState, code: string | null): string {
       return "failing";
     case "stale":
       return "stale";
+    case "not_reported":
+      return "not reported";
     case "not_readable":
       if (code === NO_REPORT) return "no report";
       if (code === INVALID_REPORT) return "invalid report";
@@ -263,6 +273,10 @@ export function cellWord(state: CellState, code: string | null): string {
       return "current";
     case "written":
       return "written";
+    case "opted_out":
+      return "opted out";
+    case "not_applicable":
+      return "n/a";
     case "absent":
       return "–";
   }
@@ -270,7 +284,9 @@ export function cellWord(state: CellState, code: string | null): string {
 
 /** Returns the word a screen reader speaks for a cell's state, which for an absent cell is not a dash. */
 export function spokenState(state: CellState, code: string | null): string {
-  return state === "absent" ? "does not apply" : cellWord(state, code);
+  if (state === "absent") return "does not apply";
+  if (state === "not_applicable") return "not applicable";
+  return cellWord(state, code);
 }
 
 /** Returns the word a repository's report state shows. */
@@ -361,7 +377,11 @@ export function checkerWord(checker: Checker | null, long: boolean): string {
  * pages set in the mono face, as the artboards do inside notes, or text a
  * pattern rule matched, which the pages set as code (artboard 72).
  */
-export type Piece = string | { readonly mono: string } | { readonly code: string };
+export type Piece =
+  | string
+  | { readonly mono: string }
+  | { readonly code: string }
+  | { readonly link: string };
 
 /** A sentence in pieces, which a page draws with its mono pieces in the mono face. */
 export type Phrase = readonly Piece[];
@@ -369,6 +389,11 @@ export type Phrase = readonly Piece[];
 /** Returns a piece the pages set in the mono face. */
 export function mono(text: string): Piece {
   return { mono: text };
+}
+
+/** Returns a piece the pages draw as a link that leaves the page, such as a declaration's issue. */
+export function link(address: string): Piece {
+  return { link: address };
 }
 
 /** Returns a piece the pages set as code, such as the text a pattern rule matched. */
@@ -404,7 +429,7 @@ export function requirementPhrase(text: string): Phrase {
 export function phrase(...parts: readonly (Piece | Phrase)[]): Phrase {
   const out: Piece[] = [];
   const flat = parts.flatMap((part): readonly Piece[] =>
-    typeof part === "string" || "mono" in part || "code" in part ? [part] : part,
+    typeof part === "string" || "mono" in part || "code" in part || "link" in part ? [part] : part,
   );
   for (const piece of flat) {
     const last = out.at(-1);
@@ -420,6 +445,7 @@ export function phraseText(phrase: Phrase): string {
   return phrase
     .map((piece) => {
       if (typeof piece === "string") return piece;
+      if ("link" in piece) return piece.link;
       return "mono" in piece ? piece.mono : piece.code;
     })
     .join("");

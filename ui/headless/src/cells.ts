@@ -20,6 +20,7 @@ import {
   phrase,
   phraseText,
   shortCommit,
+  shortName,
   underADay,
 } from "./words.ts";
 
@@ -142,10 +143,72 @@ export function cellCaption(row: Row, cell: Cell, column: RepositoryColumn): str
         return age === null ? "no run" : ageWord(age);
       }
       return column.age_s === null ? null : ageWord(column.age_s);
+    case "not_reported":
     case "not_readable":
     case "current":
     case "written":
+    case "opted_out":
+    case "not_applicable":
     case "absent":
+      return null;
+  }
+}
+
+/** What hovering or focusing a declared or not reported cell shows (the opted-out mockup). */
+export interface CellTip {
+  /** The state in words, such as "Opted out". */
+  readonly title: string;
+  /** The reason, cut at {@link TIP_REASON_CHARS} characters, or what a not reported cell lacks. */
+  readonly text: string;
+  /** Who declared it, such as "declared in standards.toml · no decision or issue linked"; null for a not reported cell. */
+  readonly source: string | null;
+}
+
+/** The most characters of a reason a tooltip shows; the detail shows it whole. */
+export const TIP_REASON_CHARS = 110;
+
+/** Returns `reason` cut to {@link TIP_REASON_CHARS} characters, with an ellipsis when it was cut. */
+function tipReason(reason: string): string {
+  const chars = [...reason];
+  return chars.length <= TIP_REASON_CHARS
+    ? reason
+    : `${chars.slice(0, TIP_REASON_CHARS - 1).join("")}…`;
+}
+
+/** Returns where a declaration comes from, such as "declared in standards.toml" or "trew, from the map's profiles". */
+export function declaredSource(cell: Pick<Cell, "declared_by">): string {
+  return cell.declared_by === "profile"
+    ? "trew, from the map's profiles"
+    : "declared in standards.toml";
+}
+
+/**
+ * Returns what hovering or focusing a cell shows: an opted-out or n/a
+ * cell's reason and who declared it, and what a not reported cell lacks;
+ * null for any other cell.
+ */
+export function declaredTip(row: Row, cell: Cell, column: RepositoryColumn): CellTip | null {
+  switch (cell.state) {
+    case "opted_out":
+    case "not_applicable": {
+      // The mockup says an opt-out links nothing, and a rule that does not
+      // apply names a link only when it has one.
+      let linked = "";
+      if (cell.link !== null) linked = " · links a decision or issue";
+      else if (cell.state === "opted_out") linked = " · no decision or issue linked";
+      return {
+        title: cell.state === "opted_out" ? "Opted out" : "Not applicable",
+        text: tipReason(cell.reason ?? ""),
+        source: `${declaredSource(cell)}${linked}`,
+      };
+    }
+    case "not_reported":
+      return {
+        title: "Not reported",
+        text: `${shortName(column.name)} adopts this rule's standard and profile, and its report neither measures nor declares ${shortName(row.id)}. Counts like stale.`,
+        source: null,
+      };
+    default:
       return null;
   }
 }

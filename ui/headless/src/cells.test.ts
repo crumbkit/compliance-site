@@ -59,6 +59,9 @@ const cell: Cell = {
   facts,
   run: null,
   age_s: null,
+  reason: null,
+  link: null,
+  declared_by: null,
 };
 
 describe("the cells' sentences, as the artboards word them", () => {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "compliance-site/compliance/v1",
+  "title": "compliance-site/compliance/v2",
   "description": "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
   "type": "object",
   "properties": {
@@ -622,7 +622,7 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "compliance-site/compliance/v1"
+      "const": "compliance-site/compliance/v2"
     }
   },
   "required": [
@@ -793,6 +793,17 @@
             "null"
           ]
         },
+        "declared_by": {
+          "description": "What declared the rule opted out or not applicable; null for any\nother cell.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeclaredBy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "facts": {
           "description": "What the rule's checker measured; null for a suite or an absent\nrule.",
           "anyOf": [
@@ -802,6 +813,20 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "link": {
+          "description": "The decision or issue that the rule's declaration links, as trew's\nreport gives it; null when it links none, and for any other cell.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why the rule is opted out or does not apply, from trew's report;\nnull for any other cell.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "repository": {
@@ -841,6 +866,9 @@
         "code",
         "result",
         "facts",
+        "reason",
+        "link",
+        "declared_by",
         "run",
         "age_s"
       ]
@@ -859,6 +887,11 @@
           "const": "stale"
         },
         {
+          "description": "trew's report lists the rule, of a profile the repository adopts, and\nnothing measures, binds or declares it.",
+          "type": "string",
+          "const": "not_reported"
+        },
+        {
           "description": "The cell cannot be judged: the report holds a refusal, a result\nthis build does not know, or a rule the repository holds itself.",
           "type": "string",
           "const": "not_readable"
@@ -872,6 +905,16 @@
           "description": "The rule has no checker that a report measures.",
           "type": "string",
           "const": "written"
+        },
+        {
+          "description": "The repository's standards.toml opts out of the rule, with a reason.",
+          "type": "string",
+          "const": "opted_out"
+        },
+        {
+          "description": "The rule does not apply: standards.toml says so with a reason, or the\nmap adopts no profile of the rule.",
+          "type": "string",
+          "const": "not_applicable"
         },
         {
           "description": "The rule or suite does not reach this repository.",
@@ -1020,6 +1063,26 @@
         "repositories",
         "rows",
         "groups"
+      ]
+    },
+    "DeclaredBy": {
+      "description": "What declared a rule opted out or not applicable, as trew's report names\nit. A value this build does not know reads as `unknown`.",
+      "oneOf": [
+        {
+          "description": "An `[[opt_out]]` or `[[not_applicable]]` entry of the repository's\nstandards.toml.",
+          "type": "string",
+          "const": "standards.toml"
+        },
+        {
+          "description": "trew, because the map adopts no profile of the rule.",
+          "type": "string",
+          "const": "profile"
+        },
+        {
+          "description": "A value this build does not know.",
+          "type": "string",
+          "const": "unknown"
+        }
       ]
     },
     "Differs": {
@@ -1830,6 +1893,13 @@
             }
           ]
         },
+        "not_reported": {
+          "description": "The path of each rule of an adopted profile that the report neither\nmeasures nor declares and that no row draws, because no report\nmeasures, binds or declares it, by path. No count holds them. Empty\nfor a `rules/report/v3` report.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "refused": {
           "description": "Each refusal and warning the report met, as it lists them.",
           "type": "array",
@@ -1850,6 +1920,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "report_type": {
+          "description": "The report's `$type`: `rules/report/v3` or\n`trew/compliance-report/v1`; null without a readable report.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "rules_commit": {
@@ -1897,13 +1974,15 @@
         "commit",
         "committed",
         "uncommitted",
+        "report_type",
         "board_version",
         "rules_from",
         "rules_commit",
         "source_run",
         "drift",
         "refused",
-        "counts"
+        "counts",
+        "not_reported"
       ]
     },
     "ResultCounts": {
@@ -1949,8 +2028,26 @@
           "format": "uint64",
           "minimum": 0
         },
+        "not_applicable": {
+          "description": "Rules that do not apply; 0 in a `rules/report/v3` report.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "not_reported": {
+          "description": "Rules of an adopted profile that nothing accounts for; 0 in a\n`rules/report/v3` report.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "not_zero": {
           "description": "Zero rules with a measure not 0.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "opted_out": {
+          "description": "Rules that standards.toml opts out of; 0 in a `rules/report/v3`\nreport.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0
@@ -2019,7 +2116,10 @@
         "lacking",
         "written",
         "unmeasured",
-        "unreadable"
+        "unreadable",
+        "not_reported",
+        "opted_out",
+        "not_applicable"
       ]
     },
     "Row": {
@@ -2361,6 +2461,21 @@
           "const": "written"
         },
         {
+          "description": "A rule of an adopted profile that nothing measures, binds or\ndeclares, which only trew's report writes.",
+          "type": "string",
+          "const": "not_reported"
+        },
+        {
+          "description": "A rule the repository's standards.toml opts out of, which only trew's\nreport writes.",
+          "type": "string",
+          "const": "opted_out"
+        },
+        {
+          "description": "A rule that standards.toml declares not applicable, or whose profile\nthe map does not adopt, which only trew's report writes.",
+          "type": "string",
+          "const": "not_applicable"
+        },
+        {
           "description": "What Board 0.1.6 and earlier gave the repository's own rule; never\nwritten now.",
           "type": "string",
           "const": "unmeasured"
@@ -2504,8 +2619,26 @@
           "format": "uint",
           "minimum": 0
         },
+        "not_applicable": {
+          "description": "Cells that read not applicable.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
         "not_readable": {
           "description": "Cells that read not readable.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "not_reported": {
+          "description": "Cells that read not reported, which the pages count like stale.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "opted_out": {
+          "description": "Cells that read opted out.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -2526,9 +2659,12 @@
       "required": [
         "failing",
         "stale",
+        "not_reported",
         "not_readable",
         "current",
         "written",
+        "opted_out",
+        "not_applicable",
         "absent"
       ]
     },

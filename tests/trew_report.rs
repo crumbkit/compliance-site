@@ -183,6 +183,74 @@ fn the_imposed_commit_is_the_standards_commit_that_trews_report_names() {
     assert_eq!(document["repositories"][0]["drift"]["other_set"], false);
 }
 
+/// Returns the row of the imposed rule `id`, or `None` when the document
+/// draws none.
+fn rule_row<'a>(document: &'a Value, id: &str) -> Option<&'a Value> {
+    document["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == id)
+}
+
+#[test]
+fn trews_report_reads_as_trews_type() {
+    let document = built();
+    assert_eq!(
+        document["repositories"][0]["report_type"],
+        "trew/compliance-report/v1"
+    );
+}
+
+#[test]
+fn an_opted_out_rule_reads_opted_out_with_its_reason_and_link() {
+    let document = built();
+    let row = rule_row(&document, "/rules/example-standards/BASE-5").expect("a row");
+    let cell = &row["cells"][0];
+    assert_eq!(cell["state"], "opted_out");
+    assert_eq!(
+        cell["reason"],
+        "The widgets read no configuration, so there is nothing to load in one place."
+    );
+    assert_eq!(cell["link"], "https://github.com/acme/widgets/issues/12");
+    assert_eq!(cell["declared_by"], "standards.toml");
+}
+
+#[test]
+fn a_rule_standards_toml_declares_not_applicable_reads_not_applicable() {
+    let document = built();
+    let row = rule_row(&document, "/rules/example-standards/CLI-3").expect("a row");
+    let cell = &row["cells"][0];
+    assert_eq!(cell["state"], "not_applicable");
+    assert_eq!(
+        cell["reason"],
+        "The repository builds no command-line program."
+    );
+    assert_eq!(cell["declared_by"], "standards.toml");
+}
+
+#[test]
+fn a_rule_only_the_profile_rules_out_or_nothing_reports_draws_no_row() {
+    let document = built();
+    assert!(rule_row(&document, "/rules/example-standards/SVC-1").is_none());
+    assert!(rule_row(&document, "/rules/example-standards/BASE-20").is_none());
+    assert_eq!(
+        document["repositories"][0]["not_reported"],
+        json!(["/rules/example-standards/BASE-20"])
+    );
+}
+
+#[test]
+fn the_counts_hold_the_declared_rules_and_not_the_hidden_one() {
+    let document = built();
+    assert_eq!(document["counts"]["opted_out"], 1);
+    assert_eq!(document["counts"]["not_applicable"], 1);
+    assert_eq!(document["counts"]["not_reported"], 0);
+    let effects = entry(&document["groups"], "id", "/rules/groups/effects");
+    assert_eq!(effects["cells"][0]["counts"]["opted_out"], 1);
+    assert_eq!(effects["cells"][0]["state"], "opted_out");
+}
+
 /// scripts/check-trew-report.sh, a POSIX shell script that CI runs on Linux,
 /// so its tests run on Unix alone.
 #[cfg(unix)]

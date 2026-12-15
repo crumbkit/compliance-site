@@ -6,7 +6,7 @@
 //!
 //! [`build`] reads the config, then the report of each repository at
 //! `<reports>/<owner>/<repo>.json` and the fetch record beside it, when
-//! there is one, and returns the `compliance-site/compliance/v1` document. A
+//! there is one, and returns the `compliance-site/compliance/v2` document. A
 //! missing or invalid report gives its column a code, and the other columns
 //! still render. With `--out`,
 //! [`write_out`] writes the document to `<out>/compliance.json` through a
@@ -100,7 +100,7 @@ pub const OUT_FILE: &str = "compliance.json";
 pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Document::new(
     "compliance-site",
     "compliance",
-    1,
+    2,
     "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
 );
 
