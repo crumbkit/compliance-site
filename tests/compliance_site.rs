@@ -249,6 +249,15 @@ fn a_page_without_the_marker_fails_with_no_page_after_writing_compliance_json() 
 }
 
 #[test]
+fn no_page_names_the_pnpm_command_that_rebuilds_the_page() {
+    use crumbkit::{Failure as _, Program, Recovery};
+    assert_eq!(
+        ComplianceError::NoPage.recovery(),
+        Recovery::program(Program::new("pnpm"), ["--dir", "ui", "run", "build"])
+    );
+}
+
+#[test]
 fn a_page_with_the_marker_is_written_beside_compliance_json() {
     let out = tempfile::tempdir().unwrap();
     let template = format!("<!doctype html>{}", site::MARKER);

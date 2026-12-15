@@ -783,13 +783,17 @@ fn a_fetch_refuses_while_another_holds_the_lock() {
     assert_eq!(
         failure["message"],
         format!(
-            "another fetch holds {}, so this fetch did not start",
+            "another fetch holds {}, so this fetch did not start; nothing was written",
             path.display()
         )
     );
     assert_eq!(
-        failure["recovery"]["text"],
-        "wait for the other fetch to end, then fetch again; nothing was written"
+        failure["recovery"],
+        serde_json::json!({
+            "kind": "after",
+            "repair": "wait for the other fetch to end",
+            "then": {"kind": "retry"},
+        })
     );
     assert_eq!(
         std::fs::read_to_string(place.report("owner/ci.json")).unwrap(),
@@ -861,8 +865,8 @@ fn path_default_source() -> String {
     )
 }
 
-/// The hint of the refusal of a `board` source.
-const BOARD_SOURCE_HINT: &str = "name the report's file with kind = \"path\" and path, or its CI artifact with kind = \"github-artifact\", workflow, artifact and branch, then run the command again; nothing was written";
+/// The repair that the refusal of a `board` source names.
+const BOARD_SOURCE_REPAIR: &str = "name the report's file with kind = \"path\" and path, or its CI artifact with kind = \"github-artifact\", workflow, artifact and branch";
 
 /// The config record the fake board holds.
 const CONFIG_RECORD: &str = "board:/projects/flightdeck/compliance/crumbverse.toml";
@@ -954,7 +958,7 @@ fn files_in(directory: &Path) -> usize {
 /// for a `board` source at `line`, in text and as JSON, and write nothing.
 fn assert_refuses_board_source(place: &Place, config: &str, line: u64) {
     let message = format!(
-        "the config is invalid at line {line}: the source's kind is board, which compliance-site no longer reads"
+        "the config is invalid at line {line}: the source's kind is board, which compliance-site no longer reads; nothing was written"
     );
     for output in [
         place.board_fetch(config, &[], true),
@@ -964,7 +968,7 @@ fn assert_refuses_board_source(place: &Place, config: &str, line: u64) {
         assert_eq!(
             String::from_utf8_lossy(&output.stderr),
             format!(
-                "error: {message}\n  help:  {BOARD_SOURCE_HINT}\n  code:  compliance-site::compliance::config_invalid\n"
+                "error: {message}\n  help:  {BOARD_SOURCE_REPAIR}, then run the same command again\n  code:  compliance-site::compliance::config_invalid\n"
             )
         );
         assert!(output.stdout.is_empty(), "{output:?}");
@@ -982,7 +986,11 @@ fn assert_refuses_board_source(place: &Place, config: &str, line: u64) {
                 "code": "compliance-site::compliance::config_invalid",
                 "message": message,
                 "fields": {"line": line},
-                "recovery": {"kind": "hint", "text": BOARD_SOURCE_HINT},
+                "recovery": {
+                    "kind": "after",
+                    "repair": BOARD_SOURCE_REPAIR,
+                    "then": {"kind": "retry"},
+                },
             })
         );
     }
@@ -1090,11 +1098,15 @@ fn a_config_of_the_old_id_with_a_board_source_gets_the_old_id_refusal() {
             let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(
                 failure["message"],
-                "the config is invalid at line 1: schema is flightdeck/compliance-config/v1, and compliance-site reads compliance-site/config/v1"
+                "the config is invalid at line 1: schema is flightdeck/compliance-config/v1, and compliance-site reads compliance-site/config/v1; nothing was written"
             );
             assert_eq!(
-                failure["recovery"]["text"],
-                "write schema = \"compliance-site/config/v1\" at the line named, then run the command again; nothing was written"
+                failure["recovery"],
+                serde_json::json!({
+                    "kind": "after",
+                    "repair": "write schema = \"compliance-site/config/v1\" at the line named",
+                    "then": {"kind": "retry"},
+                })
             );
         }
         assert_eq!(files_in(&place.reports()), 0);
@@ -1112,7 +1124,7 @@ fn a_source_kind_that_never_existed_is_refused_with_the_kinds_that_do() {
         assert_exit(&output, 1);
         assert_eq!(
             String::from_utf8_lossy(&output.stderr),
-            "error: the config is invalid at line 14: unknown variant `ftp`, expected one of `github-artifact`, `path`, `url`\n  help:  fix the config at the line named, then build again\n  code:  compliance-site::compliance::config_invalid\n"
+            "error: the config is invalid at line 14: unknown variant `ftp`, expected one of `github-artifact`, `path`, `url`\n  help:  fix the config at the line named, then run the same command again\n  code:  compliance-site::compliance::config_invalid\n"
         );
     }
 }

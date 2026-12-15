@@ -15,13 +15,15 @@ pub mod compliance;
 mod environment;
 mod lock;
 pub mod spawn;
+#[cfg(test)]
+mod tests;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::CommandFactory as _;
-use crumbkit::{Code, Failure};
+use crumbkit::{Call, Code, Failure, Recovery};
 use starmap::Env as _;
 
 use crate::cli::{
@@ -47,7 +49,7 @@ pub enum EnvironmentError {
     /// starmap.toml refuses the variable's value.
     #[failure(
         code = ENVIRONMENT_INVALID,
-        hint = "run `compliance-site self environment list` to see each variable's rule",
+        recovery = Recovery::Run(Call::new(&["self", "environment", "list"])),
     )]
     Invalid(starmap::ReadError),
 }

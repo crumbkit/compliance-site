@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Each failure of `build` and `fetch` now states its next step as a typed
+  recovery in place of prose. A failure that needs a repair has a
+  recovery of kind `after`, whose `repair` says what to fix and whose
+  `then` is a retry, and its `help:` line ends "then run the same command
+  again", which holds for both commands. A page with no place for the
+  document has a recovery of kind `program` that runs
+  `pnpm --dir ui run build`. An environment value that starmap.toml refuses
+  has a recovery of kind `run` that names `compliance-site self environment
+  list`. A script that matched `"kind": "hint"` on these failures must match
+  the new kinds. The `failure/v1` schema already allows them, so its id does
+  not change.
+- What a failure did to the files now ends its error line, such as
+  "; nothing was written", and no longer ends its `help:` line.
+
 ## [0.3.0] - 2026-12-15
 
 - The build reads trew's own report type, `trew/compliance-report/v1`,
