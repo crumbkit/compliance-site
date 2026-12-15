@@ -619,6 +619,193 @@ fn fetch_removes_the_temporary_files_a_killed_fetch_left_in_an_owners_directory(
     assert!(place.report("owner/keep.json").exists());
 }
 
+// The states a killed fetch leaves, which the next fetch recovers from, and
+// a fetch that another holds the lock against.
+
+/// The names in owner's directory that start with the fetch's temporary
+/// prefix.
+fn temporaries(place: &Place) -> Vec<String> {
+    std::fs::read_dir(place.report("owner"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(".fetch-"))
+        .collect()
+}
+
+/// The column of `name` in what `compliance-site build --json` makes of the
+/// place's reports.
+fn column(place: &Place, name: &str) -> Value {
+    let config = place.config();
+    let reports = place.reports();
+    let output = place.flightdeck(
+        &[
+            "build",
+            "--config",
+            config.to_str().unwrap(),
+            "--reports",
+            reports.to_str().unwrap(),
+            "--built-at",
+            "2026-11-26T06:00:00Z",
+            "--json",
+        ],
+        false,
+    );
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    document["data"]["repositories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|column| column["name"] == name)
+        .unwrap_or_else(|| panic!("no column of {name} in {document}"))
+        .clone()
+}
+
+#[test]
+fn a_fetch_killed_after_parking_the_old_report_gets_it_back_even_when_the_next_fetch_fails() {
+    let place = Place::new(&first_repositories(1));
+    // The fetch was killed after it moved the old report aside and before
+    // it moved the new one into place.
+    place.seed("owner/.fetch-parked-AbC123/ci.json", "old report\n");
+    assert_eq!(column(&place, "owner/ci")["report"], "no_report");
+    // A directory where the record goes, so the next fetch fails after it
+    // has moved the old report aside again.
+    place.seed("owner/ci.fetch.json/held", "a file\n");
+    let output = place.fetch(true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    let ci = row(&rows, "owner/ci");
+    assert_eq!(ci["state"], "failed", "{ci}");
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/ci.json")).unwrap(),
+        "old report\n"
+    );
+    assert!(temporaries(&place).is_empty(), "{:?}", temporaries(&place));
+}
+
+#[test]
+fn a_fetch_killed_before_its_record_is_rewritten_by_the_next_fetch() {
+    let place = Place::new(&first_repositories(1));
+    assert_exit(&place.fetch(true), 0);
+    // The fetch was killed after the new report was in place and before
+    // its record was: the record is an earlier run's, and the old report
+    // is still parked.
+    let mut record = place.json("owner/ci.fetch.json");
+    record["newest_run"]["run_id"] = 8001.into();
+    record["report_run"]["run_id"] = 8001.into();
+    std::fs::write(place.report("owner/ci.fetch.json"), record.to_string()).unwrap();
+    place.seed("owner/.fetch-parked-AbC123/ci.json", "old report\n");
+    let read = column(&place, "owner/ci");
+    assert_eq!(read["report"], "invalid_report", "{read}");
+    assert_eq!(read["field"], "report_run.run_id", "{read}");
+    assert_exit(&place.fetch(true), 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/ci.json")).unwrap(),
+        fixture_report("ci")
+    );
+    assert_eq!(
+        place.json("owner/ci.fetch.json")["report_run"]["run_id"],
+        9001
+    );
+    assert!(temporaries(&place).is_empty(), "{:?}", temporaries(&place));
+    assert_eq!(column(&place, "owner/ci")["report"], "current");
+}
+
+#[test]
+fn a_parked_report_beside_a_report_in_place_is_swept() {
+    let place = Place::new(&first_repositories(1));
+    assert_exit(&place.fetch(true), 0);
+    // The fetch was killed after it wrote the record and before it removed
+    // the parked old report.
+    place.seed("owner/.fetch-parked-AbC123/ci.json", "old report\n");
+    assert_eq!(column(&place, "owner/ci")["report"], "current");
+    assert_exit(&place.fetch(true), 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/ci.json")).unwrap(),
+        fixture_report("ci")
+    );
+    assert!(temporaries(&place).is_empty(), "{:?}", temporaries(&place));
+}
+
+#[test]
+fn a_copy_whose_record_cannot_be_removed_leaves_the_old_report() {
+    let config = format!(
+        "{}[[repositories]]\nname = \"owner/ci\"\nsource = {{ kind = \"path\", path = \"local.json\" }}\n",
+        first_repositories(0)
+    );
+    let place = Place::new(&config);
+    let old = String::from_utf8(fixture_report("ci")).unwrap();
+    place.seed("owner/ci.json", &old);
+    // A directory where the record is, which the copy cannot remove.
+    place.seed("owner/ci.fetch.json/held", "a file\n");
+    let output = place.fetch(true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    let ci = row(&rows, "owner/ci");
+    assert_eq!(
+        ci["code"], "compliance-site::compliance::write_failed",
+        "{ci}"
+    );
+    assert!(
+        std::fs::read_to_string(place.report("owner/ci.json")).unwrap() == old,
+        "the old report was replaced"
+    );
+    // A copy killed after it removed the record and before it wrote the
+    // report leaves the old report as a plain report.
+    std::fs::remove_dir_all(place.report("owner/ci.fetch.json")).unwrap();
+    let read = column(&place, "owner/ci");
+    assert_eq!(read["report"], "current", "{read}");
+    assert_eq!(read["report_run"], Value::Null, "{read}");
+    assert_exit(&place.fetch(true), 0);
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/ci.json")).unwrap(),
+        "{\"local\": true}\n"
+    );
+}
+
+#[test]
+fn a_fetch_refuses_while_another_holds_the_lock() {
+    let place = Place::new(&first_repositories(1));
+    place.seed("owner/ci.json", "old report\n");
+    let path = place.report(".fetch.lock");
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .unwrap();
+    lock.try_lock().unwrap();
+    let output = place.fetch(true);
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(failure["code"], "compliance-site::compliance::fetch_busy");
+    assert_eq!(
+        failure["message"],
+        format!(
+            "another fetch holds {}, so this fetch did not start",
+            path.display()
+        )
+    );
+    assert_eq!(
+        failure["recovery"]["text"],
+        "wait for the other fetch to end, then fetch again; nothing was written"
+    );
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/ci.json")).unwrap(),
+        "old report\n"
+    );
+    assert!(!place.report("owner/ci.fetch.json").exists());
+    assert!(!place.gh_log().contains("runs"), "{}", place.gh_log());
+    lock.unlock().unwrap();
+    drop(lock);
+    assert_exit(&place.fetch(true), 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/ci.json")).unwrap(),
+        fixture_report("ci")
+    );
+}
+
 // A board source, which is refused, and a config record, which the fake board
 // in tests/fixtures/compliance/board/bin holds.
 

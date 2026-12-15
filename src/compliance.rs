@@ -263,6 +263,28 @@ pub enum ComplianceError {
         /// What failed.
         message: String,
     },
+    /// Another fetch holds the lock of the reports directory. Nothing was
+    /// written.
+    #[failure(
+        code = fetch::FETCH_BUSY,
+        hint = "wait for the other fetch to end, then fetch again; nothing was written",
+    )]
+    FetchBusy {
+        /// The lock file.
+        lock: PathBuf,
+    },
+    /// The fetch cannot create the reports directory or its lock file, or
+    /// cannot take the lock. Nothing was written.
+    #[failure(
+        code = fetch::WRITE_FAILED,
+        hint = "make the reports directory writable, then fetch again; nothing was written",
+    )]
+    FetchLockUnwritable {
+        /// The lock file.
+        lock: PathBuf,
+        /// What failed.
+        message: String,
+    },
 }
 
 impl fmt::Display for ComplianceError {
@@ -309,6 +331,16 @@ impl fmt::Display for ComplianceError {
                 "the page embedded in compliance-site has no place for the document, so only {OUT_FILE} was written"
             ),
             Self::NoGh { message } => write!(f, "gh does not start: {message}"),
+            Self::FetchBusy { lock } => write!(
+                f,
+                "another fetch holds {}, so this fetch did not start",
+                lock.display()
+            ),
+            Self::FetchLockUnwritable { lock, message } => write!(
+                f,
+                "the fetch cannot open its lock {}: {message}",
+                lock.display()
+            ),
             Self::NoConfig { message, .. } => f.write_str(message),
             Self::NoBoard { message } => write!(f, "Board does not start: {message}"),
         }

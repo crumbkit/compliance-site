@@ -13,7 +13,7 @@
 #![cfg(unix)]
 
 use clap::CommandFactory as _;
-use crumbkit_compliance_site::compliance::fetch::NO_GH;
+use crumbkit_compliance_site::compliance::fetch::{FETCH_BUSY, NO_GH, WRITE_FAILED};
 use crumbkit_compliance_site::compliance::{
     CONFIG_INVALID, GROUP_OVERLAP, GROUP_UNKNOWN, NO_BOARD, NO_CONFIG, NO_PAGE, OUT_FAILED,
     TRIAL_OUTSIDE_ROOT,
@@ -165,6 +165,13 @@ const NO_GH_PROGRAM: Failing<'_> = Failing::new(
 )
 .env(&[("PATH", Some("bin"))]);
 
+/// `fetch` into a reports directory that is a file, where the fetch cannot
+/// open its lock.
+const REPORTS_FILE: Failing<'_> = Failing::new(
+    WRITE_FAILED,
+    &["fetch", "--config", "local.toml", "--reports", "local.toml"],
+);
+
 /// The command lines that start compliance-site's recovery chains.
 const STARTS: &[Failing<'_>] = &[
     INVALID,
@@ -176,6 +183,7 @@ const STARTS: &[Failing<'_>] = &[
     NO_BOARD_PROGRAM,
     NO_RECORD,
     NO_GH_PROGRAM,
+    REPORTS_FILE,
 ];
 
 /// The lines that differ from a refused line by one word and succeed.
@@ -200,6 +208,7 @@ const PAIRS: &[Twin<'_>] = &[
     Twin::new(NO_BOARD_PROGRAM, BUILD),
     Twin::new(NO_RECORD, BUILD),
     Twin::new(NO_GH_PROGRAM, FETCH),
+    Twin::new(REPORTS_FILE, FETCH),
 ];
 
 /// The reason that a page without its marker has no start here.
@@ -208,9 +217,14 @@ const NO_MARKER: &str = "It needs a binary whose embedded page lacks the documen
 /// The reason that a refused variable has no start here.
 const NO_REFUSED_VARIABLE: &str = "starmap.toml declares only variables of the type path, which take every value, so no environment provokes it; it stays declared for a variable with a stricter type.";
 
+/// The reason that a fetch another holds the lock against has no start
+/// here.
+const NO_HELD_LOCK: &str = "It needs another fetch that holds the lock of the same reports directory, and each start runs alone; tests/compliance_fetch.rs provokes it by holding the lock while the fetch runs.";
+
 /// The codes that no start of this suite provokes.
 const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(NO_PAGE, NO_MARKER),
+    Unprovoked::new(FETCH_BUSY, NO_HELD_LOCK),
     Unprovoked::new(ENVIRONMENT_INVALID, NO_REFUSED_VARIABLE),
 ];
 

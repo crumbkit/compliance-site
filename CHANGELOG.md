@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- A fetch that was killed, or that ran beside another fetch, no longer
+  loses a repository's last good report. A fetch now holds a lock on
+  `<reports>/.fetch.lock`, and a second fetch of the same directory fails
+  with `compliance-site::compliance::fetch_busy` before it writes
+  anything. A fetch that was killed while the old report was moved aside
+  gets that report back on the next fetch, which used to delete it. When
+  the old report cannot be put back after a failed record, it stays in
+  its `.fetch-parked-*` directory and the row's message names the path. A
+  `path` source removes the old record before it writes the report, so a
+  copy that fails keeps the old report.
+
 ## [0.2.1] - 2026-12-13
 
 - The headings of the Compliance page and of a repository's page count the

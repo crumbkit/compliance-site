@@ -26,16 +26,25 @@
     removes any older report, so the build reads no report for it.
   - A failed query of GitHub fails that repository's row and leaves its
     files as they were. While the record is written, the old report waits
-    in a `.fetch-*` temporary directory of its own, apart from the
+    as `<owner>/.fetch-parked-<random>/<repo>.json`, apart from the
     downloaded artifact, and when the record cannot be written, the fetch
-    puts the old report back.
-  - A fetch first removes the `.fetch-*` temporary files and directories
-    that a killed fetch left in the owner's directory. The config
-    therefore refuses a repository whose name starts with `.fetch-`, in
-    any case.
-- For a `path` source, it copies the file at that path, relative to the
-  config's directory, and removes any record beside the report. A `url`
-  source fails its row.
+    puts the old report back. When putting it back fails too, the parked
+    directory stays, and the row's message names its path.
+- A fetch takes an exclusive lock on `<DIR>/.fetch.lock` once it has read
+  the config and started gh, and holds it until it ends. A second fetch of
+  the same `<DIR>` fails with `compliance-site::compliance::fetch_busy` and
+  writes nothing; run it again once the first has ended. A lock that cannot
+  be opened fails with `compliance-site::compliance::write_failed` and
+  writes nothing. The lock file stays in `<DIR>` as an empty file. The
+  lock is not reliable on a network file system that ignores `flock`.
+- Before the first repository, a fetch recovers from a fetch that was
+  killed. In each configured owner's directory, it puts back each parked
+  report whose repository has no report in place, then removes the
+  `.fetch-*` temporary files and directories. The config therefore refuses
+  a repository whose name starts with `.fetch-`, in any case.
+- For a `path` source, it removes any record beside the report, then
+  copies the file at that path, relative to the config's directory. A
+  `url` source fails its row.
 - A config whose `[source]` or repository source has the kind `board`, which
   compliance-site 0.1.0 read, fails with
   `compliance-site::compliance::config_invalid` and the line of `kind`, in

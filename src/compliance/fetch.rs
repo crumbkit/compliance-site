@@ -17,18 +17,30 @@
 //! `pull_request` and `pull_request_target` run, so only the repository's
 //! own code can supply its report or be its newest run.
 //!
+//! Once it has read the config and started gh, a fetch takes an exclusive
+//! lock on `<reports>/.fetch.lock` and holds it until it ends, so a second
+//! fetch of the same reports directory refuses before it writes anything.
+//! The kernel releases the lock when the process dies.
+//!
 //! Each file is written to a temporary file and renamed into place, the
 //! report before its record, so a crash never leaves a record that names a
-//! report the directory does not hold. The old report is first moved into
-//! the fetch's temporary directory, and it is put back when the record
-//! cannot be written. When no run holds the artifact, the old report is
-//! removed only after the new record is written. A repository that fails
-//! keeps its old files, and the others are still written. A fetch first
-//! removes the `.fetch-*` temporary files and directories that a killed
-//! fetch left in the owner's directory.
+//! report the directory does not hold. The old report is first parked as
+//! `<owner>/.fetch-parked-<random>/<repo>.json`, and it is put back when the
+//! record cannot be written. When putting it back fails too, the parked
+//! directory is kept and the row's message names it. When no run holds the
+//! artifact, the old report is removed only after the new record is
+//! written. A `path` source removes the old record before it writes the
+//! report. A repository that fails keeps its old files, and the others are
+//! still written.
+//!
+//! Before the first row, the fetch puts back each report that a killed
+//! fetch left parked in a configured owner's directory where no report is
+//! in place, then removes the `.fetch-*` temporary files and directories,
+//! which the lock shows belong to no live fetch.
 
 pub(crate) mod record;
 
+use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
@@ -70,7 +82,12 @@ pub const SOURCE_MISSING: Code = Code::from_spelling("compliance-site::complianc
 pub const ARTIFACT_UNEXPECTED: Code =
     Code::from_spelling("compliance-site::compliance::artifact_unexpected");
 
-/// The code of a repository whose files cannot be written.
+/// The code of a fetch that another fetch of the same reports directory
+/// holds the lock against.
+pub const FETCH_BUSY: Code = Code::from_spelling("compliance-site::compliance::fetch_busy");
+
+/// The code of a repository whose files cannot be written, and of a fetch
+/// that cannot open its lock.
 pub const WRITE_FAILED: Code = Code::from_spelling("compliance-site::compliance::write_failed");
 
 /// The code of a report whose commits since cannot be counted, because it
@@ -87,6 +104,15 @@ const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
 /// The prefix of the temporary files and directories the fetch writes in
 /// an owner's directory.
 pub(crate) const TEMPORARY_PREFIX: &str = ".fetch-";
+
+/// The prefix of the directory that holds a repository's old report while
+/// the new one replaces it. tempfile's random suffix holds only letters and
+/// digits, so no other temporary name starts with it.
+const PARKED_PREFIX: &str = ".fetch-parked-";
+
+/// The name of the lock file in the reports directory. Owner names cannot
+/// start with a dot, so it is never an owner's directory.
+const LOCK_NAME: &str = ".fetch.lock";
 
 /// The events whose runs check out code a pull request proposes, which may
 /// come from a fork, so the fetch never takes their report.
@@ -218,8 +244,10 @@ impl Failed {
 /// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be read
 /// or used, [`ComplianceError::ConfigOldSchema`] when it names the id that
 /// compliance-site 0.1.0 read, [`ComplianceError::ConfigBoardSource`] when a
-/// source's kind is `board`, and [`ComplianceError::NoGh`] when a
-/// repository's source is a GitHub artifact and gh does not start, before
+/// source's kind is `board`, [`ComplianceError::NoGh`] when a repository's
+/// source is a GitHub artifact and gh does not start,
+/// [`ComplianceError::FetchLockUnwritable`] when the lock cannot be opened
+/// and [`ComplianceError::FetchBusy`] when another fetch holds it, before
 /// anything is written. A repository that fails is a row and no error.
 pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     let loaded = super::read_config(&request.config, &request.board)?;
@@ -236,34 +264,137 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     } else {
         None
     };
+    // The lock is released when this is dropped, after the last row.
+    let _lock = lock(&request.reports)?;
+    // Each owner's directory is recovered once, before the first row. When
+    // that fails, each of the owner's repositories fails its row with it.
+    let mut recovered: BTreeMap<&str, Result<(), Failed>> = BTreeMap::new();
+    for repository in &config.repositories {
+        let owner = repository.name.owner();
+        recovered
+            .entry(owner)
+            .or_insert_with(|| recover_and_sweep(&request.reports.join(owner)));
+    }
     let fetched_at = format!("{:.0}", request.fetched_at);
     let mut rows: Vec<FetchRow> = config
         .repositories
         .iter()
         .map(|repository| {
             let name = repository.name.to_string();
-            fetch_one(
-                repository,
-                &request.reports,
-                &base,
-                gh.as_ref(),
-                &fetched_at,
-            )
-            .unwrap_or_else(|failed| FetchRow {
-                repository: name,
-                state: FetchState::Failed,
-                newest_run: None,
-                report_run: None,
-                commits_since: None,
-                code: Some(failed.code.as_str().to_owned()),
-                message: Some(failed.message),
-            })
+            recovered
+                .get(repository.name.owner())
+                .cloned()
+                .unwrap_or(Ok(()))
+                .and_then(|()| {
+                    fetch_one(
+                        repository,
+                        &request.reports,
+                        &base,
+                        gh.as_ref(),
+                        &fetched_at,
+                    )
+                })
+                .unwrap_or_else(|failed| FetchRow {
+                    repository: name,
+                    state: FetchState::Failed,
+                    newest_run: None,
+                    report_run: None,
+                    commits_since: None,
+                    code: Some(failed.code.as_str().to_owned()),
+                    message: Some(failed.message),
+                })
         })
         .collect();
     // A stable sort keeps the config's order within the failed rows and
     // within the others.
     rows.sort_by_key(|row| !row.failed());
     Ok(rows)
+}
+
+/// Takes the exclusive lock on `<reports>/.fetch.lock`, creating the
+/// reports directory and the lock file when they are missing, and returns
+/// the open file that holds it.
+///
+/// # Errors
+///
+/// Returns [`ComplianceError::FetchBusy`] when another process holds the
+/// lock, and [`ComplianceError::FetchLockUnwritable`] when the directory or
+/// the file cannot be created or the lock cannot be taken.
+fn lock(reports: &Path) -> Result<std::fs::File, ComplianceError> {
+    let path = reports.join(LOCK_NAME);
+    let unwritable = |error: std::io::Error| ComplianceError::FetchLockUnwritable {
+        lock: path.clone(),
+        message: error.to_string(),
+    };
+    std::fs::create_dir_all(reports).map_err(unwritable)?;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(unwritable)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(std::fs::TryLockError::WouldBlock) => Err(ComplianceError::FetchBusy { lock: path }),
+        Err(std::fs::TryLockError::Error(error)) => Err(unwritable(error)),
+    }
+}
+
+/// Puts back each report that a killed fetch left parked in `owner_dir`
+/// where no report is in place, then removes every `.fetch-*` file and
+/// directory in it. The caller holds the fetch's lock, so no live fetch
+/// owns any of them. A directory that does not exist holds nothing.
+fn recover_and_sweep(owner_dir: &Path) -> Result<(), Failed> {
+    let entries = match std::fs::read_dir(owner_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(write_failed(owner_dir, &error)),
+    };
+    let mut temporaries = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|error| write_failed(owner_dir, &error))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with(TEMPORARY_PREFIX) {
+            continue;
+        }
+        // The file type of an entry is its own, so a symbolic link is never
+        // followed out of the owner's directory.
+        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if is_dir && name.starts_with(PARKED_PREFIX) {
+            restore_parked(owner_dir, &entry.path())?;
+        }
+        temporaries.push((entry.path(), is_dir));
+    }
+    for (path, is_dir) in temporaries {
+        let removed = if is_dir {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        removed.map_err(|error| write_failed(&path, &error))?;
+    }
+    Ok(())
+}
+
+/// Moves each report in the parked directory `parked` back into
+/// `owner_dir` under its own name, unless a report is already in place.
+fn restore_parked(owner_dir: &Path, parked: &Path) -> Result<(), Failed> {
+    let entries = std::fs::read_dir(parked).map_err(|error| write_failed(parked, &error))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| write_failed(parked, &error))?;
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        let report = owner_dir.join(entry.file_name());
+        match std::fs::symlink_metadata(&report) {
+            Ok(_) => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(write_failed(&report, &error)),
+        }
+        std::fs::rename(entry.path(), &report).map_err(|error| write_failed(&report, &error))?;
+    }
+    Ok(())
 }
 
 /// Returns `program` once `gh --version` shows that it starts.
@@ -340,32 +471,9 @@ impl Place {
         }
     }
 
-    /// Creates the owner's directory, and removes the temporary files and
-    /// directories that a killed fetch left in it.
+    /// Creates the owner's directory.
     fn create(&self) -> Result<(), Failed> {
-        std::fs::create_dir_all(&self.dir).map_err(|error| write_failed(&self.dir, &error))?;
-        let entries =
-            std::fs::read_dir(&self.dir).map_err(|error| write_failed(&self.dir, &error))?;
-        for entry in entries {
-            let entry = entry.map_err(|error| write_failed(&self.dir, &error))?;
-            if !entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with(TEMPORARY_PREFIX)
-            {
-                continue;
-            }
-            let path = entry.path();
-            // A symbolic link is removed as a file, so nothing outside the
-            // owner's directory is touched.
-            let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                std::fs::remove_dir_all(&path)
-            } else {
-                std::fs::remove_file(&path)
-            };
-            removed.map_err(|error| write_failed(&path, &error))?;
-        }
-        Ok(())
+        std::fs::create_dir_all(&self.dir).map_err(|error| write_failed(&self.dir, &error))
     }
 }
 
@@ -374,8 +482,9 @@ fn write_failed(path: &Path, error: &std::io::Error) -> Failed {
     Failed::new(WRITE_FAILED, format!("{}: {error}", path.display()))
 }
 
-/// Copies a `path` source's file into place, and removes a fetch record
-/// that described an earlier source's runs.
+/// Copies a `path` source's file into place, after it removes a fetch
+/// record that described an earlier source's runs, so a copy that fails or
+/// is killed leaves the old report as a plain report.
 fn copy(
     place: &Place,
     name: &RepositoryName,
@@ -390,8 +499,8 @@ fn copy(
     let bytes = read_limited(&from)
         .map_err(|error| Failed::new(SOURCE_MISSING, format!("{}: {error}", from.display())))?;
     place.create()?;
-    write_file(&place.dir, &place.report, &bytes)?;
     remove(&place.record)?;
+    write_file(&place.dir, &place.report, &bytes)?;
     Ok(FetchRow {
         repository: name.to_string(),
         state: FetchState::Copied,
@@ -784,47 +893,72 @@ fn commits_since(
 }
 
 /// Moves the downloaded report into place, then writes `record`. The old
-/// report waits in a temporary directory of its own, which no artifact's
-/// file name can reach, and when the record cannot be written it is put
-/// back, or the new report is removed when there was none, so a failed
-/// repository keeps its old files.
+/// report waits as `<repo>.json` in a parked directory of its own, which no
+/// artifact's file name can reach and which names its repository for the
+/// next fetch, and when the record cannot be written it is put back, or the
+/// new report is removed when there was none, so a failed repository keeps
+/// its old files.
 fn replace_report(
     place: &Place,
     downloaded: &Downloaded,
     record: &FetchRecord,
 ) -> Result<(), Failed> {
     // The directory is removed when this returns, after the old report is
-    // put back or is no longer needed.
+    // put back or is no longer needed, unless putting it back failed.
     let parked = tempfile::Builder::new()
-        .prefix(TEMPORARY_PREFIX)
+        .prefix(PARKED_PREFIX)
         .tempdir_in(&place.dir)
         .map_err(|error| write_failed(&place.dir, &error))?;
-    let old = parked.path().join("old-report");
+    let old = parked
+        .path()
+        .join(place.report.file_name().unwrap_or_default());
     let had_old = match std::fs::rename(&place.report, &old) {
         Ok(()) => true,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
         Err(error) => return Err(write_failed(&place.report, &error)),
     };
-    let put_back = || {
-        if had_old {
-            std::fs::rename(&old, &place.report)
-        } else {
-            std::fs::remove_file(&place.report)
-        }
-    };
     if let Err(error) = std::fs::rename(&downloaded.path, &place.report) {
         // The new report is not in place, so only the old one moves back.
-        if had_old {
-            let _ = std::fs::rename(&old, &place.report);
-        }
-        return Err(write_failed(&place.report, &error));
+        let failed = write_failed(&place.report, &error);
+        return Err(if had_old {
+            put_back(parked, &old, &place.report, failed)
+        } else {
+            failed
+        });
     }
-    write_record(place, record).inspect_err(|_| {
-        // When putting the old report back fails too, the row still says the
-        // record failed, and the build reads the new report with the old
-        // record, whose report_run differs, as an invalid report.
-        let _ = put_back();
+    write_record(place, record).map_err(|failed| {
+        if had_old {
+            // When putting the old report back fails too, the build reads
+            // the new report with the old record, and the old report waits
+            // in the kept directory, which the row's message names.
+            put_back(parked, &old, &place.report, failed)
+        } else {
+            // When the new report cannot be removed, the build reads it
+            // with no record as a plain report.
+            let _ = std::fs::remove_file(&place.report);
+            failed
+        }
     })
+}
+
+/// Moves the parked old report at `old` back to `report`, after `failed`.
+/// When that fails too, the parked directory is kept, so the old report is
+/// not lost, and the returned failure's message names where it is.
+fn put_back(parked: tempfile::TempDir, old: &Path, report: &Path, failed: Failed) -> Failed {
+    match std::fs::rename(old, report) {
+        Ok(()) => failed,
+        Err(error) => {
+            let _ = parked.keep();
+            Failed::new(
+                failed.code,
+                format!(
+                    "{}; the old report could not be put back ({error}) and is kept at {}",
+                    failed.message,
+                    old.display()
+                ),
+            )
+        }
+    }
 }
 
 /// Writes `record` to its place through a temporary file.

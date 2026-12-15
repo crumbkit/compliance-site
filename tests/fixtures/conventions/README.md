@@ -11,6 +11,8 @@ tests/conventions.rs starts in, a fresh copy each time.
   `build` refuses.
 - local.toml reads one repository's report from a file, so a fetch of it
   starts no gh.
+  A fetch that names it as its reports directory cannot open its lock in
+  it, because it is a file.
 - bin/board is a Board that answers with text that is not a document.
   bin/ holds no gh, so the `fetch` that must fail with no_gh runs with
   bin/ as its whole PATH.
