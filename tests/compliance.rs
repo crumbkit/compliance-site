@@ -403,12 +403,15 @@ fn an_invalid_report_fails_only_its_own_column() {
     }
     std::fs::write(owner.join("api.json"), "{\"$type\": \"rules/report/v1\"}").unwrap();
     let config = config();
+    let at = built_at_of(dir.path());
     let output = flightdeck(&[
         "build",
         "--config",
         config.to_str().unwrap(),
         "--reports",
         dir.path().to_str().unwrap(),
+        "--built-at",
+        &at,
         "--json",
     ]);
     assert_exit(&output, 0);
