@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 use crumbkit::help::FileFormat;
 use crumbkit::{Code, Document, Failure, Program, Prose, Recovery, Then};
 
+pub(crate) use self::config::RepositoryName;
 pub use self::config::source::{BoardAccess, ConfigSource};
 use self::config::source::{problem_error, read_config};
 pub use self::document::{
@@ -390,7 +391,7 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
             let record = dir.join(format!("{}.fetch.json", repository.name.repo()));
             document::Read {
                 report: report::read(&report, &name),
-                fetch: fetch::record::read(&record, &name),
+                fetch: fetch::record::read(&record, &repository.name),
             }
         })
         .collect();

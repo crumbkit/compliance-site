@@ -50,12 +50,21 @@
   `compliance-site::compliance::config_invalid` and the line of `kind`, in
   `fetch` and in `build`, and nothing is written. Name the report's file with
   a `path` source, or its CI artifact with a `github-artifact` source.
+- `build` and `fetch` check every source when they read the config, and
+  check `[source]` even when every repository names its own. A
+  `github-artifact` source names `workflow`, `artifact` and `branch`, and a
+  `path` source names `path`. A workflow or an artifact is 1 to 255
+  letters, digits, dots, dashes and underscores that does not start with a
+  dash. A branch is 1 to 255 characters with no space or control character
+  that does not start with a dash. A source that breaks one of these fails
+  with `compliance-site::compliance::config_invalid` and the line of the bad
+  key, or of `kind` when a key is missing, and nothing is written.
 - `--config board:<path>` reads the config from a record in the board that
   `COMPLIANCE_SITE_BOARD` names, or the personal board, such as
   `board:/projects/compliance/compliance.toml`. A `path` source in it
   is then relative to the directory compliance-site started in, and the
-  config is invalid when one is absolute or holds `..`, because a record is
-  shared. Only a config record reads `COMPLIANCE_SITE_*` variables for the
+  config is invalid at the `path` line when one is absolute or holds `..`,
+  because a record is shared. Only a config record reads `COMPLIANCE_SITE_*` variables for the
   build. A path that is not in the board fails with `compliance-site::compliance::no_config`,
   and a Board that does not start with `compliance-site::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,

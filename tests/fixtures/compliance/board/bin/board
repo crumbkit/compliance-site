@@ -21,6 +21,7 @@ fi
 case "$1 $2" in
   "get /projects/flightdeck/compliance/crumbverse.toml") cat "$HERE/get-config.json" ;;
   "get /projects/flightdeck/compliance/board-source.toml") cat "$HERE/get-board-source.json" ;;
+  "get /projects/flightdeck/compliance/bad-workflow.toml") cat "$HERE/get-bad-workflow.json" ;;
   get*)
     printf '{"schema":"board/get-report/v2","data":[],"failures":[{"key":"%s","index":0,"code":"board::path::not_found","message":"nothing is at %s","fields":{},"recovery":{"kind":"hint","text":"run board ls"}}]}\n' "$2" "$2"
     exit 1

@@ -15,6 +15,19 @@
   not change.
 - What a failure did to the files now ends its error line, such as
   "; nothing was written", and no longer ends its `help:` line.
+- `build` and `fetch` now refuse a config whose source lacks a key its
+  kind needs, or names a workflow, artifact or branch that breaks its rule,
+  with `compliance-site::compliance::config_invalid` at the line of that
+  key, or of `kind` for a missing key, and write nothing. Before, only that
+  repository's fetch row failed, with
+  `compliance-site::compliance::source_invalid`, a code no row has now. A
+  config that built before and now fails has a `github-artifact` source
+  without `workflow`, `artifact` or `branch`, a `path` source without
+  `path`, a name that breaks the rules in docs/compliance.md, or an
+  incomplete `[source]` that every repository replaces with its own. Fix
+  the line the failure names, or delete the unused `[source]`. A config
+  record's path that is absolute or holds `..` is refused at its `path`
+  line in place of its repository's line.
 
 ## [0.3.0] - 2026-12-15
 

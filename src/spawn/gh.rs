@@ -6,12 +6,14 @@
 //! - Program: `gh` found on the `PATH` that flightdeck inherited. The person
 //!   who installed gh is trusted to supply its bytes.
 //! - Arguments: the fixed argument vector of each [`GhQuery`], with no
-//!   shell. A repository's name has passed `RepositoryName`'s check, a
-//!   workflow's file name, an artifact's name and a branch have passed
-//!   [`plain_name`] or [`branch_name`], and each value that a person wrote
-//!   reaches gh inside one word that starts with a flag or a path, such as
-//!   `--name=<artifact>`, `branch=<branch>` after `-f`, or
-//!   `repos/<owner>/<repo>/…`, so none can be read as a flag.
+//!   shell. A query takes only typed values, each checked where it was
+//!   read: a [`RepositoryName`] and a [`WorkflowName`], [`ArtifactName`]
+//!   and [`BranchName`] from the config, a run's id as a `u64` from gh's
+//!   JSON, a [`Commit`] of 40 or 64 lowercase hex digits from the
+//!   downloaded report, and the temporary directory the fetch made. Each
+//!   value that a person wrote reaches gh inside one word that starts with a
+//!   flag or a path, such as `--name=<artifact>`, `branch=<branch>` after
+//!   `-f`, or `repos/<owner>/<repo>/…`, so none can be read as a flag.
 //! - Environment: the child inherits flightdeck's environment, so gh reads
 //!   its own token from `GH_TOKEN` or its login. flightdeck never reads,
 //!   prints or passes a token. It adds `GH_PROMPT_DISABLED=1`, so gh never
@@ -39,6 +41,8 @@ use std::time::{Duration, Instant};
 use crumbkit_process::{Capture, Outcome, OverLimit, RunOptions};
 
 use super::{Exit, Finished, Program, STDERR_LIMIT, STDOUT_LIMIT, SpawnError, Stdout};
+use crate::commit::Commit;
+use crate::compliance::RepositoryName;
 
 /// The time limit of each query of GitHub's API.
 ///
@@ -55,52 +59,125 @@ pub const GH_DOWNLOAD_LIMIT: Duration = Duration::from_secs(300);
 /// one that holds the artifact.
 pub const RUNS_LISTED: u32 = 10;
 
+/// A workflow's file name, such as `ci.yml`: 1 to 255 letters, digits,
+/// dots, dashes and underscores that does not start with a dash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct WorkflowName(String);
+
+/// An artifact's name, such as `rules-report`, by the rule of a
+/// [`WorkflowName`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ArtifactName(String);
+
+/// A branch, such as `main` or `release/1.0`: 1 to 255 characters with no
+/// space or control character that does not start with a dash, as Git
+/// allows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BranchName(String);
+
+impl WorkflowName {
+    /// Returns the name `text`, or `None` when it breaks the rule.
+    #[must_use]
+    pub(crate) fn new(text: &str) -> Option<Self> {
+        plain_name(text).then(|| Self(text.to_owned()))
+    }
+
+    /// Returns the name as text.
+    #[must_use]
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl ArtifactName {
+    /// Returns the name `text`, or `None` when it breaks the rule.
+    #[must_use]
+    pub(crate) fn new(text: &str) -> Option<Self> {
+        plain_name(text).then(|| Self(text.to_owned()))
+    }
+
+    /// Returns the name as text.
+    #[must_use]
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl BranchName {
+    /// Returns the branch `text`, or `None` when it breaks the rule.
+    #[must_use]
+    pub(crate) fn new(text: &str) -> Option<Self> {
+        (!text.is_empty()
+            && text.len() <= 255
+            && !text.starts_with('-')
+            && !text.chars().any(|c| c.is_control() || c == ' '))
+        .then(|| Self(text.to_owned()))
+    }
+
+    /// Returns the branch as text.
+    #[must_use]
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Whether `text` may name a workflow file or an artifact.
+fn plain_name(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 255
+        && !text.starts_with('-')
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+}
+
 /// One query of GitHub that the fetch runs through gh.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum GhQuery {
+pub(crate) enum GhQuery<'a> {
     /// `gh --version`, which shows that gh starts.
     Version,
     /// The newest finished runs of `workflow` on `branch`, newest first.
     Runs {
         /// The repository, `owner/repo`.
-        repository: String,
+        repository: &'a RepositoryName,
         /// The workflow's file name, such as `ci.yml`.
-        workflow: String,
+        workflow: &'a WorkflowName,
         /// The branch, such as `main`.
-        branch: String,
+        branch: &'a BranchName,
     },
     /// The artifacts of one run that are named `artifact`.
     Artifacts {
         /// The repository, `owner/repo`.
-        repository: String,
-        /// The run's id.
+        repository: &'a RepositoryName,
+        /// The run's id, from gh's JSON.
         run_id: u64,
         /// The artifact's name.
-        artifact: String,
+        artifact: &'a ArtifactName,
     },
     /// The download of one run's artifact into `dir`.
     Download {
         /// The repository, `owner/repo`.
-        repository: String,
-        /// The run's id.
+        repository: &'a RepositoryName,
+        /// The run's id, from gh's JSON.
         run_id: u64,
         /// The artifact's name.
-        artifact: String,
-        /// The directory the artifact's files are unpacked into.
+        artifact: &'a ArtifactName,
+        /// The temporary directory the fetch made in the owner's directory,
+        /// which the artifact's files are unpacked into.
         dir: PathBuf,
     },
     /// How many commits `branch` is ahead of the commit `base`.
     Compare {
         /// The repository, `owner/repo`.
-        repository: String,
-        /// The earlier commit, as 40 or 64 hexadecimal digits.
-        base: String,
+        repository: &'a RepositoryName,
+        /// The earlier commit, from the downloaded report.
+        base: &'a Commit,
         /// The branch, such as `main`.
-        branch: String,
+        branch: &'a BranchName,
     },
 }
 
-impl GhQuery {
+impl GhQuery<'_> {
     /// Returns the query's argument vector after the program.
     #[must_use]
     pub(crate) fn words(&self) -> Vec<OsString> {
@@ -114,9 +191,12 @@ impl GhQuery {
                 "api".to_owned(),
                 "--method".to_owned(),
                 "GET".to_owned(),
-                format!("repos/{repository}/actions/workflows/{workflow}/runs"),
+                format!(
+                    "repos/{repository}/actions/workflows/{}/runs",
+                    workflow.as_str()
+                ),
                 "-f".to_owned(),
-                format!("branch={branch}"),
+                format!("branch={}", branch.as_str()),
                 "-f".to_owned(),
                 "status=completed".to_owned(),
                 "-f".to_owned(),
@@ -132,7 +212,7 @@ impl GhQuery {
                 "GET".to_owned(),
                 format!("repos/{repository}/actions/runs/{run_id}/artifacts"),
                 "-f".to_owned(),
-                format!("name={artifact}"),
+                format!("name={}", artifact.as_str()),
             ],
             Self::Download {
                 repository,
@@ -147,7 +227,7 @@ impl GhQuery {
                     "download".into(),
                     run_id.to_string().into(),
                     format!("--repo={repository}").into(),
-                    format!("--name={artifact}").into(),
+                    format!("--name={}", artifact.as_str()).into(),
                     dir_word,
                 ];
             }
@@ -159,7 +239,7 @@ impl GhQuery {
                 "api".to_owned(),
                 format!(
                     "repos/{repository}/compare/{base}...{}",
-                    percent_encoded(branch)
+                    percent_encoded(branch.as_str())
                 ),
                 "--jq".to_owned(),
                 ".ahead_by".to_owned(),
@@ -168,13 +248,14 @@ impl GhQuery {
         words.into_iter().map(OsString::from).collect()
     }
 
-    /// Returns the query's deadline from now.
-    fn deadline(&self) -> Instant {
-        Instant::now()
-            + match self {
-                Self::Download { .. } => GH_DOWNLOAD_LIMIT,
-                _ => GH_TIME_LIMIT,
+    /// Returns the query's time limit.
+    const fn limit(&self) -> Duration {
+        match self {
+            Self::Download { .. } => GH_DOWNLOAD_LIMIT,
+            Self::Version | Self::Runs { .. } | Self::Artifacts { .. } | Self::Compare { .. } => {
+                GH_TIME_LIMIT
             }
+        }
     }
 }
 
@@ -193,29 +274,6 @@ fn percent_encoded(text: &str) -> String {
         .collect()
 }
 
-/// Whether `text` may name a workflow file or an artifact: one to 255
-/// letters, digits, dots, dashes and underscores that do not start with a
-/// dash.
-#[must_use]
-pub(crate) fn plain_name(text: &str) -> bool {
-    !text.is_empty()
-        && text.len() <= 255
-        && !text.starts_with('-')
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
-}
-
-/// Whether `text` may name a branch: one to 255 characters with no control
-/// character and no space, that do not start with a dash, as Git allows.
-#[must_use]
-pub(crate) fn branch_name(text: &str) -> bool {
-    !text.is_empty()
-        && text.len() <= 255
-        && !text.starts_with('-')
-        && !text.chars().any(|c| c.is_control() || c == ' ')
-}
-
 /// Returns `gh`, found on `PATH`, with the variables every query adds.
 #[must_use]
 pub(crate) fn gh(program: Program) -> Program {
@@ -232,11 +290,11 @@ pub(crate) fn gh(program: Program) -> Program {
 /// Returns [`SpawnError::Start`] when the program does not exist or cannot
 /// be started, and [`SpawnError::Run`] when waiting for it or reading its
 /// output fails. The child is stopped and reaped on every path.
-pub(crate) fn run_gh(program: &Program, query: &GhQuery) -> Result<Finished, SpawnError> {
+pub(crate) fn run_gh(program: &Program, query: &GhQuery<'_>) -> Result<Finished, SpawnError> {
     let settings = RunOptions::new()
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(query.deadline());
+        .deadline(Instant::now() + query.limit());
     let finished = crumbkit_process::run(program.command(&query.words()), &settings)?;
     let exit = match finished.outcome() {
         Outcome::TimedOut => Exit::TimedOut,
@@ -255,30 +313,4 @@ pub(crate) fn run_gh(program: &Program, query: &GhQuery) -> Result<Finished, Spa
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{GhQuery, branch_name, plain_name};
-
-    #[test]
-    fn a_branch_with_a_slash_stays_one_segment_of_the_compare_path() {
-        let words = GhQuery::Compare {
-            repository: "owner/app".to_owned(),
-            base: "a".repeat(40),
-            branch: "release/1.0".to_owned(),
-        }
-        .words();
-        assert_eq!(
-            words[1],
-            format!("repos/owner/app/compare/{}...release%2F1.0", "a".repeat(40)).as_str()
-        );
-    }
-
-    #[test]
-    fn a_name_that_starts_with_a_dash_or_holds_a_slash_is_refused() {
-        assert!(plain_name("ci.yml"));
-        assert!(!plain_name("--jq"));
-        assert!(!plain_name("../ci.yml"));
-        assert!(branch_name("release/1.0"));
-        assert!(!branch_name("-main"));
-        assert!(!branch_name("main\n"));
-    }
-}
+mod tests;
