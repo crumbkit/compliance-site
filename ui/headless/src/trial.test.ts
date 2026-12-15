@@ -192,6 +192,81 @@ describe("the roll-up of the groups that hold a trial member", () => {
     ]);
     expect(view.rollUp?.heading).toBe("Group roll-up · 2 groups with trial members");
   });
+
+  it("counts trial members that are not reported, opted out or n/a in the trial caption", () => {
+    const document = withTrial([
+      "/rules/payments/v1-signer",
+      "/rules/payments/v1-signer-owed",
+      "/rules/rust/server",
+    ]);
+    const counts = (failing: number, written: number) => ({
+      failing,
+      stale: 0,
+      not_reported: 1,
+      not_readable: 0,
+      current: 0,
+      written,
+      opted_out: 1,
+      not_applicable: 1,
+      absent: 0,
+    });
+    const changed: ComplianceDocument = {
+      ...document,
+      groups: document.groups.map((group) =>
+        group.id !== "/rules/groups/server"
+          ? group
+          : {
+              ...group,
+              // The first cell reads trial only; the second has a counted
+              // member that is current.
+              cells: group.cells.map((cell, at) => {
+                if (at === 0) return { ...cell, trial_counts: counts(1, 2) };
+                if (at === 1)
+                  return { ...cell, state: "current" as const, trial_counts: counts(0, 0) };
+                return cell;
+              }),
+            },
+      ),
+    };
+    const server = complianceView(changed, every).rollUp?.groups.find(
+      (group) => group.id === "/rules/groups/server",
+    );
+    expect(server?.cells.slice(0, 2).map((cell) => [cell.kind, cell.word, cell.caption])).toEqual([
+      ["trial", "trial only", "1 failing · 1 not reported · 2 written · 1 opted out · 1 n/a"],
+      ["state", "current", "+3 trial"],
+    ]);
+  });
+
+  it("reads not reached, never a dash, where the counted members reach a repository unmeasured", () => {
+    const document = withTrial([
+      "/rules/payments/v1-signer",
+      "/rules/payments/v1-signer-owed",
+      "/rules/rust/server",
+    ]);
+    const changed: ComplianceDocument = {
+      ...document,
+      groups: document.groups.map((group) =>
+        group.id !== "/rules/groups/server"
+          ? group
+          : {
+              ...group,
+              cells: group.cells.map((cell, at) =>
+                at === 0 ? { ...cell, state: "not_reached" as const } : cell,
+              ),
+            },
+      ),
+    };
+    const server = complianceView(changed, every).rollUp?.groups.find(
+      (group) => group.id === "/rules/groups/server",
+    );
+    expect(server?.cells[0]).toEqual({
+      repository: "owner/app",
+      kind: "state",
+      word: "not reached",
+      caption: "+3 trial",
+      spoken: "owner/app, Server: not reached, +3 trial",
+    });
+  });
 });
 
 describe("complianceView of a document with no trial row (artboard 61)", () => {

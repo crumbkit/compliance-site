@@ -46,6 +46,15 @@ pub enum RuleResult {
     Lacking,
     /// A rule the report does not measure.
     Written,
+    /// A rule of an adopted profile that nothing measures, binds or
+    /// declares, which only trew's report writes.
+    NotReported,
+    /// A rule the repository's standards.toml opts out of, which only trew's
+    /// report writes.
+    OptedOut,
+    /// A rule that standards.toml declares not applicable, or whose profile
+    /// the map does not adopt, which only trew's report writes.
+    NotApplicable,
     /// What Board 0.1.6 and earlier gave the repository's own rule; never
     /// written now.
     Unmeasured,
@@ -94,6 +103,14 @@ pub struct ResultCounts {
     pub unmeasured: u64,
     /// Rules that cannot be read.
     pub unreadable: u64,
+    /// Rules of an adopted profile that nothing accounts for; 0 in a
+    /// `rules/report/v3` report.
+    pub not_reported: u64,
+    /// Rules that standards.toml opts out of; 0 in a `rules/report/v3`
+    /// report.
+    pub opted_out: u64,
+    /// Rules that do not apply; 0 in a `rules/report/v3` report.
+    pub not_applicable: u64,
 }
 
 /// One file over a per-file budget, or one directory over a per-directory
@@ -235,6 +252,12 @@ pub(crate) struct CountsRead {
     pub(super) written: u64,
     pub(super) unmeasured: u64,
     pub(super) unreadable: u64,
+    #[serde(default)]
+    pub(super) not_reported: u64,
+    #[serde(default)]
+    pub(super) opted_out: u64,
+    #[serde(default)]
+    pub(super) not_applicable: u64,
 }
 
 impl From<CountsRead> for ResultCounts {
@@ -255,6 +278,9 @@ impl From<CountsRead> for ResultCounts {
             written: read.written,
             unmeasured: read.unmeasured,
             unreadable: read.unreadable,
+            not_reported: read.not_reported,
+            opted_out: read.opted_out,
+            not_applicable: read.not_applicable,
         }
     }
 }

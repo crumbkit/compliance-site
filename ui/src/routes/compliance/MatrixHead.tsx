@@ -116,6 +116,11 @@ export function MatrixHead({
               />
             </span>
             {grouped ? null : <ReportAge document={document} view={view} index={index} />}
+            {head?.note == null ? null : (
+              <span className="cs-cap cs-older" aria-hidden="true">
+                {head.note}
+              </span>
+            )}
           </th>
         );
       })}

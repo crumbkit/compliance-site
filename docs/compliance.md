@@ -100,13 +100,15 @@
 
 ## Reading the reports
 
-- The build reads only `rules/report/v3`, which Board 0.1.10 is the first
-  release to write.
+- The build reads `rules/report/v3`, which Board 0.1.10 is the first
+  release to write, and `trew/compliance-report/v1`, which trew 0.5.0 is
+  the first release to write. Each column names the type it read in
+  `report_type`.
 - A `rules/report/v1` or `rules/report/v2` report, which Board 0.1.9 and
   earlier write, makes the repository's column `invalid_report` at the
   field `$type`, with a message that names the type, the Board version the
   report names, `rules/report/v3` and Board 0.1.10. Any other `$type` makes
-  the column `invalid_report` with a message that names `rules/report/v3`.
+  the column `invalid_report` with a message that names both types.
   A field of the wrong type does the same, with the field's path in
   `field`.
 - A v3 report gives pattern, doc-tree, exists and contains rules results
@@ -178,6 +180,36 @@
   holds.
 - A written rule that trew judges is stale when its report records no CI
   result or review for it (`no_run`), or an out-of-date review (`stale`).
+- A `trew/compliance-report/v1` report is `rules/report/v3` with three
+  more results and their fields:
+  - `opted_out`: the repository chose not to follow the rule. The cell
+    reads `opted_out`.
+  - `not_applicable`: the rule does not apply to the repository. The cell
+    reads `not_applicable`.
+  - `not_reported`: the repository adopts the rule's standard and profile,
+    and its report neither measures nor declares the rule. The cell reads
+    `not_reported`, which counts like stale.
+
+  Each rule gains `reason`, `link` (a decision or an issue) and
+  `declared_by`: `standards.toml` when the repository's own file declares
+  it, `profile` when the map's profiles rule it out, and `unknown` for a
+  value this build does not know. Each cell copies them. Each group's
+  counts gain `not_reported`, `opted_out` and `not_applicable`.
+- A `rules/report/v3` report that names one of those three results reads
+  it as a result this build does not know, so the cell reads
+  `not_readable`.
+- A rule draws a row only when some report measures it, binds it, or
+  declares it in its `standards.toml`. A `not_reported` result and a
+  `not_applicable` result from the map's profiles draw no row on their
+  own. Each column lists, in `not_reported`, the rules of its report that
+  read `not_reported` and that no row draws. No count holds those rules.
+- A rule that reads `not_reported`, `opted_out` or `not_applicable` takes
+  no part in its group's `state`, as in trew's own report. A group whose
+  counted members reach a repository only as such rules reads
+  `not_reached` there, and so does a group whose rules no row draws when
+  the repository's report counts them in the group. The Groups page and
+  the trial roll-up read such a group "not reached", never "current" and
+  never the dash of a repository that does not use the standard.
 
 ### trew's report
 
@@ -287,7 +319,7 @@
 
 `compliance-site build --out <DIR>` writes two files:
 
-- `compliance.json`: the `compliance-site/compliance/v1` document.
+- `compliance.json`: the `compliance-site/compliance/v2` document.
 - `compliance.html`: one page that draws that document with no server.
 
 ## The page
@@ -321,9 +353,20 @@
     the limit the report judged the repository by, beside the shared limit
     when the two differ: "max 400 here, shared limit 200".
 - The headings of the Compliance page and of a repository's page count the
-  failing, stale and not-readable checks of the reports that were read, in
-  that order, such as "2 are stale, and 1 is not readable". A repository
+  failing, stale, not reported and not-readable checks of the reports that
+  were read, in that order, such as "2 are stale, and 1 is not readable". A repository
   with no report, or an invalid one, is counted once, as a repository.
+- A page with a `trew/compliance-report/v1` report draws trew's states as
+  the opted-out mockup does: a grey-bordered "opted out" chip, a muted
+  "n/a" mark, and a "not reported" chip in the stale colour. Each one's
+  cell shows a tooltip with its reason and source on hover and on focus,
+  and the rule's detail gives the reason, the linked decision or issue and
+  where it was declared. A link that does not start with `https://` is
+  shown as text. The tiles are Failing, Stale, Not reported, Current and a
+  muted "Opted out · n/a, not counted" tile, and a legend of every state
+  sits under the matrix. A dash in a column of trew's report means the
+  repository does not use the standard. Beside trew's reports, an older
+  report's column says that its dash may also be a rule it does not state.
 - A rule is named by its requirement. A rule with none is named by its
   standard and id, such as "rust-standards BASE-24", when trew wrote every
   report that holds it and it is in its standard's group. The matrix and a
@@ -438,5 +481,5 @@
   with `compliance-site::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 116 kB brotli by the `compliance page`
+- The empty page is held under 118 kB brotli by the `compliance page`
   budget in `ui/package.json`.

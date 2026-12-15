@@ -1,4 +1,4 @@
-// The `compliance-site/compliance/v1` document that `compliance-site build`
+// The `compliance-site/compliance/v2` document that `compliance-site build`
 // writes to compliance.json, as the zod schemas and the types they parse to.
 // The schemas are generated from the JSON Schema that compliance-site publishes
 // (api/generated/compliance.ts), so the Rust types stay their one home. A
@@ -88,6 +88,9 @@ export type Group = z.infer<typeof GroupSchema>;
 /** One group's roll-up in one repository. */
 export type GroupCell = z.infer<typeof GroupCellSchema>;
 
+/** What one group reads in one repository, as the build spells it. */
+export type GroupState = GroupCell["state"];
+
 /** One matrix row that stands for several rules, as the config's `[matrix]` asks. */
 export type JoinedRow = z.infer<typeof JoinedRowSchema>;
 
@@ -124,7 +127,7 @@ export class InvalidDocument extends Error {
 /**
  * Returns the document that `json`, the parsed compliance.json, holds. It
  * throws InvalidDocument, with the zod error as its cause, when the schema
- * is not `compliance-site/compliance/v1` or a field does not parse, so a page
+ * is not `compliance-site/compliance/v2` or a field does not parse, so a page
  * never renders half a document.
  */
 export function parseDocument(json: unknown): ComplianceDocument {

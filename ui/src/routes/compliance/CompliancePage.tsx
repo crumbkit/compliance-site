@@ -16,6 +16,7 @@ import {
   type ComplianceView,
   complianceAddress,
   type MissingItem,
+  type Tile,
 } from "@crumbkit/compliance-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
@@ -337,7 +338,12 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
 
       {/* biome-ignore lint/a11y/useSemanticElements: the tiles are toggle buttons that narrow the matrix. */}
       <div
-        className={["cs-tiles", view.tiles.length === 5 ? "cs-five" : "", adding ? "cs-dim" : ""]
+        className={[
+          "cs-tiles",
+          view.tiles.length === 5 ? "cs-five" : "",
+          view.tiles.length === 6 ? "cs-six" : "",
+          adding ? "cs-dim" : "",
+        ]
           .filter((name) => name !== "")
           .join(" ")}
         role="group"
@@ -349,7 +355,9 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
             <button
               key={tile.key}
               type="button"
-              className={tile.key === "trial" ? "cs-tile cs-muted" : "cs-tile"}
+              className={
+                tile.key === "trial" || tile.key === "declared" ? "cs-tile cs-muted" : "cs-tile"
+              }
               aria-pressed={on}
               onClick={() => change({ tile: on ? "all" : tile.key })}
             >
@@ -362,12 +370,8 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
                 <span>{tile.label}</span>
               )}
               <span className="cs-row">
-                <span className="cs-big">{tile.count}</span>
-                {tile.caption === undefined ? (
-                  <StateChip word={tile.word} />
-                ) : (
-                  <span className="cs-cap">{tile.caption}</span>
-                )}
+                <span className="cs-big">{tile.figure ?? tile.count}</span>
+                <TileMark tile={tile} />
               </span>
             </button>
           );
@@ -500,4 +504,11 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
       </div>
     </>
   );
+}
+
+/** A tile's chip, its caption in place of one, or nothing for the muted Opted out · n/a tile, whose figure says it all. */
+function TileMark({ tile }: { readonly tile: Tile }) {
+  if (tile.key === "declared") return null;
+  if (tile.caption !== undefined) return <span className="cs-cap">{tile.caption}</span>;
+  return <StateChip word={tile.word} />;
 }

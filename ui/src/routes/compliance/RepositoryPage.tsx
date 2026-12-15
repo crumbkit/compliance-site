@@ -9,7 +9,7 @@ import { useRepositoryCompliance } from "@crumbkit/compliance-react/useRepositor
 import { useMemo } from "react";
 import { placeHash } from "@/compliance-site/address";
 import type { PageProps } from "./CompliancePage.tsx";
-import { PhraseText, RunLink, StateChip, TrialTag } from "./parts.tsx";
+import { PhraseText, RunLink, StateMark, TrialTag } from "./parts.tsx";
 
 /** The repository page of `name` in `document`. */
 export function RepositoryPage({
@@ -105,7 +105,7 @@ export function RepositoryPage({
                         <PhraseText phrase={line.measuredPhrase} />
                       </td>
                       <td className="cs-st">
-                        <StateChip word={line.word} />
+                        <StateMark word={line.word} />
                       </td>
                     </tr>
                   ))}
@@ -149,7 +149,7 @@ export function RepositoryPage({
                         <PhraseText phrase={line.measuredPhrase} />
                       </td>
                       <td className="cs-st">
-                        <StateChip word={line.word} />
+                        <StateMark word={line.word} />
                       </td>
                     </tr>
                   ))}
@@ -201,7 +201,7 @@ export function RepositoryPage({
                       </td>
                       <td className="cs-cap">{line.result}</td>
                       <td className="cs-st">
-                        <StateChip word={line.word} />
+                        <StateMark word={line.word} />
                       </td>
                     </tr>
                   ))}
@@ -228,6 +228,24 @@ export function RepositoryPage({
                   <span className="cs-kind">{line.status}</span>
                 </div>
               ))}
+            </section>
+          )}
+
+          {view.unreported === null ? null : (
+            <section className="cs-card" aria-labelledby="unreported-heading">
+              <div className="cs-head">
+                <h2 className="cs-lab" id="unreported-heading">
+                  {view.unreported.heading}
+                </h2>
+              </div>
+              <div className="cs-cap">{view.unreported.note}</div>
+              <ul className="cs-bare">
+                {view.unreported.rules.map((rule) => (
+                  <li className="cs-item cs-mono" key={rule}>
+                    {rule}
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
         </div>
@@ -315,7 +333,7 @@ export function RepositoryPage({
             {view.legend.map((entry) => (
               <div className="cs-item" key={entry.word}>
                 <div>
-                  <StateChip word={entry.word} />
+                  <StateMark word={entry.word} />
                 </div>
                 <div className="cs-cap" style={{ flex: 1 }}>
                   {entry.meaning}

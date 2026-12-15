@@ -18,7 +18,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import type { PressedButtonProps } from "@crumbkit/ui/react";
 import { useId, useMemo, useRef } from "react";
 import type { PageProps } from "./CompliancePage.tsx";
-import { RunLink, StateChip, TrialTag } from "./parts.tsx";
+import { RunLink, repositoryHash, StateChip, StateMark, TrialTag } from "./parts.tsx";
 
 /** The CI run a report on the Rules page came from, or a dash for a report from no run. */
 function SourceRun({
@@ -316,6 +316,30 @@ export function RulesPage({ document, search, navigate }: PageProps) {
           <span className="cs-cap">{view.note}</span>
         </div>
       </section>
+
+      {view.optedOut.items.length === 0 ? null : (
+        <section className="cs-card cs-list" aria-labelledby="opted-out-heading">
+          <div className="cs-head">
+            <h2 className="cs-lab" id="opted-out-heading">
+              {view.optedOut.heading}
+            </h2>
+            <span className="cs-cap">{view.optedOut.caption}</span>
+          </div>
+          {view.optedOut.items.map((item) => (
+            <div className="cs-item" key={item.key}>
+              <div>
+                <a href={repositoryHash(item.repository, item.id)} className="cs-mono">
+                  {item.repository}
+                </a>
+                {" · "}
+                <span>{item.name}</span>
+                {item.reason === null ? null : <div className="cs-cap">{item.reason}</div>}
+              </div>
+              <StateMark word="opted out" />
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="cs-cols3">
         <section className="cs-card cs-list" aria-labelledby="checkers-heading">

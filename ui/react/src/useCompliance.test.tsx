@@ -16,7 +16,17 @@ function withTrialRows(): ComplianceDocument {
     rows: document.rows.map((row) =>
       trial.has(row.id) && row.source === "imposed" ? { ...row, trial: true } : row,
     ),
-    trial_counts: { failing: 1, stale: 0, not_readable: 1, current: 2, written: 3, absent: 0 },
+    trial_counts: {
+      failing: 1,
+      stale: 0,
+      not_reported: 0,
+      not_readable: 1,
+      current: 2,
+      written: 3,
+      opted_out: 0,
+      not_applicable: 0,
+      absent: 0,
+    },
   };
 }
 

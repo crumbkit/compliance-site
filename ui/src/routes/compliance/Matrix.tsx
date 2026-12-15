@@ -15,10 +15,10 @@ import {
 import { shortName } from "@crumbkit/compliance-headless/words";
 import type { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
 import { MatrixHead } from "./MatrixHead.tsx";
-import { chipClass, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
+import { chipClass, repositoryHash, StateChip, StateMark, TrialTag } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
 import { TrialSection } from "./TrialSection.tsx";
 
@@ -153,6 +153,7 @@ function MatrixLine({
 }: LineProps & { readonly row: MatrixRow }) {
   const suite = row.section === "suite";
   const wide = columns.length <= 2;
+  const tips = useId();
   return (
     <tr>
       <RowName row={row} panel={panel !== null} />
@@ -177,7 +178,7 @@ function MatrixLine({
         const r = added.includes(column.name) ? "cs-r cs-added" : "cs-r";
         if (cell.state === "absent") {
           return (
-            <td key={cell.repository} className={`${r} cs-dash`}>
+            <td key={cell.repository} className={`${r} cs-dash`} title={cell.title ?? undefined}>
               <span aria-hidden="true">{cell.word}</span>
               <span className="cs-visually-hidden">{cell.spoken}</span>
             </td>
@@ -221,21 +222,32 @@ function MatrixLine({
                 aria-pressed={selected}
                 onClick={() => openPanel(selected ? null : { key: row.key, index })}
               >
-                <StateChip word={cell.word} />
+                <StateMark word={cell.word} />
               </button>
               {shown}
             </td>
           );
         }
         const refused = refusalCode(row, index, column.name);
+        const tip = cell.tip;
+        const tipId = `${tips}-${index}`;
         return (
-          <td key={cell.repository} className={r}>
+          <td key={cell.repository} className={tip === null ? r : `${r} cs-tipc`}>
             <a
               href={repositoryHash(column.name, cellRule(row, column.name))}
               aria-label={refused === null ? cell.spoken : `${cell.spoken}, ${refused}`}
+              aria-describedby={tip === null ? undefined : tipId}
             >
-              <StateChip word={cell.word} trial={row.trial} />
+              <StateMark word={cell.word} trial={row.trial} />
             </a>
+            {tip === null ? null : (
+              // Hovering the cell or focusing its link shows the reason (the opted-out mockup).
+              <span className="cs-tip" role="tooltip" id={tipId}>
+                <b>{tip.title}</b>
+                {tip.text}
+                {tip.source === null ? null : <span className="cs-src">{tip.source}</span>}
+              </span>
+            )}
             {refused === null ? null : (
               <span className="cs-cap cs-mono" aria-hidden="true">
                 {refused}
@@ -388,7 +400,9 @@ export function MatrixCard({
         {grouped && layout.caption === "" ? null : (
           // A phone names the shared rows in the heading instead (artboard 73).
           <span className={grouped ? "cs-cap cs-wide-only" : "cs-cap"}>
-            {grouped ? layout.caption : PLAIN_CAPTION}
+            {grouped
+              ? layout.caption
+              : [PLAIN_CAPTION, view.unreported].filter((each) => each !== null).join(" ")}
           </span>
         )}
       </div>
@@ -495,6 +509,18 @@ export function MatrixCard({
           {key.map((entry) => (
             <div key={entry.caption}>
               <dt>{entry.caption}</dt>
+              <dd>{entry.meaning}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {view.legend === null ? null : (
+        <dl className="cs-key cs-states" aria-label="What each state means">
+          {view.legend.map((entry) => (
+            <div key={entry.word}>
+              <dt>
+                <StateMark word={entry.word} />
+              </dt>
               <dd>{entry.meaning}</dd>
             </div>
           ))}

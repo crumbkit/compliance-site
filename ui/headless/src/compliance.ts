@@ -35,6 +35,7 @@ import {
   ageWord,
   andList,
   daysWord,
+  declares,
   type Phrase,
   phraseText,
   properWords,
@@ -57,7 +58,15 @@ export const SHOW_WORDS: Readonly<Record<ComplianceAddress["show"], string>> = {
 
 /** One tile above the matrix. */
 export interface Tile {
-  readonly key: "failing" | "stale" | "current" | "no_report" | "written" | "trial";
+  readonly key:
+    | "failing"
+    | "stale"
+    | "not_reported"
+    | "current"
+    | "no_report"
+    | "written"
+    | "declared"
+    | "trial";
   readonly label: string;
   readonly count: number;
   /** The state's word that the tile's chip shows. */
@@ -66,6 +75,15 @@ export interface Tile {
   readonly target: "failing" | "stale" | "missing" | "trial" | null;
   /** In place of a chip, such as the In trial tile's "11 failing · 2 stale". */
   readonly caption?: string;
+  /** In place of the count, such as the Opted out · n/a tile's "2 · 46". */
+  readonly figure?: string;
+}
+
+/** One state of the matrix's legend, which a page of trew's reports draws under the matrix (the opted-out mockup). */
+export interface StateKey {
+  /** The state's word, as its chip, its n/a mark or its dash shows it. */
+  readonly word: string;
+  readonly meaning: string;
 }
 
 /** The trial rows: the In trial section of the matrix and the Trial list. */
@@ -173,6 +191,36 @@ export interface ComplianceView {
   readonly stale: { readonly count: number; readonly items: readonly CheckItem[] };
   readonly missing: { readonly count: number; readonly items: readonly MissingItem[] };
   readonly repositories: readonly RepositorySummary[];
+  /** The legend of every state, for a page with a report of trew's; null otherwise. */
+  readonly legend: readonly StateKey[] | null;
+  /** Over the matrix: how many rules no report measures, binds or declares, which each repository's page lists; null when there are none. */
+  readonly unreported: string | null;
+}
+
+/** The legend of every state under the matrix of a page with trew's reports (the opted-out mockup). */
+const STATE_KEYS: readonly StateKey[] = [
+  { word: "failing", meaning: "The check found a breach." },
+  { word: "stale", meaning: "No current result or review." },
+  {
+    word: "not reported",
+    meaning:
+      "The repository adopted this rule and its report neither checks nor declares it. Counts like stale.",
+  },
+  { word: "current", meaning: "The rule is met." },
+  {
+    word: "opted out",
+    meaning: "The repository chose not to follow this rule and gave a reason. Not counted.",
+  },
+  { word: "n/a", meaning: "The rule does not apply here, with a reason. Not counted." },
+  { word: "–", meaning: "The repository does not use this standard at all." },
+];
+
+/** Returns the sentence over the matrix that counts the rules no report measures, binds or declares, or null when there are none. */
+function unreportedSentence(document: ComplianceDocument): string | null {
+  const rules = new Set(document.repositories.flatMap((column) => column.not_reported));
+  if (rules.size === 0) return null;
+  const are = rules.size === 1 ? "rule of adopted standards is" : "rules of adopted standards are";
+  return `${rules.size} more ${are} named in no report; each repository's page lists its own.`;
 }
 
 const HEADINGS: Readonly<Record<MatrixSection["key"], string>> = {
@@ -235,7 +283,11 @@ function runUrl(column: RepositoryColumn): string | null {
 /** Whether a row holds a cell that is not current, so the Not current filter keeps it. */
 function notCurrent(row: MatrixRow): boolean {
   return row.cells.some(
-    (cell) => cell.state === "failing" || cell.state === "stale" || cell.state === "not_readable",
+    (cell) =>
+      cell.state === "failing" ||
+      cell.state === "stale" ||
+      cell.state === "not_reported" ||
+      cell.state === "not_readable",
   );
 }
 
@@ -247,9 +299,12 @@ export function shownCounts(
   const zero = (): StateCounts => ({
     failing: 0,
     stale: 0,
+    not_reported: 0,
     not_readable: 0,
     current: 0,
     written: 0,
+    opted_out: 0,
+    not_applicable: 0,
     absent: 0,
   });
   const counted = zero();
@@ -307,6 +362,11 @@ function headline(document: ComplianceDocument, columns: readonly number[]): str
   if (grouped)
     parts.push(stale === 0 ? "none is stale" : `${stale} more ${stale === 1 ? "is" : "are"} stale`);
   else if (stale > 0) parts.push(`${stale} ${stale === 1 ? "is" : "are"} stale`);
+  // trew's not reported rules count like stale, after the stale checks.
+  const unreported = counts.not_reported;
+  if (unreported > 0) {
+    parts.push(`${counted(unreported, "rule")} ${unreported === 1 ? "is" : "are"} not reported`);
+  }
   if (unreadable > 0) {
     const count = parts.length === 0 ? counted(unreadable, "check") : String(unreadable);
     parts.push(`${count} ${unreadable === 1 ? "is" : "are"} not readable`);
@@ -620,7 +680,7 @@ function summaries(
   heads: readonly ColumnHead[],
 ): RepositorySummary[] {
   return document.repositories.map((column, index) => {
-    const { failing, stale } = column.counts;
+    const { failing, stale, not_reported: unreported } = column.counts;
     const head = heads[index];
     let summary: string;
     let word: string;
@@ -632,6 +692,9 @@ function summaries(
       const parts = [
         ...(failing > 0 ? [`${failing} failing`] : []),
         ...(stale > 0 ? [`${stale} stale`] : []),
+        // trew's not reported rules are named after the stale ones, and
+        // leave the repository's word as it is.
+        ...(unreported > 0 ? [`${unreported} not reported`] : []),
       ];
       summary = `${parts.length === 0 ? "all current" : parts.join(", ")} · ${head?.caption ?? ""}`;
       if (failing > 0) word = "failing";
@@ -739,36 +802,59 @@ export function complianceView(
             caption: trialFigures(trialCounts, " · "),
           },
         ];
+  // A page with a report of trew's draws the mockup's tiles: not reported
+  // after stale, and opted out and n/a in one muted tile, uncounted.
+  const declaring = document.repositories.some(declares);
+  const failingTile: Tile = {
+    key: "failing",
+    label: "Failing",
+    count: counts.failing,
+    word: "failing",
+    target: "failing",
+  };
+  const staleTile: Tile = {
+    key: "stale",
+    label: "Stale",
+    count: counts.stale,
+    word: "stale",
+    target: "stale",
+  };
+  const currentTile: Tile = {
+    key: "current",
+    label: "Current",
+    count: counts.current,
+    word: "current",
+    target: null,
+  };
+  const tiles: Tile[] = declaring
+    ? [
+        failingTile,
+        staleTile,
+        {
+          key: "not_reported",
+          label: "Not reported",
+          count: counts.not_reported,
+          word: "not reported",
+          target: null,
+        },
+        currentTile,
+        {
+          key: "declared",
+          label: "Opted out · n/a, not counted",
+          count: counts.opted_out + counts.not_applicable,
+          word: "",
+          target: null,
+          figure: `${counts.opted_out} · ${counts.not_applicable}`,
+        },
+        ...trialTile,
+      ]
+    : [failingTile, staleTile, currentTile, fourth, ...trialTile];
   return {
     title: document.title,
     headline: headline(document, columns),
     snapshot: snapshotOf(document),
     show: address.show,
-    tiles: [
-      {
-        key: "failing",
-        label: "Failing",
-        count: counts.failing,
-        word: "failing",
-        target: "failing",
-      },
-      {
-        key: "stale",
-        label: "Stale",
-        count: counts.stale,
-        word: "stale",
-        target: "stale",
-      },
-      {
-        key: "current",
-        label: "Current",
-        count: counts.current,
-        word: "current",
-        target: null,
-      },
-      fourth,
-      ...trialTile,
-    ],
+    tiles,
     columns: heads,
     matrixHeading: matrixHeading(document.repositories.length),
     sections,
@@ -791,5 +877,7 @@ export function complianceView(
     stale: { count: counts.stale, items: staleItems(document, eachRule) },
     missing: { count: missing.length, items: missing },
     repositories: summaries(document, heads),
+    legend: declaring ? STATE_KEYS : null,
+    unreported: unreportedSentence(document),
   };
 }

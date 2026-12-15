@@ -8,7 +8,7 @@ use super::super::document::StateCounts;
 use super::{API, APP, CI, CONFIG, at_hours, built, cell, group, missing, read, row, value};
 use crate::compliance::report::RuleSource;
 use crate::compliance::state::CellState;
-use crate::compliance::{ComplianceDocument, GroupCell};
+use crate::compliance::{ComplianceDocument, GroupCell, GroupState};
 
 /// The group that only trial rules are in.
 const GOALS: &str = "/rules/groups/goals";
@@ -143,13 +143,13 @@ fn trial_rows_leave_every_count_and_roll_up_as_without_them_and_trial_counts_hol
 fn a_group_whose_reaching_members_are_all_in_trial_reads_absent_with_their_trial_counts() {
     let document = with_trial_rows();
     let api = group_cell(&document, GOALS, "owner/api");
-    assert_eq!(api.state, CellState::Absent);
+    assert_eq!(api.state, GroupState::Absent);
     let trial = api.trial_counts.unwrap();
     assert_eq!(trial.failing, 3, "{trial:?}");
     // The rust group holds counted members and one trial member, whose
     // failing cell in owner/api is counted only in its trial counts.
     let rust = group_cell(&document, "/rules/groups/rust", "owner/api");
-    assert_eq!(rust.state, CellState::Failing);
+    assert_eq!(rust.state, GroupState::Failing);
     assert_eq!(rust.trial_counts.unwrap().failing, 2);
     let state = cell(
         row(

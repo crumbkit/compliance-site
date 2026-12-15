@@ -3,7 +3,7 @@
 // repository runs as its own copy, and a cell per repository.
 
 import { counted } from "@crumbkit/ui/a11y";
-import { cellCaption } from "./cells.ts";
+import { type CellTip, cellCaption, declaredTip } from "./cells.ts";
 import {
   CELL_STATES_WORST_FIRST,
   type Cell,
@@ -34,6 +34,7 @@ import {
   cellWord,
   checkerWord,
   concernTitle,
+  declares,
   reportWord,
   rowName,
   shortName,
@@ -50,6 +51,8 @@ export interface ColumnHead {
   readonly stale: boolean;
   /** Whether the build read the repository's report, current or stale; the shared-rules filter counts only these columns. */
   readonly read: boolean;
+  /** Under the caption of an older report beside trew's reports: that its dash may also be a rule it does not state; null otherwise. */
+  readonly note: string | null;
   readonly spoken: string;
 }
 
@@ -71,6 +74,10 @@ export interface MatrixCell {
   readonly wide: readonly CellValue[];
   /** What a screen reader says for the cell: its repository, its row, its state and its caption. */
   readonly spoken: string;
+  /** What hovering or focusing an opted-out, n/a or not reported cell shows; null for any other cell. */
+  readonly tip: CellTip | null;
+  /** The title of a dash in a column of trew's report: that the repository does not use the standard; null otherwise. */
+  readonly title: string | null;
 }
 
 /** One row of the matrix. */
@@ -101,20 +108,30 @@ export function matrixHeading(count: number): string {
   return `Rules and checks by repository · ${counted(count, "repository", "repositories")}`;
 }
 
+/** Under an older report's caption beside trew's reports. */
+const OLDER_NOTE = "older report: a dash may also be a rule it does not state";
+
+/** The title of a dash in a column of trew's report. */
+const UNUSED = "This repository does not use this standard.";
+
 /** Returns the heading of each column. */
 export function columnHeads(document: ComplianceDocument): ColumnHead[] {
+  const mixed = document.repositories.some(declares);
   return document.repositories.map((column) => {
     const caption =
       column.age_s !== null && (column.report === "current" || column.report === "stale")
         ? `report ${ageWord(column.age_s)}`
         : reportWord(column.report);
     const stale = column.report === "stale";
+    const read = column.report === "current" || column.report === "stale";
+    const note = mixed && read && !declares(column) ? OLDER_NOTE : null;
     return {
       name: column.name,
       caption,
       stale,
-      read: column.report === "current" || column.report === "stale",
-      spoken: `${column.name}, ${caption}${stale ? ", stale" : ""}`,
+      read,
+      note,
+      spoken: `${column.name}, ${caption}${stale ? ", stale" : ""}${note === null ? "" : `, ${note}`}`,
     };
   });
 }
@@ -159,6 +176,8 @@ function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn
     values,
     wide: values,
     spoken: said === "" ? spoken : `${spoken}, ${said}`,
+    tip: declaredTip(row, cell, column),
+    title: cell.state === "absent" && declares(column) ? UNUSED : null,
   };
 }
 
@@ -191,6 +210,9 @@ function absent(repository: string): Cell {
     code: null,
     result: null,
     facts: null,
+    reason: null,
+    link: null,
+    declared_by: null,
     run: null,
     age_s: null,
   };
@@ -276,6 +298,8 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
       ...joinedCell(joined, members, index, column, document.repositories),
       caption: null,
       finding: null,
+      tip: null,
+      title: null,
       // Each reaching member's v3 caption parts, so the key under the
       // matrix explains the captions the joined cell shows.
       findings: memberFindings(joined, members, index),

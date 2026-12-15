@@ -16,6 +16,12 @@
 //!
 //! A suite's `groups` and a group's `suites` make the suite a member of
 //! each group it names.
+//!
+//! trew 0.5 writes `trew/compliance-report/v1`: the same shape with the
+//! results `not_reported`, `opted_out` and `not_applicable`, each rule's
+//! `reason`, `link` and `declared_by`, and a group's counts of the three
+//! results. A `rules/report/v3` report that names one of those results
+//! reads it as unknown, because v3 does not list them.
 
 pub(crate) mod facts;
 
@@ -35,6 +41,9 @@ use self::facts::{CountsRead, Found, OmittedRead};
 /// The `$type` a report holds.
 pub(crate) const REPORT_TYPE: &str = "rules/report/v3";
 
+/// The `$type` of the report trew 0.5 and later write.
+pub(crate) const TREW_REPORT_TYPE: &str = "trew/compliance-report/v1";
+
 /// The `$type`s of the reports that Board 0.1.9 and earlier wrote, which
 /// the build refuses as older reports.
 const OLDER_TYPES: [&str; 2] = ["rules/report/v1", "rules/report/v2"];
@@ -49,6 +58,9 @@ const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
 /// One repository's `rules/report/v3` document.
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct Report {
+    /// The report's type: [`REPORT_TYPE`] or [`TREW_REPORT_TYPE`].
+    #[serde(rename = "$type")]
+    pub(crate) kind: String,
     /// When `board rules report` ran.
     pub(crate) generated: jiff::Timestamp,
     /// The repository the report measured.
@@ -140,6 +152,17 @@ pub(crate) struct RuleRow {
     pub(crate) result: RuleResult,
     /// Why the result is `unreadable`, or null.
     pub(crate) code: Option<String>,
+    /// Why the rule is opted out or does not apply, as standards.toml or
+    /// trew gives it; null otherwise and in a `rules/report/v3` report.
+    #[serde(default)]
+    pub(crate) reason: Option<String>,
+    /// The decision or issue that an opt-out or a not-applicable rule links,
+    /// or null.
+    #[serde(default)]
+    pub(crate) link: Option<String>,
+    /// What declared an opted out or not applicable rule, or null.
+    #[serde(default)]
+    pub(crate) declared_by: Option<DeclaredBy>,
     /// The globs of the files the rule applies to, from the repository's
     /// root, such as `**/*.py`, or `None` when the report gives none, as
     /// Board's v3 does not.
@@ -237,6 +260,36 @@ pub enum RuleSource {
     Imposed,
     /// A rule of the repository's own.
     Repository,
+}
+
+/// What declared a rule opted out or not applicable, as trew's report names
+/// it. A value this build does not know reads as `unknown`.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+pub enum DeclaredBy {
+    /// An `[[opt_out]]` or `[[not_applicable]]` entry of the repository's
+    /// standards.toml.
+    #[serde(rename = "standards.toml")]
+    StandardsToml,
+    /// trew, because the map adopts no profile of the rule.
+    #[serde(rename = "profile")]
+    Profile,
+    /// A value this build does not know.
+    #[serde(other, rename = "unknown")]
+    Unknown,
+}
+
+impl RuleRow {
+    /// Whether the matrix draws the rule's row for this report: the report
+    /// measures or binds the rule, or standards.toml declares it. A rule
+    /// that is not reported, or does not apply because the map adopts none
+    /// of its profiles, draws no row of its own.
+    pub(crate) fn draws(&self) -> bool {
+        match self.result {
+            RuleResult::NotReported => false,
+            RuleResult::NotApplicable => self.declared_by != Some(DeclaredBy::Profile),
+            _ => true,
+        }
+    }
 }
 
 /// What a rule applies to. Board's schema allows `file` and `body`; the
@@ -478,7 +531,8 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
         message: format!("the report is not a JSON object: {error}"),
     })?;
     match head.kind.as_ref().and_then(serde_json::Value::as_str) {
-        Some(REPORT_TYPE) => body(bytes),
+        Some(REPORT_TYPE) => body(bytes).map(without_trews_results),
+        Some(TREW_REPORT_TYPE) => body(bytes),
         Some(kind) if OLDER_TYPES.contains(&kind) => Err(Unread::Older {
             found: kind.to_owned(),
             board_version: head
@@ -491,12 +545,26 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
         _ => Err(Unread::Invalid {
             field: Some("$type".to_owned()),
             message: format!(
-                "$type is {}, and compliance-site reads {REPORT_TYPE}",
+                "$type is {}, and compliance-site reads {REPORT_TYPE} and {TREW_REPORT_TYPE}",
                 head.kind
                     .map_or_else(|| "missing".to_owned(), |kind| kind.to_string())
             ),
         }),
     }
+}
+
+/// Returns a `rules/report/v3` report with each result that only trew's
+/// report writes read as unknown, because v3 does not list it.
+fn without_trews_results(mut report: Report) -> Report {
+    for rule in &mut report.rules {
+        if matches!(
+            rule.result,
+            RuleResult::NotReported | RuleResult::OptedOut | RuleResult::NotApplicable
+        ) {
+            rule.result = RuleResult::Unknown;
+        }
+    }
+    report
 }
 
 /// Reads the whole report from `bytes` as `T`, naming the path of a field

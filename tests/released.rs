@@ -24,7 +24,7 @@ use serde_json::Value;
 
 /// The published ids that have no frozen copy yet. A new format goes here
 /// until it is released.
-const UNFROZEN: &[&str] = &[];
+const UNFROZEN: &[&str] = &["compliance-site/compliance/v2"];
 
 /// The documents that crumbkit mounts in every tool under the tool's name.
 const CRUMBKIT_DOCUMENTS: &[&str] = &[
@@ -140,8 +140,11 @@ fn each_published_schema_matches_its_frozen_copy() {
 #[test]
 fn the_compliance_formats_are_released() {
     let published = published();
+    assert!(
+        published.contains_key("compliance-site/compliance/v2"),
+        "compliance-site/compliance/v2 is not published"
+    );
     for id in [
-        "compliance-site/compliance/v1",
         "compliance-site/config/v1",
         "compliance-site/fetch/v1",
         "compliance-site/fetched/v1",

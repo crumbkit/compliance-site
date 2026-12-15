@@ -486,7 +486,7 @@ fn a_build_over_the_fetched_reports_names_each_columns_runs_and_the_rules_branch
     assert_eq!(api["newest_run"]["uploaded"], false);
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v1.json",
+            "tests/golden/schemas/compliance-site-compliance-v2.json",
         ))
         .unwrap(),
     )

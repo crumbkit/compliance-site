@@ -207,6 +207,47 @@ export interface RulesView {
   readonly shown: readonly CountEntry[];
   readonly kinds: readonly CountEntry[];
   readonly note: string;
+  /** Every rule a repository opted out of, with its reason, so no opt-out hides a rule for good. */
+  readonly optedOut: {
+    readonly heading: string;
+    readonly caption: string;
+    readonly items: readonly OptedOutItem[];
+  };
+}
+
+/** One repository's opt-out of one rule, as the Rules page's Opted out list shows it. */
+export interface OptedOutItem {
+  readonly key: string;
+  readonly repository: string;
+  /** The rule's path, which the item opens on the repository's page. */
+  readonly id: string;
+  /** The rule's name for people. */
+  readonly name: string;
+  readonly reason: string | null;
+  /** The decision or issue the opt-out links, or null. */
+  readonly link: string | null;
+}
+
+/** Returns every opt-out of `document`, by rule name and then by repository. */
+function optedOutItems(document: ComplianceDocument): OptedOutItem[] {
+  return document.rows
+    .flatMap((row) =>
+      document.repositories.flatMap((column, index) => {
+        const cell = row.cells[index];
+        if (cell?.state !== "opted_out") return [];
+        return [
+          {
+            key: `${row.id} ${column.name}`,
+            repository: column.name,
+            id: row.id,
+            name: rowName(row, document.repositories),
+            reason: cell.reason,
+            link: cell.link,
+          },
+        ];
+      }),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name) || a.repository.localeCompare(b.repository));
 }
 
 const CHECKER_MEANINGS: Readonly<Record<(typeof CHECKERS)[number], string>> = {
@@ -370,6 +411,8 @@ function entry(document: ComplianceDocument, row: Row): RuleEntry {
   const withReport = document.repositories.filter(reaches).length;
   const failing = cells.find(({ cell }) => cell.state === "failing");
   const stale = cells.find(({ cell }) => cell.state === "stale");
+  // trew's not reported rule counts like stale.
+  const unreported = cells.find(({ cell }) => cell.state === "not_reported");
   const unsent = cells.find(({ column }) => superseded(column));
   const refused = cells.find(
     ({ cell }) =>
@@ -386,6 +429,9 @@ function entry(document: ComplianceDocument, row: Row): RuleEntry {
   } else if (stale !== undefined) {
     state = "stale";
     text = caption(row, stale.cell, stale.column);
+  } else if (unreported !== undefined) {
+    state = "stale";
+    text = `${unreported.column.name} does not report it`;
   } else if (unsent !== undefined && row.section !== "written") {
     state = "stale";
     text = `${unsent.column.name} sent no report`;
@@ -605,6 +651,15 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       entries.map((rule) => rule.kind),
       KIND_MEANINGS,
     ),
+    optedOut: (() => {
+      const items = optedOutItems(document);
+      return {
+        heading: `Opted out · ${items.length}`,
+        caption:
+          "Each rule a repository chose not to follow, with its reason. No count holds them.",
+        items,
+      };
+    })(),
     note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A written rule is stale when a report records no result for it or its review is out of date. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are otherwise stated: a report lists them and measures nothing.",
   };
 }

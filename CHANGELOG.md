@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- The build reads trew's own report type, `trew/compliance-report/v1`, as
+  well as `rules/report/v3`. A rule that a repository opted out of reads
+  "opted out", one that does not apply reads "n/a", and one that the
+  repository's report neither measures nor declares reads "not reported",
+  which counts like stale. The reason shows when the pointer rests on the
+  cell, when its link takes the focus, and in the rule's detail on the
+  repository's page. Opted out and n/a are in no count but their own
+  muted tile, and the Rules page lists every opt-out with its reason. On a
+  page of trew's reports a dash means the repository does not use the
+  standard. A rule that only a `not_reported` result or the map's profiles
+  name draws no row, and each repository's page lists those rules. A not
+  reported rule leaves its group's state as the group's other rules make
+  it, as trew's own report does, and the rule still reads stale on its own
+  control. A phone's summary of a repository names its not reported rules,
+  such as "2 not reported", and the trial roll-up's caption counts trial
+  members that are not reported, opted out or n/a. A group whose members
+  reach a repository only as not reported, opted out or n/a rules reads
+  "not reached" there, as trew's `not_reached`, on the Groups page and in
+  the trial roll-up.
+- The document's type is now `compliance-site/compliance/v2`, because
+  cells, columns and counts gained fields. A page reads only v2.
 - A fetch that was killed, or that ran beside another fetch, no longer
   loses a repository's last good report. A fetch now holds a lock on
   `<reports>/.fetch.lock`, and a second fetch of the same directory fails

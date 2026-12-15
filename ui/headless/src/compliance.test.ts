@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
+import type { ComplianceDocument } from "./document.ts";
 import { matrixHeading, suiteName } from "./matrix.ts";
 import {
   branchRun,
@@ -175,6 +176,20 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       ["owner/ci", "3 failing · report 1 h", "failing"],
       ["owner/gone", "no report", "no report"],
     ]);
+  });
+
+  it("names the not-reported rules in a phone's summary without making the repository stale", () => {
+    const document = fixtureDocument();
+    const quiet: ComplianceDocument = {
+      ...document,
+      repositories: document.repositories.map((column, at) =>
+        at === 0
+          ? { ...column, counts: { ...column.counts, failing: 0, stale: 0, not_reported: 2 } }
+          : column,
+      ),
+    };
+    const summary = complianceView(quiet, every).repositories[0];
+    expect([summary?.summary, summary?.word]).toEqual(["2 not reported · report 1 h", "current"]);
   });
 });
 

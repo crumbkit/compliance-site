@@ -244,7 +244,7 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@f3435929b82df95bbbc3467bd069418c45bd3862 # trew PR 26, before v0.5.0
     with:
       gate: true
 
@@ -412,6 +412,6 @@ jobs:
       && github.ref == 'refs/heads/main'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@f3435929b82df95bbbc3467bd069418c45bd3862 # trew PR 26, before v0.5.0
     with:
       results-artifact: ${{ needs.results.result == 'success' && 'compliance-results' || '' }}
