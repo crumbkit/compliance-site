@@ -3,8 +3,9 @@
 // control's state in a repository is its cell's, except that a repository
 // that overrides or lacks it drifts; a group's is its worst control's,
 // leaving out a rule a repository does not report, which reads stale on its
-// control alone. A
-// control in trial is listed and marked, and takes no part in its group's
+// control alone. A group whose counted controls reach a repository only as
+// rules it does not report, opts out of or declares n/a reads "not reached"
+// there, as trew's report reads it. A control in trial is listed and marked, and takes no part in its group's
 // state, roll-up, drift or the headline, so a group whose every control is
 // in trial reads "trial only". The expanded group and the marked control
 // live in the page address.
@@ -33,7 +34,10 @@ export const groupsAddress = defineAddress({ group: id(), rule: id() });
 /** The values the groups page's address holds. */
 export type GroupsAddress = ReturnType<typeof groupsAddress.parse>;
 
-/** What a control reads in one repository, worst first: failing, then drifts, then stale, then no report. */
+/**
+ * What a control reads in one repository, worst first: failing, then
+ * drifts, then stale, then no report. Only a group reads not reached.
+ */
 export type ControlState =
   | "failing"
   | "drifts"
@@ -41,7 +45,8 @@ export type ControlState =
   | "no_report"
   | "not_readable"
   | "current"
-  | "written";
+  | "written"
+  | "not_reached";
 
 /** The control states, worst first. */
 const CONTROL_STATES: readonly ControlState[] = [
@@ -52,6 +57,7 @@ const CONTROL_STATES: readonly ControlState[] = [
   "not_readable",
   "current",
   "written",
+  "not_reached",
 ];
 
 /** Returns a control state's word on its chip. */
@@ -71,6 +77,8 @@ function controlWord(state: ControlState): string {
       return "current";
     case "written":
       return "written";
+    case "not_reached":
+      return "not reached";
   }
 }
 
@@ -128,6 +136,21 @@ function statesOf(document: ComplianceDocument, row: Row): (ControlState | null)
 function groupStatesOf(document: ComplianceDocument, row: Row): (ControlState | null)[] {
   return statesOf(document, row).map((state, index) =>
     state === "stale" && row.cells[index]?.state === "not_reported" ? null : state,
+  );
+}
+
+/** The states of a control a repository uses but does not measure. */
+const UNMEASURED: readonly string[] = ["not_reported", "opted_out", "not_applicable"];
+
+/**
+ * Whether a group reaches a repository with none of its counted controls
+ * measured there: a counted control's cell is not reported, opted out or
+ * n/a, or the build read the group not reached from rules no row holds.
+ */
+function notReached(group: Group, counted: readonly Row[], index: number): boolean {
+  return (
+    group.cells[index]?.state === "not_reached" ||
+    counted.some((row) => UNMEASURED.includes(row.cells[index]?.state ?? "absent"))
   );
 }
 
@@ -193,16 +216,16 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
     });
     const memberStates = members.map((row) => statesOf(document, row));
     // The group rolls up over its counted controls alone.
-    const countedStates = members
-      .filter((row) => !inTrial(row))
-      .map((row) => groupStatesOf(document, row));
-    const repositoryStates = document.repositories.flatMap((_, index) => {
+    const countedRows = members.filter((row) => !inTrial(row));
+    const countedStates = countedRows.map((row) => groupStatesOf(document, row));
+    const repositoryStates = document.repositories.flatMap((_, index): ControlState[] => {
       const states = countedStates.flatMap((states) => {
         const state = states[index];
         return state === null || state === undefined ? [] : [state];
       });
       const worst = rollUp(states, CONTROL_STATES);
-      return worst === undefined ? [] : [worst];
+      if (worst !== undefined) return [worst];
+      return notReached(group, countedRows, index) ? ["not_reached"] : [];
     });
     const drifting = document.repositories.filter((_, index) =>
       countedStates.some((states) => states[index] === "drifts"),

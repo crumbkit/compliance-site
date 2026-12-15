@@ -10,7 +10,13 @@ import { groupsAddress, groupsView } from "./groups.ts";
 import { columnHeads, matrixRows } from "./matrix.ts";
 import { repositoryAddress, repositoryView } from "./repository.ts";
 import { rulesAddress, rulesView } from "./rules.ts";
-import { fixtureDocument, withColumn, withDeclaredRule, withTrewReports } from "./testDocuments.ts";
+import {
+  type Declared,
+  fixtureDocument,
+  withColumn,
+  withDeclaredRule,
+  withTrewReports,
+} from "./testDocuments.ts";
 import { cellWord, phraseText, spokenState } from "./words.ts";
 
 const every = complianceAddress.parse("");
@@ -374,5 +380,95 @@ describe("the groups page with trew's reports", () => {
     const member = rust?.members.find((each) => each.id === DUR_1);
     expect([member?.word, rust?.state, rust?.word]).toEqual(["stale", "current", "current"]);
     expect(rust?.rollUp).not.toContain("stale");
+  });
+});
+
+describe("a group whose counted members reach a repository but none is measured there", () => {
+  /** The three repositories trew's reports read, each saying `result` of a rule. */
+  const inEach = (result: Declared["result"]) =>
+    Object.fromEntries(
+      ["owner/app", "owner/api", "owner/ci"].map((name) => [name, { result }] as const),
+    );
+
+  /** Returns the Rust group of `document`, with its members set to `members`. */
+  function rustGroup(document: ComplianceDocument, members: readonly string[]) {
+    const changed = {
+      ...document,
+      groups: document.groups.map((group) =>
+        group.title === "Rust" ? { ...group, members: [...members] } : group,
+      ),
+    };
+    const rust = groupsView(changed, groupsAddress.parse("")).groups.find(
+      (group) => group.title === "Rust",
+    );
+    return [rust?.state, rust?.word, rust?.rollUp, rust?.spoken];
+  }
+
+  const notReached = [
+    "not_reached",
+    "not reached",
+    "3 not reached",
+    "Rust, 1 control: not reached, 3 not reached",
+  ];
+
+  it.each([
+    ["not reported", "not_reported"],
+    ["opted out", "opted_out"],
+    ["n/a", "not_applicable"],
+  ] as const)("reads not reached when its only member is %s in each repository", (_, result) => {
+    expect(rustGroup(withDeclaredRule(DUR_1, inEach(result)), [DUR_1])).toEqual(notReached);
+  });
+
+  it("reads not reached when its members are a mix of not reported, opted out and n/a", () => {
+    const one = withDeclaredRule(DUR_1, inEach("not_reported"));
+    const two = withDeclaredRule(SVC_1, inEach("opted_out"), one);
+    const three = withDeclaredRule(BASE_21, inEach("not_applicable"), two);
+    expect(rustGroup(three, [DUR_1, SVC_1, BASE_21])).toEqual([
+      "not_reached",
+      "not reached",
+      "3 not reached",
+      "Rust, 3 controls: not reached, 3 not reached",
+    ]);
+  });
+
+  it("reads not reached where the document's cell says so, for rules no report measures", () => {
+    // A rule that every report calls not reported draws no row, so the
+    // group has no member the page can read; the build's cell says the
+    // repositories use it.
+    const document = withTrewReports();
+    const hidden: ComplianceDocument = {
+      ...document,
+      groups: document.groups.map((group) =>
+        group.title !== "Rust"
+          ? group
+          : {
+              ...group,
+              cells: group.cells.map((cell) =>
+                cell.repository === "owner/gone"
+                  ? { ...cell, state: "absent" as const }
+                  : { ...cell, state: "not_reached" as const },
+              ),
+            },
+      ),
+    };
+    expect(rustGroup(hidden, [])).toEqual([
+      "not_reached",
+      "not reached",
+      "3 not reached",
+      "Rust, 0 controls: not reached, 3 not reached",
+    ]);
+  });
+
+  it("keeps a group current where one repository measures a member and the others reach it unmeasured", () => {
+    const declared = withDeclaredRule(DUR_1, {
+      ...inEach("opted_out"),
+      "owner/app": { result: "within" },
+    });
+    expect(rustGroup(declared, [DUR_1])).toEqual([
+      "current",
+      "current",
+      "1 current · 2 not reached",
+      "Rust, 1 control: current, 1 current · 2 not reached",
+    ]);
   });
 });

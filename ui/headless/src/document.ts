@@ -88,6 +88,9 @@ export type Group = z.infer<typeof GroupSchema>;
 /** One group's roll-up in one repository. */
 export type GroupCell = z.infer<typeof GroupCellSchema>;
 
+/** What one group reads in one repository, as the build spells it. */
+export type GroupState = GroupCell["state"];
+
 /** One matrix row that stands for several rules, as the config's `[matrix]` asks. */
 export type JoinedRow = z.infer<typeof JoinedRowSchema>;
 

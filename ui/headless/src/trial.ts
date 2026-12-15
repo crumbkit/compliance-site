@@ -210,8 +210,12 @@ function rollUpCell(group: Group, cell: GroupCell, readable: boolean): RollUpCel
   const trial = cell.trial_counts ?? null;
   const reached = trial === null ? 0 : reaching(trial);
   if (cell.state !== "absent") {
-    // A column with no report to read says so, as the matrix does.
-    const word = readable ? cellWord(cell.state, null) : "no report";
+    // A column with no report to read says so, as the matrix does. A group
+    // whose counted members reach the repository unmeasured is not
+    // reached, as trew's report reads it, never the dash of a repository
+    // that does not use the standard.
+    let word = "no report";
+    if (readable) word = cell.state === "not_reached" ? "not reached" : cellWord(cell.state, null);
     const caption = reached > 0 ? `+${reached} trial` : null;
     return {
       repository: cell.repository,

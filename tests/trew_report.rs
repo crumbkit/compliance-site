@@ -248,7 +248,33 @@ fn the_counts_hold_the_declared_rules_and_not_the_hidden_one() {
     assert_eq!(document["counts"]["not_reported"], 0);
     let effects = entry(&document["groups"], "id", "/rules/groups/effects");
     assert_eq!(effects["cells"][0]["counts"]["opted_out"], 1);
-    assert_eq!(effects["cells"][0]["state"], "opted_out");
+}
+
+#[test]
+fn the_groups_trew_reads_not_reached_read_not_reached_and_no_other_does() {
+    // A group of only opted-out, not-applicable or not-reported rules is
+    // not reached in both, and never the dash of a repository that does
+    // not use the standard. compliance-site judges a suite's run itself,
+    // so a group with a suite can read otherwise than trew's.
+    let document = built();
+    let report: Value =
+        serde_json::from_slice(&std::fs::read(here("tests/fixtures/trew/report.json")).unwrap())
+            .unwrap();
+    let not_reached = |groups: &Value, state: fn(&Value) -> &Value| -> Vec<String> {
+        groups
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|group| state(group) == "not_reached")
+            .map(|group| group["id"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let mut ours = not_reached(&document["groups"], |group| &group["cells"][0]["state"]);
+    let mut trews = not_reached(&report["groups"], |group| &group["state"]);
+    ours.sort();
+    trews.sort();
+    assert_eq!(ours, ["/rules/groups/effects", "/rules/groups/interface"]);
+    assert_eq!(ours, trews);
 }
 
 /// scripts/check-trew-report.sh, a POSIX shell script that CI runs on Linux,

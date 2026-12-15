@@ -212,6 +212,9 @@ export const ResultCountsSchema = z.object({
   zero: z.number().int().nonnegative(),
 });
 
+/** What one group reads in one repository, worst first. */
+export const GroupStateSchema = z.enum(["failing", "stale", "not_readable", "current", "written", "not_reached", "absent"]);
+
 /** How many of a group's member suites had each outcome in their newest
  * qualifying run, as a report counts them. A group cell copies it as it is. */
 export const SuiteCountsSchema = z.object({
@@ -224,7 +227,7 @@ export const SuiteCountsSchema = z.object({
 export const GroupCellSchema = z.object({
   counts: ResultCountsSchema.nullable(),
   repository: z.string(),
-  state: CellStateSchema,
+  state: GroupStateSchema,
   suites: SuiteCountsSchema.nullable(),
   trial_counts: StateCountsSchema.nullable().optional(),
 });

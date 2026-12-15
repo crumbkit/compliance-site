@@ -5,6 +5,7 @@
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
+use super::GroupState;
 use super::config::{Config, ConfigProblem};
 use super::document::{
     self, Cell, ComplianceDocument, Inputs, NO_REPORT, Read, ReportState, Row, Section,
@@ -713,7 +714,7 @@ fn a_rule_in_two_groups_counts_in_both_roll_ups() {
         .iter()
         .find(|cell| cell.repository == "owner/api")
         .unwrap();
-    assert_eq!(api.state, CellState::Failing);
+    assert_eq!(api.state, GroupState::Failing);
     assert_eq!(
         api.counts.as_ref().unwrap().over,
         1,
@@ -732,8 +733,8 @@ fn a_stale_member_makes_its_group_stale() {
         );
         group(&document, "/rules/groups/rust").cells[2].state
     };
-    assert_eq!(rust_state(0), CellState::Current);
-    assert_eq!(rust_state(8), CellState::Stale);
+    assert_eq!(rust_state(0), GroupState::Current);
+    assert_eq!(rust_state(8), GroupState::Stale);
 }
 
 #[test]
@@ -747,7 +748,7 @@ fn the_repositorys_own_copy_of_an_imposed_rule_leaves_its_groups_roll_up_as_it_i
         .iter()
         .find(|cell| cell.repository == "owner/app")
         .unwrap();
-    assert_eq!(app.state, CellState::Current);
+    assert_eq!(app.state, GroupState::Current);
 }
 
 #[test]

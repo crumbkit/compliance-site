@@ -236,6 +236,37 @@ describe("the roll-up of the groups that hold a trial member", () => {
       ["state", "current", "+3 trial"],
     ]);
   });
+
+  it("reads not reached, never a dash, where the counted members reach a repository unmeasured", () => {
+    const document = withTrial([
+      "/rules/payments/v1-signer",
+      "/rules/payments/v1-signer-owed",
+      "/rules/rust/server",
+    ]);
+    const changed: ComplianceDocument = {
+      ...document,
+      groups: document.groups.map((group) =>
+        group.id !== "/rules/groups/server"
+          ? group
+          : {
+              ...group,
+              cells: group.cells.map((cell, at) =>
+                at === 0 ? { ...cell, state: "not_reached" as const } : cell,
+              ),
+            },
+      ),
+    };
+    const server = complianceView(changed, every).rollUp?.groups.find(
+      (group) => group.id === "/rules/groups/server",
+    );
+    expect(server?.cells[0]).toEqual({
+      repository: "owner/app",
+      kind: "state",
+      word: "not reached",
+      caption: "+3 trial",
+      spoken: "owner/app, Server: not reached, +3 trial",
+    });
+  });
 });
 
 describe("complianceView of a document with no trial row (artboard 61)", () => {

@@ -6,6 +6,7 @@
 use serde_json::{Value, json};
 
 use super::{API, APP, CI, at_days, at_hours, built, cell, fixtures, missing, read, row, value};
+use crate::compliance::GroupState;
 use crate::compliance::document::{ComplianceDocument, Section};
 use crate::compliance::report::{DeclaredBy, RuleResult, RuleSource};
 use crate::compliance::state::{self, CellState};
@@ -438,5 +439,129 @@ fn a_not_reported_rule_leaves_its_groups_roll_up_as_its_other_members_make_it() 
             .any(|member| member == "/rules/rust/durable")
     );
     assert_eq!(rust.cells[2].repository, "owner/ci");
-    assert_eq!(rust.cells[2].state, CellState::Current);
+    assert_eq!(rust.cells[2].state, GroupState::Current);
+}
+
+/// The rule `id` with `result`, in the group /rules/groups/declared alone,
+/// with the reason and declaration trew gives that result.
+fn declared_only(id: &str, result: &str) -> Value {
+    let (reason, by) = match result {
+        "opted_out" => (
+            Some("The history is an append-only file."),
+            json!("standards.toml"),
+        ),
+        "not_applicable" => (Some("The map adopts no such profile."), json!("profile")),
+        _ => (None, Value::Null),
+    };
+    let mut rule = rule(id, result, reason, None, by);
+    rule["groups"] = json!(["/rules/groups/declared"]);
+    rule
+}
+
+/// trew's report of owner/app with `rules`, and the group
+/// /rules/groups/declared that counts them, as trew writes it.
+fn with_declared_group(rules: Vec<Value>) -> Value {
+    let mut report = trew(APP, rules.clone());
+    let mut group = report["groups"][0].clone();
+    for count in group["counts"].as_object_mut().unwrap().values_mut() {
+        *count = json!(0);
+    }
+    for rule in &rules {
+        let result = rule["result"].as_str().unwrap();
+        group["counts"][result] = json!(group["counts"][result].as_u64().unwrap() + 1);
+    }
+    group["id"] = json!("/rules/groups/declared");
+    group["title"] = json!("Declared");
+    report["groups"].as_array_mut().unwrap().push(group);
+    report
+}
+
+/// What the group /rules/groups/declared reads in each repository, as the
+/// document spells it.
+fn declared_group_words(document: &ComplianceDocument) -> Vec<(String, Value)> {
+    super::group(document, "/rules/groups/declared")
+        .cells
+        .iter()
+        .map(|cell| {
+            let json = serde_json::to_value(cell).unwrap();
+            (cell.repository.clone(), json["state"].clone())
+        })
+        .collect()
+}
+
+#[test]
+fn a_group_whose_members_reach_a_repository_unmeasured_reads_not_reached_there() {
+    // trew reads a group whose members are all not reported, opted out or
+    // not applicable `not_reached`: the repository uses the standard, so
+    // the group is neither current nor a dash. owner/api's report holds
+    // /rules/rust/one as a written rule, so the row is drawn and the group
+    // reads written there.
+    let one = |result: &str| declared_only("/rules/rust/one", result);
+    let cases: [(&str, Vec<Value>); 4] = [
+        ("not reported", vec![one("not_reported")]),
+        ("opted out", vec![one("opted_out")]),
+        ("not applicable", vec![one("not_applicable")]),
+        (
+            "a mix",
+            vec![
+                one("not_reported"),
+                declared_only("/rules/rust/two", "opted_out"),
+                declared_only("/rules/rust/three", "not_applicable"),
+            ],
+        ),
+    ];
+    let read: Vec<(&str, Value, Value)> = cases
+        .into_iter()
+        .map(|(case, rules)| {
+            let api = trew(API, vec![one("written")]);
+            let words = declared_group_words(&two(&with_declared_group(rules), &api));
+            (case, words[0].1.clone(), words[1].1.clone())
+        })
+        .collect();
+    let expected: Vec<(&str, Value, Value)> =
+        ["not reported", "opted out", "not applicable", "a mix"]
+            .into_iter()
+            .map(|case| (case, json!("not_reached"), json!("written")))
+            .collect();
+    assert_eq!(read, expected);
+}
+
+#[test]
+fn a_group_whose_rules_no_report_measures_reads_not_reached_where_its_report_counts_them() {
+    // A rule that every report calls not reported draws no row, so the
+    // group has no member; its report's counts still say the repository
+    // uses it. owner/api's report holds no such group.
+    let document = two(
+        &with_declared_group(vec![declared_only("/rules/rust/one", "not_reported")]),
+        &value(API),
+    );
+    assert!(
+        super::group(&document, "/rules/groups/declared")
+            .members
+            .is_empty()
+    );
+    assert_eq!(
+        declared_group_words(&document)[..2],
+        [
+            ("owner/app".to_owned(), json!("not_reached")),
+            ("owner/api".to_owned(), json!("absent")),
+        ]
+    );
+}
+
+#[test]
+fn a_measured_member_decides_a_group_beside_unmeasured_ones() {
+    // A written member beside an opted-out one keeps the group written, as
+    // trew keeps such a group passing.
+    let document = two(
+        &with_declared_group(vec![
+            declared_only("/rules/rust/one", "opted_out"),
+            declared_only("/rules/rust/two", "written"),
+        ]),
+        &value(API),
+    );
+    assert_eq!(
+        declared_group_words(&document)[0],
+        ("owner/app".to_owned(), json!("written"))
+    );
 }

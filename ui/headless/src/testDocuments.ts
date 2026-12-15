@@ -7,6 +7,7 @@ import {
   CELL_STATES_WORST_FIRST,
   type CellState,
   type ComplianceDocument,
+  type GroupState,
   parseDocument,
   type RepositoryColumn,
   type Row,
@@ -58,6 +59,9 @@ function recount(document: ComplianceDocument): ComplianceDocument {
   return { ...rest, ...trialCounts, counts: total, reports, repositories };
 }
 
+/** The group states a measured member gives, worst first. */
+const MEASURED: readonly GroupState[] = ["failing", "stale", "not_readable", "current", "written"];
+
 /**
  * Returns `document`, the fixture by default, with each imposed rule in
  * `rules` in trial, recounted as the build counts it: its cells leave every
@@ -84,10 +88,19 @@ export function withTrial(
         const counted = members
           .filter((row) => row.trial !== true)
           .map((row) => row.cells[index]?.state ?? "absent");
-        const ranks = counted.map((state) => CELL_STATES_WORST_FIRST.indexOf(state));
-        const state =
-          CELL_STATES_WORST_FIRST[Math.min(CELL_STATES_WORST_FIRST.length - 1, ...ranks)] ??
-          "absent";
+        // As src/compliance/groups.rs rolls a group up: the worst measured
+        // member, else not reached when a member reaches the repository
+        // unmeasured, else absent.
+        const ranks = counted.flatMap((state) => {
+          const rank = MEASURED.findIndex((each) => each === state);
+          return rank === -1 ? [] : [rank];
+        });
+        const unmeasured = counted.some(
+          (state) =>
+            state === "not_reported" || state === "opted_out" || state === "not_applicable",
+        );
+        let state: GroupState = unmeasured ? "not_reached" : "absent";
+        if (ranks.length > 0) state = MEASURED[Math.min(...ranks)] ?? state;
         const trial: Record<CellState, number> = {
           failing: 0,
           stale: 0,

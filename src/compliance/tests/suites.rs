@@ -10,9 +10,9 @@ use super::super::document::{self, Read, Section};
 use super::super::joined;
 use super::super::report::SuiteCounts;
 use super::{API, APP, CONFIG, at_hours, group, missing, read, row, value};
-use crate::compliance::ComplianceDocument;
 use crate::compliance::report::Report;
 use crate::compliance::state::CellState;
+use crate::compliance::{ComplianceDocument, GroupState};
 
 /// A group of the two fixture suites.
 const AUDITS: &str = "/rules/groups/audits";
@@ -78,12 +78,12 @@ fn a_group_whose_suite_failed_rolls_up_failing_and_one_whose_suite_passed_reads_
     let audits = group(&document, AUDITS);
     assert_eq!(
         audits.cells[0].state,
-        CellState::Current,
+        GroupState::Current,
         "owner/app passed"
     );
     assert_eq!(
         audits.cells[1].state,
-        CellState::Failing,
+        GroupState::Failing,
         "owner/api failed"
     );
 }
@@ -93,7 +93,7 @@ fn a_group_whose_suite_has_no_run_rolls_up_stale() {
     let [mut app, api] = audited();
     app["suites"][0]["run"] = Value::Null;
     let document = document_of("", &[app, api]);
-    assert_eq!(group(&document, AUDITS).cells[0].state, CellState::Stale);
+    assert_eq!(group(&document, AUDITS).cells[0].state, GroupState::Stale);
 }
 
 #[test]

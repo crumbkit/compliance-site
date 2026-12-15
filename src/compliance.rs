@@ -50,7 +50,7 @@ pub use self::document::{
 pub use self::drift::Drift;
 pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
-pub use self::groups::{Group, GroupCell};
+pub use self::groups::{Group, GroupCell, GroupState};
 pub use self::joined::{JoinedBy, JoinedCell, JoinedRow};
 pub use self::report::{
     BrokenLink, Differs, FailedCase, FileOver, Finding, Lack, LevelOver, MeasureValue, Omitted,

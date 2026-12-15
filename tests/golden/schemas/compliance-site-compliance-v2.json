@@ -1274,8 +1274,8 @@
           "type": "string"
         },
         "state": {
-          "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial and the rules the repository does not\nreport, or `absent` when no other member reaches it.",
-          "$ref": "#/$defs/CellState"
+          "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial and the rules the repository does not\nreport, opts out of or declares not applicable; `not_reached` when\nonly such rules reach it, and `absent` when no member does or only\nmembers in trial do.",
+          "$ref": "#/$defs/GroupState"
         },
         "suites": {
           "description": "How many of the group's member suites passed, failed and had no run,\nas the repository's report counted them; null when the report holds\nno such group.",
@@ -1305,6 +1305,46 @@
         "state",
         "counts",
         "suites"
+      ]
+    },
+    "GroupState": {
+      "description": "What one group reads in one repository, worst first.",
+      "oneOf": [
+        {
+          "description": "A member is failing.",
+          "type": "string",
+          "const": "failing"
+        },
+        {
+          "description": "A member is stale.",
+          "type": "string",
+          "const": "stale"
+        },
+        {
+          "description": "A member cannot be judged.",
+          "type": "string",
+          "const": "not_readable"
+        },
+        {
+          "description": "The measured members are current.",
+          "type": "string",
+          "const": "current"
+        },
+        {
+          "description": "The members that reach the repository are written rules.",
+          "type": "string",
+          "const": "written"
+        },
+        {
+          "description": "The members reach the repository, and none is measured there: each\nis not reported, opted out or not applicable.",
+          "type": "string",
+          "const": "not_reached"
+        },
+        {
+          "description": "No member reaches the repository, or only members in trial do.",
+          "type": "string",
+          "const": "absent"
+        }
       ]
     },
     "ImposedSet": {
