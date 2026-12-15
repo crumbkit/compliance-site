@@ -31,8 +31,8 @@ pub use self::board::{
     BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,
     BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
 };
+pub(crate) use self::gh::{ArtifactName, BranchName, GhQuery, WorkflowName, gh, run_gh};
 pub use self::gh::{GH_DOWNLOAD_LIMIT, GH_TIME_LIMIT, RUNS_LISTED};
-pub(crate) use self::gh::{GhQuery, branch_name, gh, plain_name, run_gh};
 /// The most bytes of standard output that a query keeps. A tool's whole
 /// description is far smaller, so a larger output is not a description.
 pub const STDOUT_LIMIT: usize = 16 * 1024 * 1024;

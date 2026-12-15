@@ -50,10 +50,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
-use super::config::{Repository, RepositoryName, Source, SourceKind};
+use super::config::{Repository, RepositoryName, Source};
 use super::{BoardAccess, ComplianceError, ConfigSource};
 use crate::commit::Commit;
-use crate::spawn::{Exit, GhQuery, Program, SpawnError, Stdout, branch_name, plain_name, run_gh};
+use crate::spawn::{
+    ArtifactName, BranchName, Exit, GhQuery, Program, SpawnError, Stdout, WorkflowName, run_gh,
+};
 
 /// The code of a fetch that cannot start gh.
 pub const NO_GH: Code = Code::from_spelling("compliance-site::compliance::no_gh");
@@ -70,10 +72,6 @@ pub const URL_SOURCE_UNSUPPORTED: Code =
 
 /// The code of a repository for which the config names no source.
 pub const NO_SOURCE: Code = Code::from_spelling("compliance-site::compliance::no_source");
-
-/// The code of a source that lacks a key its kind needs, or holds a name
-/// the fetch will not pass to gh.
-pub const SOURCE_INVALID: Code = Code::from_spelling("compliance-site::compliance::source_invalid");
 
 /// The code of a `path` source whose file cannot be read.
 pub const SOURCE_MISSING: Code = Code::from_spelling("compliance-site::compliance::source_missing");
@@ -253,12 +251,10 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     let loaded = super::read_config(&request.config, &request.board)?;
     let config = loaded.config;
     let base = loaded.base;
-    let needs_gh = config.repositories.iter().any(|repository| {
-        repository
-            .source
-            .as_ref()
-            .is_some_and(|source| source.kind == SourceKind::GithubArtifact)
-    });
+    let needs_gh = config
+        .repositories
+        .iter()
+        .any(|repository| matches!(repository.source, Some(Source::GithubArtifact { .. })));
     let gh = if needs_gh {
         Some(started_gh(request.gh.as_ref())?)
     } else {
@@ -438,16 +434,25 @@ fn fetch_one(
         )
     })?;
     let place = Place::new(reports, &repository.name);
-    match source.kind {
-        SourceKind::Url => Err(Failed::new(
+    match source {
+        Source::Url => Err(Failed::new(
             URL_SOURCE_UNSUPPORTED,
             "the fetch reads a github-artifact or a path source, and not a url yet",
         )),
-        SourceKind::Path => copy(&place, &repository.name, source, base),
-        SourceKind::GithubArtifact => {
+        Source::Path { path } => copy(&place, &repository.name, path, base),
+        Source::GithubArtifact {
+            workflow,
+            artifact,
+            branch,
+        } => {
             let gh = gh.ok_or_else(|| Failed::new(GH_FAILED, "gh is not started"))?;
-            let github = GithubSource::of(source)?;
-            from_github(gh, &place, &repository.name, &github, fetched_at)
+            from_github(
+                gh,
+                &place,
+                &repository.name,
+                (workflow, artifact, branch),
+                fetched_at,
+            )
         }
     }
 }
@@ -488,13 +493,9 @@ fn write_failed(path: &Path, error: &std::io::Error) -> Failed {
 fn copy(
     place: &Place,
     name: &RepositoryName,
-    source: &Source,
+    path: &Path,
     base: &Path,
 ) -> Result<FetchRow, Failed> {
-    let path = source
-        .path
-        .as_deref()
-        .ok_or_else(|| Failed::new(SOURCE_INVALID, "a path source names no path"))?;
     let from = base.join(path);
     let bytes = read_limited(&from)
         .map_err(|error| Failed::new(SOURCE_MISSING, format!("{}: {error}", from.display())))?;
@@ -510,53 +511,6 @@ fn copy(
         code: None,
         message: None,
     })
-}
-
-/// A `github-artifact` source whose names the fetch passes to gh.
-struct GithubSource<'a> {
-    workflow: &'a str,
-    artifact: &'a str,
-    branch: &'a str,
-}
-
-impl<'a> GithubSource<'a> {
-    /// Returns the source's workflow, artifact and branch.
-    fn of(source: &'a Source) -> Result<Self, Failed> {
-        let need = |value: Option<&'a String>, key: &str| {
-            value.map(String::as_str).ok_or_else(|| {
-                Failed::new(
-                    SOURCE_INVALID,
-                    format!("a github-artifact source names no {key}"),
-                )
-            })
-        };
-        let workflow = need(source.workflow.as_ref(), "workflow")?;
-        let artifact = need(source.artifact.as_ref(), "artifact")?;
-        let branch = need(source.branch.as_ref(), "branch")?;
-        for (key, value) in [("workflow", workflow), ("artifact", artifact)] {
-            if !plain_name(value) {
-                return Err(Failed::new(
-                    SOURCE_INVALID,
-                    format!(
-                        "the {key} {value} is not a name of letters, digits, dots, dashes and underscores"
-                    ),
-                ));
-            }
-        }
-        if !branch_name(branch) {
-            return Err(Failed::new(
-                SOURCE_INVALID,
-                format!(
-                    "the branch {branch:?} starts with a dash or holds a space or a control character"
-                ),
-            ));
-        }
-        Ok(Self {
-            workflow,
-            artifact,
-            branch,
-        })
-    }
 }
 
 /// One run as GitHub's list of a workflow's runs gives it. Every other
@@ -583,12 +537,12 @@ struct HeadRepository {
 impl RunJson {
     /// Whether the run checked out `repository`'s own code for an event
     /// other than a pull request, so its report is the repository's.
-    fn own(&self, repository: &str) -> bool {
+    fn own(&self, repository: &RepositoryName) -> bool {
         !PULL_REQUEST_EVENTS.contains(&self.event.as_str())
             && self
                 .head_repository
                 .as_ref()
-                .is_some_and(|head| head.full_name.eq_ignore_ascii_case(repository))
+                .is_some_and(|head| repository.matches(&head.full_name))
     }
 }
 
@@ -625,7 +579,7 @@ struct ReportRepository {
 
 /// Runs `query` and returns what it printed, or the row's failure with
 /// gh's last line of standard error.
-fn ask(gh: &Program, query: &GhQuery) -> Result<Vec<u8>, Failed> {
+fn ask(gh: &Program, query: &GhQuery<'_>) -> Result<Vec<u8>, Failed> {
     let words = query
         .words()
         .iter()
@@ -682,29 +636,29 @@ fn last_line(stderr: &[u8]) -> String {
     line.chars().take(MESSAGE_LIMIT).collect()
 }
 
-/// Fetches one repository's report from its GitHub runs.
+/// Fetches one repository's report from the runs of `workflow` on
+/// `branch` that hold `artifact`.
 fn from_github(
     gh: &Program,
     place: &Place,
     name: &RepositoryName,
-    source: &GithubSource<'_>,
+    (workflow, artifact, branch): (&WorkflowName, &ArtifactName, &BranchName),
     fetched_at: &str,
 ) -> Result<FetchRow, Failed> {
-    let repository = name.to_string();
     let runs: RunsJson = parsed(
         &ask(
             gh,
             &GhQuery::Runs {
-                repository: repository.clone(),
-                workflow: source.workflow.to_owned(),
-                branch: source.branch.to_owned(),
+                repository: name,
+                workflow,
+                branch,
             },
         )?,
         "a list of runs",
     )?;
     let mut newest: Option<FetchedRun> = None;
     let mut report: Option<FetchedRun> = None;
-    for run in runs.workflow_runs.iter().filter(|run| run.own(&repository)) {
+    for run in runs.workflow_runs.iter().filter(|run| run.own(name)) {
         if !run.html_url.starts_with(RUN_URL_PREFIX) {
             return Err(Failed::new(
                 GH_FAILED,
@@ -718,9 +672,9 @@ fn from_github(
             &ask(
                 gh,
                 &GhQuery::Artifacts {
-                    repository: repository.clone(),
+                    repository: name,
                     run_id: run.id,
-                    artifact: source.artifact.to_owned(),
+                    artifact,
                 },
             )?,
             "a list of artifacts",
@@ -728,7 +682,7 @@ fn from_github(
         let uploaded = artifacts
             .artifacts
             .iter()
-            .any(|artifact| artifact.name == source.artifact && !artifact.expired);
+            .any(|listed| listed.name == artifact.as_str() && !listed.expired);
         let fetched = FetchedRun {
             run_id: run.id,
             run_number: run.run_number,
@@ -736,7 +690,7 @@ fn from_github(
             branch: run
                 .head_branch
                 .clone()
-                .unwrap_or_else(|| source.branch.to_owned()),
+                .unwrap_or_else(|| branch.as_str().to_owned()),
             started_at: run
                 .run_started_at
                 .clone()
@@ -755,27 +709,24 @@ fn from_github(
     place.create()?;
     let mut record = FetchRecord {
         schema: record::SCHEMA.to_owned(),
-        repository,
+        repository: name.to_string(),
         fetched_at: fetched_at.to_owned(),
-        workflow: source.workflow.to_owned(),
-        branch: source.branch.to_owned(),
-        artifact: source.artifact.to_owned(),
+        workflow: workflow.as_str().to_owned(),
+        branch: branch.as_str().to_owned(),
+        artifact: artifact.as_str().to_owned(),
         newest_run: newest,
         report_run: report,
         commits_since: None,
         commits_since_code: None,
     };
     if let Some(run) = &record.report_run {
-        let downloaded = download(gh, place, &record.repository, run.run_id, source.artifact)?;
-        let commit = report_commit(&downloaded.bytes);
-        match commit {
+        let downloaded = download(gh, place, name, run.run_id, artifact)?;
+        match report_commit(&downloaded.bytes) {
             None => record.commits_since_code = Some(NO_COMMIT.as_str().to_owned()),
-            Some(commit) => {
-                match commits_since(gh, &record.repository, commit.as_str(), source.branch) {
-                    Ok(count) => record.commits_since = Some(count),
-                    Err(_) => record.commits_since_code = Some(COMPARE_FAILED.as_str().to_owned()),
-                }
-            }
+            Some(commit) => match commits_since(gh, name, &commit, branch) {
+                Ok(count) => record.commits_since = Some(count),
+                Err(_) => record.commits_since_code = Some(COMPARE_FAILED.as_str().to_owned()),
+            },
         }
         replace_report(place, &downloaded, &record)?;
     } else {
@@ -814,9 +765,9 @@ struct Downloaded {
 fn download(
     gh: &Program,
     place: &Place,
-    repository: &str,
+    repository: &RepositoryName,
     run_id: u64,
-    artifact: &str,
+    artifact: &ArtifactName,
 ) -> Result<Downloaded, Failed> {
     let dir = tempfile::Builder::new()
         .prefix(TEMPORARY_PREFIX)
@@ -825,9 +776,9 @@ fn download(
     ask(
         gh,
         &GhQuery::Download {
-            repository: repository.to_owned(),
+            repository,
             run_id,
-            artifact: artifact.to_owned(),
+            artifact,
             dir: dir.path().to_path_buf(),
         },
     )?;
@@ -840,7 +791,8 @@ fn download(
         return Err(Failed::new(
             ARTIFACT_UNEXPECTED,
             format!(
-                "the artifact {artifact} of run {run_id} holds {} files, and the fetch reads one report",
+                "the artifact {} of run {run_id} holds {} files, and the fetch reads one report",
+                artifact.as_str(),
                 entries.len()
             ),
         ));
@@ -849,7 +801,8 @@ fn download(
         return Err(Failed::new(
             ARTIFACT_UNEXPECTED,
             format!(
-                "the artifact {artifact} of run {run_id} holds a directory, and the fetch reads one report"
+                "the artifact {} of run {run_id} holds a directory, and the fetch reads one report",
+                artifact.as_str()
             ),
         ));
     }
@@ -874,16 +827,16 @@ fn report_commit(bytes: &[u8]) -> Option<Commit> {
 /// Returns how many commits `branch` is ahead of `commit`.
 fn commits_since(
     gh: &Program,
-    repository: &str,
-    commit: &str,
-    branch: &str,
+    repository: &RepositoryName,
+    commit: &Commit,
+    branch: &BranchName,
 ) -> Result<u64, Failed> {
     let bytes = ask(
         gh,
         &GhQuery::Compare {
-            repository: repository.to_owned(),
-            base: commit.to_owned(),
-            branch: branch.to_owned(),
+            repository,
+            base: commit,
+            branch,
         },
     )?;
     String::from_utf8_lossy(&bytes)

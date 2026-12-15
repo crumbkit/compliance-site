@@ -6,7 +6,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
 use super::GroupState;
-use super::config::{Config, ConfigProblem};
+use super::config::{Config, ConfigProblem, RepositoryName};
 use super::document::{
     self, Cell, ComplianceDocument, Inputs, NO_REPORT, Read, ReportState, Row, Section,
 };
@@ -1062,12 +1062,17 @@ fn a_report_left_beside_a_fetch_record_that_found_none_is_not_read() {
     assert!(document.rows.is_empty(), "{:?}", document.rows);
 }
 
+/// The name of owner/ci, whose fetch records the tests read.
+fn owner_ci() -> RepositoryName {
+    RepositoryName::parse("owner/ci").unwrap()
+}
+
 #[test]
 fn a_fetch_record_with_a_field_of_the_wrong_type_is_an_invalid_report_at_that_field() {
     let mut record = serde_json::to_value(fetched("owner/ci", None, None, None)).unwrap();
     record["newest_run"] = json!({"run_id": "nine"});
     let unread =
-        fetch_record::parse(&serde_json::to_vec(&record).unwrap(), "owner/ci").unwrap_err();
+        fetch_record::parse(&serde_json::to_vec(&record).unwrap(), &owner_ci()).unwrap_err();
     let Unread::Invalid { field, message } = &unread else {
         panic!("{unread:?}");
     };
@@ -1115,7 +1120,7 @@ fn a_fetch_record_whose_report_run_is_not_the_reports_own_run_is_an_invalid_repo
 fn a_fetch_record_of_another_repository_is_refused_at_its_repository() {
     let record = fetched("owner/app", None, None, None);
     let bytes = serde_json::to_vec(&record).unwrap();
-    let Err(Unread::Invalid { field, .. }) = fetch_record::parse(&bytes, "owner/ci") else {
+    let Err(Unread::Invalid { field, .. }) = fetch_record::parse(&bytes, &owner_ci()) else {
         panic!("a record of owner/app read as owner/ci's");
     };
     assert_eq!(field.as_deref(), Some("repository"));
@@ -1130,7 +1135,7 @@ fn a_fetch_record_naming_an_id_compliance_site_0_1_0_wrote_is_refused_and_names_
         let mut record = serde_json::to_value(fetched("owner/ci", None, None, None)).unwrap();
         record["schema"] = json!(old);
         let bytes = serde_json::to_vec(&record).unwrap();
-        let Err(Unread::Invalid { field, message }) = fetch_record::parse(&bytes, "owner/ci")
+        let Err(Unread::Invalid { field, message }) = fetch_record::parse(&bytes, &owner_ci())
         else {
             panic!("a record of {old} was read");
         };
@@ -1143,7 +1148,7 @@ fn a_fetch_record_naming_an_id_compliance_site_0_1_0_wrote_is_refused_and_names_
 #[test]
 fn a_fetch_record_naming_the_new_id_reads() {
     let record = fetched("owner/ci", None, None, None);
-    assert!(fetch_record::parse(&serde_json::to_vec(&record).unwrap(), "owner/ci").is_ok());
+    assert!(fetch_record::parse(&serde_json::to_vec(&record).unwrap(), &owner_ci()).is_ok());
 }
 
 #[test]
@@ -1164,14 +1169,15 @@ fn a_fetch_record_whose_run_address_is_not_on_github_is_refused_at_that_address(
         }
         let record = fetched("owner/ci", Some(newest), Some(report), Some(3));
         let bytes = serde_json::to_vec(&record).unwrap();
-        let Err(Unread::Invalid { field: at, .. }) = fetch_record::parse(&bytes, "owner/ci") else {
+        let Err(Unread::Invalid { field: at, .. }) = fetch_record::parse(&bytes, &owner_ci())
+        else {
             panic!("a run address of {newest_url} was read");
         };
         assert_eq!(at.as_deref(), Some(field));
     }
     let good = run("owner/ci", 9001, 7, CI_COMMIT, true);
     let record = fetched("owner/ci", Some(good.clone()), Some(good), Some(3));
-    assert!(fetch_record::parse(&serde_json::to_vec(&record).unwrap(), "owner/ci").is_ok());
+    assert!(fetch_record::parse(&serde_json::to_vec(&record).unwrap(), &owner_ci()).is_ok());
 }
 
 #[test]

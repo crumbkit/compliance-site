@@ -358,6 +358,51 @@ fn a_config_of_the_new_id_builds_and_writes_the_site() {
 }
 
 #[test]
+fn a_source_table_with_no_branch_fails_the_build_at_its_kind_line_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = std::fs::read_to_string(config())
+        .unwrap()
+        .replace("branch = \"main\"\n", "");
+    let line = text
+        .lines()
+        .position(|line| line == "kind = \"github-artifact\"")
+        .unwrap()
+        + 1;
+    let path = dir.path().join("compliance.toml");
+    std::fs::write(&path, text).unwrap();
+    let out = dir.path().join("site");
+    std::fs::create_dir(&out).unwrap();
+    let output = flightdeck(&[
+        "build",
+        "--config",
+        path.to_str().unwrap(),
+        "--reports",
+        reports().to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::config_invalid"
+    );
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert_eq!(
+        failure["message"],
+        format!(
+            "the config is invalid at line {line}: [source] has kind github-artifact and names no branch; a github-artifact source names its workflow, artifact and branch"
+        )
+    );
+    assert_eq!(
+        std::fs::read_dir(&out).unwrap().count(),
+        0,
+        "nothing was written"
+    );
+}
+
+#[test]
 fn a_trial_folder_outside_the_imposed_root_fails_with_trial_outside_root_and_its_line() {
     let dir = tempfile::tempdir().unwrap();
     let text = std::fs::read_to_string(config()).unwrap().replace(

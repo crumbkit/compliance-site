@@ -44,9 +44,9 @@ fn a_board_kind_is_refused_at_its_own_line_in_each_way_toml_writes_a_source() {
 fn the_same_sources_of_the_path_kind_are_read() {
     for rest in [
         "repositories = []\n[source]\npath = \"home.json\"\nkind = \"path\"\n",
-        "source.kind = \"path\"\nrepositories = []\n",
+        "source.kind = \"path\"\nsource.path = \"home.json\"\nrepositories = []\n",
         "[[repositories]]\nname = \"owner/home\"\nsource.path = \"home.json\"\nsource.kind = \"path\"\n",
-        "[[repositories]]\nname = \"owner/home\"\n[repositories.source]\nkind = 'path'\n",
+        "[[repositories]]\nname = \"owner/home\"\n[repositories.source]\nkind = 'path'\npath = 'home.json'\n",
     ] {
         assert!(Config::parse(&config(SCHEMA, rest)).is_ok(), "{rest}");
     }

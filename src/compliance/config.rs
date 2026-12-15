@@ -9,12 +9,14 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::path::PathBuf;
 
 use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
 
 use super::report::RuleSource;
+use crate::spawn::{ArtifactName, BranchName, WorkflowName};
 
 mod checks;
 mod lenient;
@@ -54,7 +56,7 @@ pub(crate) struct ConfigFile {
     /// names its own source. `compliance-site fetch` reads it, and
     /// the build reads only its `every_hours`.
     #[serde(default)]
-    source: Option<Source>,
+    source: Option<SourceFile>,
     /// Where the suites' runs come from, which the build checks and does
     /// not read.
     #[serde(default, rename = "audits")]
@@ -122,34 +124,65 @@ pub(crate) struct OneRow {
 }
 
 /// Where a report comes from, which `compliance-site fetch` reads.
-#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Source {
+#[schemars(rename = "Source")]
+pub(crate) struct SourceFile {
     /// `github-artifact`, `path` or `url`.
-    pub(crate) kind: SourceKind,
+    #[schemars(with = "SourceKind")]
+    kind: Spanned<SourceKind>,
     /// The workflow file whose newest finished run on the branch holds the
     /// artifact, such as `ci.yml`.
     #[serde(default)]
-    pub(crate) workflow: Option<String>,
+    #[schemars(with = "Option<String>")]
+    workflow: Option<Spanned<String>>,
     /// The artifact's name, such as `rules-report`.
     #[serde(default)]
-    pub(crate) artifact: Option<String>,
+    #[schemars(with = "Option<String>")]
+    artifact: Option<Spanned<String>>,
     /// The branch whose runs count, such as `main`.
     #[serde(default)]
-    pub(crate) branch: Option<String>,
+    #[schemars(with = "Option<String>")]
+    branch: Option<Spanned<String>>,
     /// The report's path, for the `path` kind, from the config's directory.
     #[serde(default)]
-    pub(crate) path: Option<String>,
+    #[schemars(with = "Option<String>")]
+    path: Option<Spanned<String>>,
     /// The report's address, for the `url` kind, which `fetch` does not
     /// read yet.
-    #[serde(default)]
-    pub(crate) url: Option<String>,
+    // Nothing reads it until the fetch reads a `url` source.
+    #[serde(default, rename = "url")]
+    #[schemars(with = "Option<String>")]
+    _url: Option<Spanned<String>>,
     /// The hours between two runs of the repository's job that makes the
     /// report, such as 24 for a daily job, which the pages word as "runs
     /// daily".
     #[serde(default)]
     #[schemars(with = "Option<u32>", range(min = 1))]
     every_hours: Option<Spanned<u32>>,
+}
+
+/// Where a report comes from, once read: only the names its kind uses,
+/// each checked at its line of the config.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// The artifact of the newest finished run of a workflow on a branch.
+    GithubArtifact {
+        /// The workflow's file name, such as `ci.yml`.
+        workflow: WorkflowName,
+        /// The artifact's name, such as `rules-report`.
+        artifact: ArtifactName,
+        /// The branch whose runs count, such as `main`.
+        branch: BranchName,
+    },
+    /// A file, from the config's directory, or from the directory
+    /// compliance-site started in for a config record.
+    Path {
+        /// The file's path.
+        path: PathBuf,
+    },
+    /// An address that serves the report, which `fetch` does not read yet.
+    Url,
 }
 
 /// The kinds of place a report comes from.
@@ -232,7 +265,7 @@ struct RepositoryFile {
     /// Where this repository's report comes from, in place of the
     /// config's `[source]`.
     #[serde(default)]
-    source: Option<Source>,
+    source: Option<SourceFile>,
 }
 
 /// A config the build can use: every default applied and every repository
@@ -328,6 +361,14 @@ impl RepositoryName {
     /// Returns the repository's part.
     pub(crate) fn repo(&self) -> &str {
         &self.repo
+    }
+
+    /// Whether `text` names this repository. GitHub names differ only in
+    /// the case of ASCII letters for one repository.
+    pub(crate) fn matches(&self, text: &str) -> bool {
+        text.split_once('/').is_some_and(|(owner, repo)| {
+            owner.eq_ignore_ascii_case(&self.owner) && repo.eq_ignore_ascii_case(&self.repo)
+        })
     }
 }
 
@@ -439,8 +480,9 @@ impl Config {
     ///
     /// Returns a [`ConfigProblem`] when the text is not TOML, a key is
     /// unknown or of the wrong type, `schema` names another id, a source's
-    /// kind is `board`, a repository's name is not `owner/repo`, a repository is named
-    /// twice, one repository's report is another's fetch record, as for
+    /// kind is `board`, a source lacks a key its kind needs or names a
+    /// workflow, artifact or branch that breaks its rule, a repository's
+    /// name is not `owner/repo`, a repository is named twice, one repository's report is another's fetch record, as for
     /// `owner/app` and `owner/app.fetch`, or `[imposed] trial` is not under
     /// `[imposed] root`.
     #[cfg(test)]
@@ -453,8 +495,8 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// As [`Config::parse`], and also when a record's `path` is absolute or
-    /// holds `..`.
+    /// As [`Config::parse`], and also, at the `path` line, when a record's
+    /// `path` is absolute or holds `..`.
     pub(crate) fn parse_from(text: &str, origin: Origin) -> Result<Self, ConfigProblem> {
         if let Some(problem) = lenient::problem(text) {
             return Err(problem);
@@ -486,13 +528,21 @@ impl Config {
             .as_ref()
             .map(|build| at_least_1(&build.every_hours, "[build] every_hours"))
             .transpose()?;
-        if let Some(hours) = file
+        // `[source]` is checked at its own lines even when every repository
+        // names a source of its own.
+        let default_source = file
             .source
             .as_ref()
-            .and_then(|source| source.every_hours.as_ref())
-        {
-            at_least_1(hours, "[source] every_hours")?;
-        }
+            .map(|source| {
+                let every_hours = source
+                    .every_hours
+                    .as_ref()
+                    .map(|hours| at_least_1(hours, "[source] every_hours"))
+                    .transpose()?;
+                let read = checks::source(text, source, "[source]", origin)?;
+                Ok((read, every_hours))
+            })
+            .transpose()?;
         let mut seen = BTreeSet::new();
         let mut repositories = Vec::with_capacity(file.repositories.len());
         for spanned in file.repositories {
@@ -549,18 +599,21 @@ impl Config {
                     format!("repository {name} is named twice"),
                 ));
             }
-            let source = repository.source.or_else(|| file.source.clone());
-            if let Some(message) = source
-                .as_ref()
-                .and_then(|source| checks::problem(source, origin))
-            {
-                return Err(ConfigProblem::invalid(line, message));
-            }
-            let every_hours = source
-                .as_ref()
-                .and_then(|source| source.every_hours.as_ref())
-                .map(|hours| at_least_1(hours, "every_hours"))
-                .transpose()?;
+            let (source, every_hours) = match &repository.source {
+                Some(own) => {
+                    let place = format!("the source of repository {name}");
+                    let read = checks::source(text, own, &place, origin)?;
+                    let every_hours = own
+                        .every_hours
+                        .as_ref()
+                        .map(|hours| at_least_1(hours, "every_hours"))
+                        .transpose()?;
+                    (Some(read), every_hours)
+                }
+                None => default_source
+                    .clone()
+                    .map_or((None, None), |(read, hours)| (Some(read), hours)),
+            };
             repositories.push(Repository {
                 name,
                 group: repository.group,

@@ -13,6 +13,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::compliance::RepositoryName;
 use crate::compliance::report::Unread;
 
 /// The id that a record of GitHub runs holds in `schema`.
@@ -100,7 +101,7 @@ pub struct FetchedRun {
 ///
 /// Returns [`Unread::Invalid`] when the file cannot be read, is larger than
 /// the build reads, or [`parse`] refuses it.
-pub(crate) fn read(path: &Path, expected: &str) -> Result<Option<FetchRecord>, Unread> {
+pub(crate) fn read(path: &Path, expected: &RepositoryName) -> Result<Option<FetchRecord>, Unread> {
     let invalid = |message: String| Unread::Invalid {
         field: None,
         message,
@@ -130,7 +131,9 @@ struct Head {
     schema: Option<String>,
 }
 
-/// Reads the record of the repository `expected` from `bytes`.
+/// Reads the record of the repository `expected` from `bytes`. A record
+/// that names it in another case of ASCII letters is its record, as GitHub
+/// reads names.
 ///
 /// # Errors
 ///
@@ -138,7 +141,7 @@ struct Head {
 /// when the bytes are not JSON, a field is missing or of the wrong type,
 /// `schema` names another id, the record names another repository, or a
 /// run's `url` does not start with [`RUN_URL_PREFIX`].
-pub(crate) fn parse(bytes: &[u8], expected: &str) -> Result<FetchRecord, Unread> {
+pub(crate) fn parse(bytes: &[u8], expected: &RepositoryName) -> Result<FetchRecord, Unread> {
     let head: Option<Head> = serde_json::from_slice(bytes).ok();
     // A record without a readable `schema` fails below at the field that is
     // missing or of the wrong type.
@@ -148,7 +151,7 @@ pub(crate) fn parse(bytes: &[u8], expected: &str) -> Result<FetchRecord, Unread>
         return Err(unknown_schema(&other));
     }
     let record: FetchRecord = typed(bytes)?;
-    if !record.repository.eq_ignore_ascii_case(expected) {
+    if !expected.matches(&record.repository) {
         return Err(Unread::Invalid {
             field: Some("repository".to_owned()),
             message: format!(
@@ -206,3 +209,6 @@ fn typed<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, Unread> {
         }
     })
 }
+
+#[cfg(test)]
+mod tests;

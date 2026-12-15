@@ -1129,6 +1129,46 @@ fn a_source_kind_that_never_existed_is_refused_with_the_kinds_that_do() {
     }
 }
 
+/// The config record the fake board holds whose source names the workflow
+/// `-x`, on line 10.
+const BAD_WORKFLOW_RECORD: &str = "board:/projects/flightdeck/compliance/bad-workflow.toml";
+
+#[test]
+fn a_config_record_whose_workflow_starts_with_a_dash_fails_build_and_fetch_at_that_line_and_writes_nothing()
+ {
+    let place = Place::new("not the config\n");
+    let message = "the config is invalid at line 10: the source of repository owner/home names the workflow \"-x\", and a workflow is 1 to 255 letters, digits, dots, dashes and underscores that does not start with a dash";
+    for output in [
+        place.board_fetch(BAD_WORKFLOW_RECORD, &["--json"], true),
+        place.board_build(BAD_WORKFLOW_RECORD, &["--json"]),
+    ] {
+        assert_exit(&output, 1);
+        let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            failure,
+            serde_json::json!({
+                "schema": "compliance-site/failure/v1",
+                "code": "compliance-site::compliance::config_invalid",
+                "message": message,
+                "fields": {"line": 10},
+                "recovery": {
+                    "kind": "after",
+                    "repair": "fix the config at the line named",
+                    "then": {"kind": "retry"},
+                },
+            })
+        );
+    }
+    assert_eq!(files_in(&place.reports()), 0);
+    assert_eq!(files_in(&place.site()), 0);
+    assert_eq!(place.gh_log(), "", "gh never starts");
+    assert!(
+        place.board_log().lines().all(|line| line.contains(" get ")),
+        "Board reads the config record and nothing else: {}",
+        place.board_log()
+    );
+}
+
 #[test]
 fn a_config_record_the_board_does_not_hold_fails_with_no_config_and_writes_nothing() {
     let place = Place::new(&path_source());
