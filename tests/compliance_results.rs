@@ -1,9 +1,8 @@
 //! scripts/compliance-results.sh, which turns the results of CI's `lane`,
 //! `contract` and `ui` jobs into the trew/results/v1 document that CI's
-//! `compliance` job reports with. Each crumbkit rule that the `lane` job's
-//! Clippy and tests check takes that job's result, each case of the suite
-//! `gates` takes its own job's, and the script refuses a command line it
-//! cannot judge.
+//! `compliance` job reports with. Each rule that the `lane` job's Clippy and
+//! tests check takes that job's result, each case of the suite `gates` takes
+//! its own job's, and the script refuses a command line it cannot judge.
 
 #![cfg(test)]
 // The script is a POSIX shell script, which CI runs on Linux, so the tests
@@ -19,16 +18,25 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 
-/// The crumbkit rules that the `lane` job checks, in the order the script
-/// prints them.
-const LANE_RULES: [&str; 6] = [
+/// The rules that the `lane` job checks, in the order the script prints
+/// them.
+const LANE_RULES: [&str; 7] = [
     "crumbkit/KIT-2",
     "crumbkit/KIT-4",
     "crumbkit/KIT-5",
     "crumbkit/KIT-6",
     "crumbkit/KIT-7",
     "crumbkit/KIT-PROC-1",
+    "rust-standards/PROC-1",
 ];
+
+/// The rules bound in rust-standards.toml and ui/typescript-standards.toml
+/// that `trew report` judges by the version pin in their index.
+const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
+
+/// The bound rules that no job or review judges, so the report reads each as
+/// stale. standards.toml says what each one needs.
+const UNJUDGED_RULES: [&str; 2] = ["rust-standards/BASE-50", "typescript-standards/EMB-5"];
 
 /// The jobs whose results the script takes, each a case of the suite
 /// `gates`, in the order the script prints them.
@@ -117,9 +125,16 @@ fn each_result_of_the_lane_job_judges_every_rule_it_checks() {
     for result in ["success", "failure", "cancelled", "skipped"] {
         let document = document_of(&[&format!("lane={result}"), "contract=success", "ui=success"]);
         assert_eq!(document["schema"], "trew/results/v1", "{document}");
-        assert_eq!(ids(&document, "crumbkit/"), LANE_RULES, "{document}");
-        for entry in entries(&document, "crumbkit/") {
-            assert_judged(entry, result);
+        let gates = ids(&document, "gates/");
+        let rules: Vec<String> = ids(&document, "")
+            .into_iter()
+            .filter(|id| !gates.contains(id))
+            .collect();
+        assert_eq!(rules, LANE_RULES, "{document}");
+        for rule in LANE_RULES {
+            for entry in entries(&document, rule) {
+                assert_judged(entry, result);
+            }
         }
     }
 }
@@ -268,15 +283,16 @@ fn each_job_of_the_gates_suite_runs_on_every_event_that_compliance_runs_on() {
     }
 }
 
-/// Returns the crumbkit rules that crumbkit-standards.toml binds.
-fn bound_rules() -> Vec<String> {
-    let text = std::fs::read_to_string(root().join("crumbkit-standards.toml")).unwrap();
+/// Returns the rules that the adoption map `file` binds, each named with
+/// its `standard`.
+fn bound_rules(file: &str, standard: &str) -> Vec<String> {
+    let text = std::fs::read_to_string(root().join(file)).unwrap();
     let map: toml::Table = toml::from_str(&text).unwrap();
     let mut rules: Vec<String> = map["binding"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|binding| format!("crumbkit/{}", binding["rule"].as_str().unwrap()))
+        .map(|binding| format!("{standard}/{}", binding["rule"].as_str().unwrap()))
         .collect();
     rules.sort();
     rules
@@ -299,7 +315,10 @@ fn reviewed_rules() -> Vec<String> {
 #[test]
 fn every_bound_crumbkit_rule_takes_the_lane_jobs_result_or_a_review_and_never_both() {
     let judged = ids(&document_of(&PASSED), "crumbkit/");
-    let reviewed = reviewed_rules();
+    let reviewed: Vec<String> = reviewed_rules()
+        .into_iter()
+        .filter(|rule| rule.starts_with("crumbkit/"))
+        .collect();
     for rule in &reviewed {
         assert!(
             !judged.contains(rule),
@@ -308,5 +327,38 @@ fn every_bound_crumbkit_rule_takes_the_lane_jobs_result_or_a_review_and_never_bo
     }
     let mut covered: Vec<String> = judged.into_iter().chain(reviewed).collect();
     covered.sort();
-    assert_eq!(covered, bound_rules());
+    assert_eq!(covered, bound_rules("crumbkit-standards.toml", "crumbkit"));
+}
+
+#[test]
+fn every_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
+    let document = document_of(&PASSED);
+    let mut covered: Vec<String> = ["rust-standards/", "typescript-standards/"]
+        .into_iter()
+        .flat_map(|standard| ids(&document, standard))
+        .chain(
+            reviewed_rules()
+                .into_iter()
+                .filter(|rule| !rule.starts_with("crumbkit/")),
+        )
+        .chain(PINNED_RULES.map(str::to_owned))
+        .chain(UNJUDGED_RULES.map(str::to_owned))
+        .collect();
+    covered.sort();
+    let mut bound = bound_rules("rust-standards.toml", "rust-standards");
+    bound.extend(bound_rules(
+        "ui/typescript-standards.toml",
+        "typescript-standards",
+    ));
+    assert_eq!(covered, bound);
+}
+
+#[test]
+fn the_lane_job_calls_the_shared_lane_whose_clippy_and_tests_check_its_rules() {
+    assert!(
+        job_lines("lane").iter().any(|line| {
+            line.starts_with("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@")
+        }),
+        "the `lane` job calls the shared lane"
+    );
 }
