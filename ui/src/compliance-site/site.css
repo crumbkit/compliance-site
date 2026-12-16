@@ -1044,8 +1044,95 @@ a.cs-btn:hover {
 .cs-mx td.cs-r .cs-vals-narrow {
   display: none;
 }
+/* What a compliance-site/config/v2 page adds (the signed roll-up mockup):
+   the coverage statement's list, the key to the counts, the four roll-ups
+   and the bar that names the count the matrix is narrowed to. */
+.cs-left-out summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 13px;
+}
+.cs-left-out ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.cs-left-out li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.cs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.cs-legend-entry {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cs-legend-meaning {
+  margin: 0;
+}
+.cs-chip.cs-count {
+  min-width: 34px;
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-chip.cs-zero {
+  color: var(--dash);
+  background: none;
+  border-color: transparent;
+}
+.cs-rollups h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cs-sum th[scope="row"] {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 400;
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  overflow-wrap: anywhere;
+}
+.cs-sum tr:last-child th[scope="row"] {
+  border-bottom: 0;
+}
+.cs-who {
+  display: block;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.cs-sum .cs-n {
+  width: 76px;
+  text-align: center;
+}
+.cs-sum td b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.cs-filter {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--hero);
+  border-radius: 3px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.cs-filter-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 900px) {
-  .cs-side {
+  .cs-side,
+  .cs-rollups {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1073,6 +1160,13 @@ a.cs-btn:hover {
   .cs-seg,
   .cs-row.cs-nowrap:has(.cs-seg) {
     flex-wrap: wrap;
+  }
+  .cs-sum .cs-n {
+    width: 54px;
+    padding-right: 2px;
+  }
+  .cs-filter .cs-btn {
+    height: 44px;
   }
   .cs-wide-only {
     display: none;

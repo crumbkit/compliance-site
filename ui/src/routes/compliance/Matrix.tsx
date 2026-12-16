@@ -299,6 +299,7 @@ export function MatrixCard({
   panel,
   openPanel,
   dim,
+  narrowed,
 }: {
   readonly document: ComplianceDocument;
   readonly page: ReturnType<typeof useCompliance>;
@@ -309,6 +310,8 @@ export function MatrixCard({
   readonly panel: PanelPlace | null;
   readonly openPanel: (place: PanelPlace | null) => void;
   readonly dim: boolean;
+  /** Whether a count of the summary narrows the matrix, whose written rows are then drawn without their button. */
+  readonly narrowed: boolean;
 }) {
   const view = page.view;
   const key = captionKey(view);
@@ -383,7 +386,7 @@ export function MatrixCard({
       : [];
   });
   const stays = stored.kept ? "for your next visit" : "for this visit";
-  const phoneShared = grouped && layout.sharing && filters.rows === "shared";
+  const phoneShared = grouped && layout.sharing && filters.rows === "shared" && !narrowed;
   const left = layout.single.length;
   return (
     <section className={dim ? "cs-card cs-dim" : "cs-card"} aria-labelledby="matrix-heading">
@@ -463,24 +466,26 @@ export function MatrixCard({
                   span={span}
                   onHide={() => stored.toggle("written")}
                 />
-                <tr>
-                  <td className="cs-name" colSpan={panel === null ? 2 : 1}>
-                    <button className="cs-ghost" {...page.getWrittenToggleProps()}>
-                      {page.writtenOpen
-                        ? `Hide the ${counted(written.length, "written rule")} ▾`
-                        : `Show ${counted(written.length, "written rule")} ▸`}
-                    </button>
-                  </td>
-                  <td colSpan={columns.length} className="cs-cap">
-                    {view.written.note}
-                  </td>
-                </tr>
+                {narrowed ? null : (
+                  <tr>
+                    <td className="cs-name" colSpan={panel === null ? 2 : 1}>
+                      <button className="cs-ghost" {...page.getWrittenToggleProps()}>
+                        {page.writtenOpen
+                          ? `Hide the ${counted(written.length, "written rule")} ▾`
+                          : `Show ${counted(written.length, "written rule")} ▸`}
+                      </button>
+                    </td>
+                    <td colSpan={columns.length} className="cs-cap">
+                      {view.written.note}
+                    </td>
+                  </tr>
+                )}
               </>
             )}
             {hiddenLine("written")}
           </tbody>
           {written.length === 0 || writtenJoined ? null : (
-            <tbody {...page.getWrittenRegionProps()}>
+            <tbody {...(narrowed ? {} : page.getWrittenRegionProps())}>
               {written.map((row) => (
                 <MatrixLine key={row.key} row={row} {...line} />
               ))}

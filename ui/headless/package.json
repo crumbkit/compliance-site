@@ -1,7 +1,7 @@
 {
   "name": "@crumbkit/compliance-headless",
   "version": "0.0.0",
-  "description": "The state of compliance-site's pages with no DOM, network or styling: it parses a compliance-site/compliance/v2 document and returns each page's headlines, tiles, rows, counts and words.",
+  "description": "The state of compliance-site's pages with no DOM, network or styling: it parses a compliance-site/compliance/v3 document and returns each page's headlines, tiles, rows, counts and words.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -30,7 +30,8 @@
     "./runs": "./src/runs.ts",
     "./trial": "./src/trial.ts",
     "./joined": "./src/joined.ts",
-    "./shown": "./src/shown.ts"
+    "./shown": "./src/shown.ts",
+    "./summary": "./src/summary.ts"
   },
   "publishConfig": {
     "exports": {
@@ -89,6 +90,10 @@
       "./shown": {
         "types": "./dist/shown.d.ts",
         "default": "./dist/shown.js"
+      },
+      "./summary": {
+        "types": "./dist/summary.d.ts",
+        "default": "./dist/summary.js"
       }
     }
   },
