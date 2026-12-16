@@ -253,9 +253,63 @@ fn a_private_entry_that_names_a_repository_or_a_reason_is_refused_without_the_na
 }
 
 #[test]
-fn a_private_entry_whose_value_is_no_number_of_at_least_1_is_refused_without_the_value() {
+fn a_private_entry_with_any_other_key_is_refused_without_the_key() {
+    for entry in [
+        "private = 2\n\"owner/hidden\" = true\n",
+        "\"owner/hidden\" = true\nprivate = 2\n",
+        "private = 2\nhidden = 1\n",
+        "private = 2\nhidden.reason = \"Hidden.\"\n",
+        "private = 2\n[left_out.hidden]\nreason = \"Hidden.\"\n",
+        "private = 2\n[left_out.\"owner/hidden\"]\n",
+        "private = 2\n[[left_out.hidden]]\n",
+        "private = 2\nrepository = \"owner/hidden\"\n",
+        "private = 2\nreposotories = [\"owner/hidden\"]\n",
+        "private = \"owner/hidden\"\n\"owner/hidden\" = true\n",
+    ] {
+        let rest = format!("\n[[left_out]]\n{entry}");
+        refused(
+            &rest,
+            10,
+            "has private and another key, which cannot be together; keep only private",
+        );
+        let problem = Config::parse(&config(&rest)).unwrap_err();
+        for word in ["hidden", "repository", "reposotories"] {
+            assert!(!problem.message.contains(word), "{}", problem.message);
+        }
+    }
+    // A known key beside the other one gives the known key's refusal.
+    refused(
+        "\n[[left_out]]\nprivate = 2\nreason = \"Hidden.\"\n\"owner/hidden\" = true\n",
+        10,
+        "has private and reason, which cannot be together",
+    );
+    let inline = config("").replace(
+        "[imposed]\n",
+        "left_out = [{ private = 2, \"owner/hidden\" = true }]\n[imposed]\n",
+    );
+    let problem = Config::parse(&inline).unwrap_err();
+    assert_eq!(problem.line, Some(3), "{}", problem.message);
+    assert!(
+        problem.message.contains("has private and another key"),
+        "{}",
+        problem.message
+    );
+}
+
+#[test]
+fn a_private_entry_reads_the_largest_number_that_the_page_reads() {
+    let plan = plan("[[left_out]]\nprivate = 9007199254740991\n");
+    assert_eq!(plan.left_out_private, Some(9_007_199_254_740_991));
+}
+
+#[test]
+fn a_private_entry_whose_value_is_no_number_in_range_is_refused_without_the_value() {
     for value in [
         "0",
+        "9007199254740992",
+        "0x20000000000000",
+        "18446744073709551615",
+        "18446744073709551616",
         "-3",
         "1.5",
         "true",
@@ -264,8 +318,17 @@ fn a_private_entry_whose_value_is_no_number_of_at_least_1_is_refused_without_the
         "{ name = \"owner/hidden\" }",
     ] {
         let rest = format!("\n[[left_out]]\nprivate = {value}\n");
-        refused(&rest, 10, "must be a whole number of at least 1");
+        refused(
+            &rest,
+            10,
+            "must be a whole number from 1 to 9007199254740991,",
+        );
         let problem = Config::parse(&config(&rest)).unwrap_err();
+        assert!(
+            value == "0" || !problem.message.contains(value),
+            "{}",
+            problem.message
+        );
         assert!(!problem.message.contains("hidden"), "{}", problem.message);
     }
 }

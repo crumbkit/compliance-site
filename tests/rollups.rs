@@ -57,6 +57,32 @@ fn build(config: &str, out: &Path) -> Output {
         .unwrap()
 }
 
+/// Runs `command`, which is `build` or `fetch`, with `config`'s text, every
+/// file of the run in `dir` and what it writes in `dir`'s `out`.
+fn refused_by(command: &str, json: bool, config: &str, dir: &Path) -> Output {
+    let path = dir.join("compliance.toml");
+    std::fs::write(&path, config).unwrap();
+    let mut run = Command::new(env!("CARGO_BIN_EXE_compliance-site"));
+    run.arg(command).arg("--config").arg(&path);
+    if command == "build" {
+        run.arg("--reports")
+            .arg(here("tests/fixtures/rollups/reports"))
+            .args(["--built-at", BUILT_AT, "--out"])
+            .arg(dir.join("out"));
+    } else {
+        run.arg("--reports").arg(dir.join("out"));
+    }
+    if json {
+        run.arg("--json");
+    }
+    run.env_clear()
+        .env("PATH", dir)
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
+
 /// The document that a build of `config` writes into `out`.
 fn written(config: &str, out: &Path) -> Value {
     let output = build(config, out);
@@ -218,25 +244,56 @@ fn a_private_entry_puts_its_number_and_no_name_into_the_document() {
 }
 
 #[test]
-fn a_private_entry_that_names_a_repository_is_refused_and_its_name_is_not_printed() {
-    let text = format!(
-        "{}\n[[left_out]]\nprivate = 1\nrepositories = [\"example/hidden\"]\n",
-        config()
-    );
-    let line = text.lines().count() - 2;
-    let out = tempfile::tempdir().unwrap();
-    let output = build(&text, out.path());
-    assert_eq!(output.status.code(), Some(1));
-    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        failure["code"],
-        "compliance-site::compliance::config_invalid"
-    );
-    assert_eq!(failure["fields"]["line"], line, "{failure}");
-    for printed in [&output.stdout, &output.stderr] {
-        assert!(!String::from_utf8_lossy(printed).contains("hidden"));
+fn both_commands_refuse_a_private_entry_that_holds_more_and_print_nothing_else_of_it() {
+    for (entry, words) in [
+        (
+            "private = 1\nrepositories = [\"example/hidden\"]\n",
+            "has private and repositories",
+        ),
+        (
+            "private = 1\n\"example/hidden\" = true\n",
+            "has private and another key",
+        ),
+        (
+            "private = 1\n[left_out.hidden]\nreason = \"Hidden.\"\n",
+            "has private and another key",
+        ),
+        (
+            "private = 1\nreposotories = [\"example/hidden\"]\n",
+            "has private and another key",
+        ),
+        (
+            "private = 9007199254740992\n",
+            "must be a whole number from 1 to 9007199254740991,",
+        ),
+    ] {
+        let before = config();
+        let line = before.lines().count() + 2;
+        let text = format!("{before}\n[[left_out]]\n{entry}");
+        for command in ["build", "fetch"] {
+            for json in [true, false] {
+                let dir = tempfile::tempdir().unwrap();
+                let output = refused_by(command, json, &text, dir.path());
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let shown = format!("{command}, json {json}: {stdout}{stderr}");
+                assert_eq!(output.status.code(), Some(1), "{shown}");
+                if json {
+                    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+                    assert_eq!(
+                        failure["code"],
+                        "compliance-site::compliance::config_invalid"
+                    );
+                    assert_eq!(failure["fields"]["line"], line, "{shown}");
+                }
+                assert!(shown.contains(words), "{shown}");
+                for word in ["hidden", "Hidden", "reposotories", "9007199254740992"] {
+                    assert!(!shown.contains(word), "{shown}");
+                }
+                assert!(!dir.path().join("out").exists(), "{shown}");
+            }
+        }
     }
-    assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
 }
 
 #[test]
