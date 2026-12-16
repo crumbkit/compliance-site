@@ -28,3 +28,11 @@ export function rollUpUnreportedJson(rules: readonly string[]): unknown {
   const cabin = withColumn("example/cabin", { not_reported }, rollUpDocument());
   return rollUpSampleOf(withColumn("example/ferry", { not_reported }, cabin));
 }
+
+/** Returns the sample as a build writes it when the config also leaves out `count` private repositories, or only those when `named` is false. */
+export function rollUpPrivateJson(count: number, named = true): unknown {
+  const document = rollUpDocument();
+  if (!named) delete document.left_out;
+  document.left_out_private = count;
+  return rollUpSampleOf(document);
+}

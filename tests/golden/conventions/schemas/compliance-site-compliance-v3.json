@@ -993,6 +993,15 @@
             "$ref": "#/$defs/LeftOut"
           }
         },
+        "left_out_private": {
+          "description": "How many private repositories the page leaves out besides those in\n`left_out`, without naming them; absent when the config gives no\nnumber.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "next_build_at": {
           "description": "When the next build runs, from the config's `[build] every_hours`;\nnull when the config names no interval.",
           "type": [

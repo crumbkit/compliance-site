@@ -1067,6 +1067,15 @@
               "type": "null"
             }
           ]
+        },
+        "left_out_private": {
+          "description": "How many private repositories the page leaves out besides those in\n`left_out`, without naming them; absent when the config gives no\nnumber.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [

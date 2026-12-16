@@ -344,7 +344,11 @@
   - `adoption = true`, for a concern: whether the report itself is current
     and does not differ from the imposed set.
 - `[[left_out]]` lists `repositories` that the page leaves out for one
-  `reason`.
+  `reason`. One `[[left_out]]` may instead have `private` alone, the number
+  of private repositories that the page leaves out. It keeps their names off
+  the page and out of `compliance.json`: the page counts them among the
+  repositories left out, and its list ends with "This page leaves out 5
+  private repositories."
 
 ```toml
 [[repositories]]
@@ -363,6 +367,9 @@ not_measured = "No shell standard exists."
 [[left_out]]
 repositories = ["owner/old"]
 reason = "It is archived."
+
+[[left_out]]
+private = 5
 ```
 
 - A repository counts once on a line, in the worst state of the checks the
@@ -374,8 +381,12 @@ reason = "It is archived."
 - A rule with no row, which a column lists in `not_reported`, is on no line.
   A repository can therefore be compliant on a line while its own report
   names a rule of the line's groups as not reported. The page says beside
-  the key how many such rules there are, and each repository's page lists
-  its own.
+  the key how many such rules its reports name. A repository's page lists
+  the ones that its own report names as not reported, and none when its
+  report is missing or cannot be read. A report in an older format, from a
+  repository whose committed indexes are in `trew/index/v2`, can leave such
+  rules out. They are then on neither that repository's page nor in the
+  number, unless another report names them.
 - A repository with no readable report is failing on the line of its kind
   and on each concern. No report says which languages it uses, so no
   language counts it, unless an earlier run's report still says which rules
@@ -386,13 +397,18 @@ reason = "It is archived."
 - A missing `kind`, a name given twice, a line with none or two of the keys
   above, an empty list or reason, and a repository that is both covered and
   left out, or left out twice, fail with
-  `compliance-site::compliance::config_invalid` at their line. A group that
+  `compliance-site::compliance::config_invalid` at their line. So does a
+  `[[left_out]]` that has `private` with `repositories` or `reason`, a
+  `private` that is not a whole number of at least 1, a second `private`,
+  and a `[[left_out]]` with neither `private` nor `repositories`. A refusal
+  of an entry that has `private` prints none of its values, because one may
+  be a private repository's name. A group that
   no report carries fails with `compliance-site::compliance::group_unknown`
   at its line, unless a repository's report was not read, which may carry
   it. Nothing is written.
 - The document gains `rollups`, with each repository's state on each line,
-  and `left_out`, and each repository gains its `kind` and the `source` of
-  its report.
+  `left_out` and `left_out_private`, the number of private repositories, and
+  each repository gains its `kind` and the `source` of its report.
 
 ## The files the build writes
 

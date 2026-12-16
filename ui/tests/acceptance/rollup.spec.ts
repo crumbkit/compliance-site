@@ -3,7 +3,11 @@
 // back, and the page passes axe and fits a phone.
 import { pathToFileURL } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import { rollUpSampleJson, rollUpUnreportedJson } from "../fixtures/compliance/rollup";
+import {
+  rollUpPrivateJson,
+  rollUpSampleJson,
+  rollUpUnreportedJson,
+} from "../fixtures/compliance/rollup";
 import { expectNoAccessibilityViolations, test } from "./checks";
 import { pageWith } from "./pages";
 
@@ -52,20 +56,28 @@ test("the list of repositories left out opens from the keyboard", async ({ page 
   await expect(reason).toBeVisible();
 });
 
+const withPrivate = pageWith(rollUpPrivateJson(5));
 const unreported = pageWith(rollUpUnreportedJson(["/rules/rust/fuzz", "/rules/rust/spawn"]));
 
-test("the page says how many rules are in no count, and each repository's page lists its own", async ({
+test("the page says how many rules are in no count, and each repository's page lists those its report names", async ({
   page,
 }) => {
   const base = pathToFileURL(unreported).href;
   await page.goto(`${base}#/`);
   await expect(
-    page.getByText("2 more rules have no result in any repository's report"),
+    page.getByText("2 more rules have no check and no opt-out in any report"),
   ).toBeVisible();
   for (const name of ["example/cabin", "example/ferry"]) {
     await page.goto(`${base}#/repositories/${encodeURIComponent(name)}`);
     const card = page.getByRole("region", { name: "Not reported, not in the matrix · 2" });
     await expect(card.getByRole("listitem")).toHaveText(["rust fuzz", "rust spawn"]);
+  }
+  // No report of lantern names such a rule, as with a report in an older
+  // format, and notes has no report.
+  for (const name of ["example/lantern", "example/notes"]) {
+    await page.goto(`${base}#/repositories/${encodeURIComponent(name)}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+    await expect(page.getByText("Not reported, not in the matrix")).toHaveCount(0);
   }
 });
 
@@ -75,7 +87,23 @@ for (const width of [1280, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`${pathToFileURL(unreported).href}#/`);
-    await expect(page.getByText("2 more rules have no result")).toBeVisible();
+    await expect(page.getByText("2 more rules have no check and no opt-out")).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test(`the open list that ends with private repositories passes axe and fits a ${width} px window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${pathToFileURL(withPrivate).href}#/`);
+    await page.getByText("9 repositories left out").click();
+    const last = page.getByRole("listitem").filter({ hasText: "private" });
+    await expect(last).toHaveText("This page leaves out 5 private repositories.");
+    await expect(last).toHaveCSS("font-weight", "400");
     await expectNoAccessibilityViolations(page);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

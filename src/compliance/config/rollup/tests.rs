@@ -202,6 +202,104 @@ fn a_left_out_entry_is_refused_at_the_line_that_breaks_its_rule() {
 }
 
 #[test]
+fn a_private_entry_reads_its_number_beside_the_named_ones() {
+    let named = "[[left_out]]\nrepositories = [\"owner/old\"]\nreason = \"Old.\"\n";
+    for (rest, private, entries) in [
+        (named.to_owned(), None, 1),
+        ("[[left_out]]\nprivate = 1\n".to_owned(), Some(1), 0),
+        (format!("[[left_out]]\nprivate = 5\n{named}"), Some(5), 1),
+        (
+            format!("{named}[[left_out]]\nprivate = 0x10\n"),
+            Some(16),
+            1,
+        ),
+    ] {
+        let plan = plan(&rest);
+        assert_eq!(plan.left_out_private, private, "{rest}");
+        assert_eq!(plan.left_out.len(), entries, "{rest}");
+    }
+}
+
+#[test]
+fn a_private_entry_that_names_a_repository_or_a_reason_is_refused_without_the_name() {
+    for (entry, words) in [
+        (
+            "private = 2\nrepositories = [\"owner/hidden\"]\n",
+            "has private and repositories, which cannot be together",
+        ),
+        (
+            "repositories = \"owner/hidden\"\nprivate = 2\n",
+            "has private and repositories, which cannot be together",
+        ),
+        (
+            "private = 2\nrepositories = []\n",
+            "has private and repositories, which cannot be together",
+        ),
+        (
+            "private = 2\nreason = \"owner/hidden is private.\"\n",
+            "has private and reason, which cannot be together",
+        ),
+        (
+            "private = \"owner/hidden\"\nrepositories = [\"owner/hidden\"]\nreason = \"Hidden.\"\n",
+            "has private, repositories and reason, which cannot be together",
+        ),
+    ] {
+        let rest = format!("\n[[left_out]]\n{entry}");
+        refused(&rest, 10, words);
+        refused(&rest, 10, "keep only private");
+        let problem = Config::parse(&config(&rest)).unwrap_err();
+        assert!(!problem.message.contains("hidden"), "{}", problem.message);
+    }
+}
+
+#[test]
+fn a_private_entry_whose_value_is_no_number_of_at_least_1_is_refused_without_the_value() {
+    for value in [
+        "0",
+        "-3",
+        "1.5",
+        "true",
+        "\"owner/hidden\"",
+        "[\"owner/hidden\"]",
+        "{ name = \"owner/hidden\" }",
+    ] {
+        let rest = format!("\n[[left_out]]\nprivate = {value}\n");
+        refused(&rest, 10, "must be a whole number of at least 1");
+        let problem = Config::parse(&config(&rest)).unwrap_err();
+        assert!(!problem.message.contains("hidden"), "{}", problem.message);
+    }
+}
+
+#[test]
+fn a_second_private_entry_is_refused_at_its_own_line() {
+    refused(
+        "[[left_out]]\nprivate = 2\n[[left_out]]\nprivate = 3\n",
+        11,
+        "two [[left_out]] tables have private",
+    );
+}
+
+#[test]
+fn a_left_out_entry_with_neither_private_nor_repositories_is_refused_at_its_line() {
+    for keys in ["", "reason = \"Old.\"\n"] {
+        refused(
+            &format!("\n[[left_out]]\n{keys}"),
+            10,
+            "has neither private nor repositories",
+        );
+    }
+}
+
+#[test]
+fn a_named_left_out_entry_without_a_reason_is_refused_at_its_line() {
+    refused(
+        "\n[[left_out]]\nrepositories = [\"owner/old\"]\n",
+        10,
+        "names repositories and no reason",
+    );
+}
+
+#[test]
 fn a_v1_config_refuses_each_key_that_v2_adds_at_its_line() {
     for (rest, line) in [
         (
@@ -212,6 +310,7 @@ fn a_v1_config_refuses_each_key_that_v2_adds_at_its_line() {
             "[[left_out]]\nrepositories = [\"owner/old\"]\nreason = \"Old.\"\n",
             8,
         ),
+        ("[[left_out]]\nprivate = 5\n", 8),
         ("kind = \"service\"\n", 8),
     ] {
         let text = config("")

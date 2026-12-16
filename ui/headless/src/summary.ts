@@ -96,6 +96,8 @@ export interface SummaryView {
   /** The label of the list of repositories left out, or null when the page leaves out none. */
   readonly leftOutLabel: string | null;
   readonly leftOut: readonly LeftOutItem[];
+  /** The last item of that list: how many private repositories the page leaves out without naming them; null for none. */
+  readonly leftOutPrivate: string | null;
   /** Under the tiles: what they count and what the roll-ups count. */
   readonly tilesNote: string;
   readonly legend: readonly CountKey[];
@@ -187,13 +189,26 @@ function builtPhrase(document: ComplianceDocument): Phrase {
   );
 }
 
-/** Returns what the page covers, what it leaves out and what no report says. */
-function coversText(document: ComplianceDocument, leftOut: readonly LeftOutItem[]): string {
+/** Returns how many repositories the page leaves out, named or private. */
+function leftOutCount(document: ComplianceDocument): number {
+  return (document.left_out ?? []).reduce(
+    (sum, each) => sum + each.repositories.length,
+    document.left_out_private ?? 0,
+  );
+}
+
+/**
+ * Returns what the page covers, what it leaves out and what no report says.
+ * It says that each repository left out is listed with its reason only when
+ * none is private, because the list gives a private one no name and no reason.
+ */
+function coversText(document: ComplianceDocument): string {
   const columns = document.repositories;
   const unread = columns.filter((column) => !isRead(column)).length;
   const trew = columns.filter(isRead).every(declares);
   const covers = `This page covers ${columns.length} ${document.title} ${columns.length === 1 ? "repository" : "repositories"}`;
-  const out = leftOut.reduce((sum, each) => sum + each.repositories.length, 0);
+  const out = leftOutCount(document);
+  const leaves = `It leaves out ${repositoriesWord(out)}`;
   return [
     unread === 0 && trew
       ? `${covers}: every repository whose CI uploads a trew report.`
@@ -202,24 +217,41 @@ function coversText(document: ComplianceDocument, leftOut: readonly LeftOutItem[
     ...(out === 0
       ? []
       : [
-          `It leaves out ${repositoriesWord(out)}; ${out === 1 ? "it" : "each"} is listed below with the reason.`,
+          (document.left_out_private ?? 0) === 0
+            ? `${leaves}; ${out === 1 ? "it" : "each"} is listed below with the reason.`
+            : `${leaves}.`,
         ]),
     `It measures what each repository's ${trew ? "trew report" : "report"} states.`,
     "GitHub settings, such as rulesets and Dependabot security updates, are not in any report, so the page does not measure them.",
   ].join(" ");
 }
 
+/** Returns the sentence that counts the private repositories the page leaves out, or null when there are none. */
+function privateSentence(document: ComplianceDocument): string | null {
+  const count = document.left_out_private ?? 0;
+  if (count === 0) return null;
+  return `This page leaves out ${counted(count, "private repository", "private repositories")}.`;
+}
+
 /**
  * Returns the sentence that counts the rules no line counts because no
- * report gives them a result, over every repository of the config, or null
- * when there are none. A repository can be compliant on a line while its own
- * report names such a rule as not reported.
+ * report checks or declares them, over every repository of the config, or
+ * null when there are none. A repository can be compliant on a line while
+ * its own report names such a rule as not reported, or leaves the rule out,
+ * as a report in an older format does. The count cannot hold a rule that
+ * every report leaves out.
  */
 function uncountedSentence(document: ComplianceDocument): string | null {
   const count = unreportedCount(document);
   if (count === 0) return null;
-  const [rules, them] = count === 1 ? ["rule has", "it"] : ["rules have", "them"];
-  return `${count} more ${rules} no result in any repository's report, so no count here includes ${them}. Each repository's page lists its own.`;
+  const one = count === 1;
+  return [
+    `${count} more ${one ? "rule has" : "rules have"} no check and no opt-out in any report that this page can read, so no count here includes ${one ? "it" : "them"}.`,
+    one
+      ? "A repository's page lists it when its own report names it as not reported."
+      : "Each repository's page lists the ones that its own report names as not reported.",
+    "A report in an older format can leave such rules out, so the real number can be higher.",
+  ].join(" ");
 }
 
 /** Returns a line's counts over the repositories at `indexes`. */
@@ -348,11 +380,14 @@ function concernCaptions(
 
 /** Returns why a repository has no report that the page reads, or null when it has one. */
 function unreadSentence(column: RepositoryColumn): string | null {
-  if (column.report === "invalid_report") return "Its newest report could not be read.";
+  if (column.report === "invalid_report")
+    return "The page could not read this repository's newest report.";
   if (column.report !== "no_report") return null;
   const source = column.source ?? null;
   const run = column.newest_run ?? null;
-  if (source === null || run === null || run.uploaded) return "No report was found for it.";
+  if (source === null || run === null || run.uploaded) {
+    return "The page found no report for this repository.";
+  }
   return `No report: the newest ${source.workflow} run on ${source.branch} uploaded no ${source.artifact} artifact.`;
 }
 
@@ -437,7 +472,7 @@ function cardsOf(
       nameHeading: "Repository",
       countHeadings: headings("repository"),
       lines: columnsAt(document, indexes).map(({ column }) => repositoryLine(column)),
-      captions: ["Counts are checks."],
+      captions: ["The numbers here count checks."],
     },
   ];
 }
@@ -453,15 +488,15 @@ export function summaryView(
 ): SummaryView | null {
   const rollups = document.rollups ?? null;
   if (rollups === null) return null;
-  const leftOut = document.left_out ?? [];
-  const out = leftOut.reduce((sum, each) => sum + each.repositories.length, 0);
+  const out = leftOutCount(document);
   const days = counted(document.stale_after_days, "day");
   return {
     heading: `${document.title} compliance`,
     built: builtPhrase(document),
-    covers: coversText(document, leftOut),
+    covers: coversText(document),
     leftOutLabel: out === 0 ? null : `${repositoriesWord(out)} left out`,
-    leftOut,
+    leftOut: document.left_out ?? [],
+    leftOutPrivate: privateSentence(document),
     tilesNote:
       "The tiles count checks: one rule or suite in one repository. The roll-ups below count repositories, except By repository, which counts checks.",
     legend: [

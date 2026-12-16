@@ -469,6 +469,7 @@ export const ComplianceDocumentSchema = z.object({
   warnings: z.array(BuildWarningSchema).optional(),
   left_out: z.array(LeftOutSchema).optional(),
   rollups: RollUpsSchema.nullable().optional(),
+  left_out_private: z.number().int().nonnegative().nullable().optional(),
 });
 
 /** Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the summary's roll-ups by language, kind and configuration, and where each repository differs from the imposed rule set. */

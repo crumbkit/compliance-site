@@ -186,6 +186,60 @@ fn a_repository_without_a_kind_is_refused_and_nothing_is_written() {
 }
 
 #[test]
+fn a_private_entry_puts_its_number_and_no_name_into_the_document() {
+    let named = config();
+    let only = named
+        .split_inclusive('\n')
+        .take_while(|line| !line.starts_with("[[left_out]]"))
+        .collect::<String>();
+    let schema: Value = serde_json::from_slice(
+        &std::fs::read(here(
+            "tests/golden/schemas/compliance-site-compliance-v3.json",
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    for (text, entries) in [(named, 2), (only, 0)] {
+        let out = tempfile::tempdir().unwrap();
+        let before = written(&text, out.path());
+        assert_eq!(before["data"].get("left_out_private"), None);
+        let out = tempfile::tempdir().unwrap();
+        let mut after = written(&format!("{text}\n[[left_out]]\nprivate = 5\n"), out.path());
+        assert!(jsonschema::validator_for(&schema).unwrap().is_valid(&after));
+        let data = after["data"].as_object_mut().unwrap();
+        assert_eq!(data.remove("left_out_private"), Some(json!(5)));
+        assert_eq!(
+            data.get("left_out")
+                .map_or(0, |list| list.as_array().unwrap().len()),
+            entries
+        );
+        assert_eq!(after, before, "the number is all that the entry adds");
+    }
+}
+
+#[test]
+fn a_private_entry_that_names_a_repository_is_refused_and_its_name_is_not_printed() {
+    let text = format!(
+        "{}\n[[left_out]]\nprivate = 1\nrepositories = [\"example/hidden\"]\n",
+        config()
+    );
+    let line = text.lines().count() - 2;
+    let out = tempfile::tempdir().unwrap();
+    let output = build(&text, out.path());
+    assert_eq!(output.status.code(), Some(1));
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::config_invalid"
+    );
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    for printed in [&output.stdout, &output.stderr] {
+        assert!(!String::from_utf8_lossy(printed).contains("hidden"));
+    }
+    assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn markup_and_control_characters_of_the_config_reach_the_page_as_text() {
     let hostile = "</script><img src=x onerror=alert(1)>\u{1b}[31m\u{202e}";
     let escaped = "</script><img src=x onerror=alert(1)>\\u001B[31m\\u202E";

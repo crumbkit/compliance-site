@@ -38,9 +38,9 @@
 //! reports give a rule different ones the row holds none, and the pages name
 //! it by its standard and id.
 //!
-//! A v2 config adds `rollups` ([`super::rollup`]), `left_out`, and each
-//! column's `kind` and `source`. A document built from a v1 config holds none
-//! of them.
+//! A v2 config adds `rollups` ([`super::rollup`]), `left_out`,
+//! `left_out_private`, and each column's `kind` and `source`. A document
+//! built from a v1 config holds none of them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -128,6 +128,11 @@ pub struct ComplianceDocument {
     /// when the config lists none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub left_out: Vec<LeftOut>,
+    /// How many private repositories the page leaves out besides those in
+    /// `left_out`, without naming them; absent when the config gives no
+    /// number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left_out_private: Option<u64>,
     /// Each place where two reports disagree about a rule, in the order the
     /// build met them; absent when there is none. A warning leaves the exit
     /// code at 0.
@@ -949,6 +954,10 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             .rollups
             .as_ref()
             .map_or_else(Vec::new, |plan| plan.left_out.clone()),
+        left_out_private: config
+            .rollups
+            .as_ref()
+            .and_then(|plan| plan.left_out_private),
         warnings,
         site: None,
     }

@@ -8,6 +8,7 @@ import { Site } from "@/compliance-site/Site";
 import { withColumn } from "../../../headless/src/testDocuments.ts";
 import {
   rollUpDocument,
+  rollUpPrivateJson,
   rollUpSampleJson,
   rollUpSampleOf,
   rollUpUnreportedJson,
@@ -66,11 +67,30 @@ describe("the summary of the Compliance page", () => {
   });
 
   it.each([
-    [1, /^1 more rule has no result in any repository's report, so no count here includes it\./],
-    [
-      2,
-      /^2 more rules have no result in any repository's report, so no count here includes them\./,
-    ],
+    [1, "5 repositories left out", "This page leaves out 1 private repository."],
+    [5, "9 repositories left out", "This page leaves out 5 private repositories."],
+  ])("ends the list with %i private repositories, in plain weight", async (count, label, said) => {
+    await drawAt("#/", rollUpPrivateJson(count));
+    const covers = screen.getByRole("region", { name: "What this page covers" });
+    expect(within(covers).getByText(label)).toBeTruthy();
+    const items = covers.querySelectorAll("li");
+    expect(items).toHaveLength(3);
+    expect(items[2]?.textContent).toBe(said);
+    expect(items[2]?.querySelector("b")).toBeNull();
+  });
+
+  it("draws the list when the page leaves out only private repositories", async () => {
+    await drawAt("#/", rollUpPrivateJson(5, false));
+    const covers = screen.getByRole("region", { name: "What this page covers" });
+    expect(within(covers).getByText("5 repositories left out")).toBeTruthy();
+    expect([...covers.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+      "This page leaves out 5 private repositories.",
+    ]);
+  });
+
+  it.each([
+    [1, /^1 more rule has no check and no opt-out in any report that this page can read/],
+    [2, /^2 more rules have no check and no opt-out in any report that this page can read/],
   ])("says beside the key that %i rules are in no count", async (count, sentence) => {
     const rules = ["/rules/rust/fuzz", "/rules/rust/spawn"].slice(0, count);
     await drawAt("#/", rollUpUnreportedJson(rules));
@@ -81,7 +101,7 @@ describe("the summary of the Compliance page", () => {
 
   it("says nothing of such rules on a page that has none", async () => {
     await drawAt("#/");
-    expect(screen.queryByText(/no result in any repository's report/)).toBeNull();
+    expect(screen.queryByText(/no check and no opt-out in any report/)).toBeNull();
   });
 
   it("draws nothing of it on a page built from a v1 config", async () => {
@@ -91,7 +111,7 @@ describe("the summary of the Compliance page", () => {
       sampleDocument(),
     );
     await drawAt("#/", { ...Object(sampleJson), data: document });
-    expect(screen.queryByText(/no result in any repository's report/)).toBeNull();
+    expect(screen.queryByText(/no check and no opt-out in any report/)).toBeNull();
     expect(screen.queryByRole("region", { name: "What this page covers" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();

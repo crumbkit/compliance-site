@@ -5,8 +5,10 @@
 use std::collections::BTreeSet;
 
 use schemars::JsonSchema;
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use toml::Spanned;
+use toml::de::{DeTable, DeValue};
 
 use super::{ConfigProblem, RepositoryName, line_of};
 
@@ -99,16 +101,25 @@ struct ConcernFile {
     not_measured: Option<String>,
 }
 
-/// Repositories that the page leaves out for one reason.
+/// Repositories that the page leaves out: `repositories` and their `reason`,
+/// or `private` alone.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "LeftOut")]
 pub(super) struct LeftOutFile {
     /// Each repository's name, `owner/repo`.
-    #[schemars(with = "Vec<String>")]
-    repositories: Vec<Spanned<String>>,
+    #[serde(default)]
+    #[schemars(with = "Option<Vec<String>>")]
+    repositories: Option<Vec<Spanned<String>>>,
     /// Why the page leaves them out, as a sentence.
-    reason: String,
+    #[serde(default)]
+    reason: Option<String>,
+    /// How many private repositories the page leaves out without naming
+    /// them. One entry at most has it.
+    // [`private_of`] reads the number before this type is read.
+    #[serde(default)]
+    #[schemars(with = "Option<u64>", range(min = 1))]
+    private: Option<IgnoredAny>,
 }
 
 /// The roll-ups and the left-out list of a v2 config, once read.
@@ -118,8 +129,11 @@ pub(crate) struct RollUpPlan {
     pub(crate) languages: Vec<PlanLine>,
     /// The lines by configuration concern, in the config's order.
     pub(crate) concerns: Vec<PlanLine>,
-    /// The repositories the page leaves out, in the config's order.
+    /// The repositories the page leaves out by name, in the config's order.
     pub(crate) left_out: Vec<LeftOut>,
+    /// How many private repositories the page leaves out without naming
+    /// them, or `None` when no entry says.
+    pub(crate) left_out_private: Option<u64>,
 }
 
 /// One line of a roll-up, as the config names it.
@@ -164,19 +178,22 @@ pub struct LeftOut {
 }
 
 /// Reads the `[rollup]` and `[[left_out]]` tables of `text`, whose page
-/// covers the repositories `covered`, in lower case.
+/// covers the repositories `covered`, in lower case. `left_out_private` is
+/// what [`private_of`] read of the same text.
 ///
 /// # Errors
 ///
 /// Returns an invalid config at the table's line when a line has no name,
 /// repeats another line's name, or does not name exactly one thing to
-/// count, and when a left-out entry has no reason or names no repository;
+/// count, and when a left-out entry that is not private has no reason or
+/// names no repository;
 /// and at the repository's line when a left-out repository is not
 /// `owner/repo`, is named twice or is one the page covers.
 pub(super) fn plan(
     text: &str,
     file: RollUpFile,
     left_out: Vec<Spanned<LeftOutFile>>,
+    left_out_private: Option<u64>,
     covered: &BTreeSet<String>,
 ) -> Result<RollUpPlan, ConfigProblem> {
     let mut languages = Lines::new(text, "[[rollup.language]]", "groups or not_measured");
@@ -213,6 +230,7 @@ pub(super) fn plan(
         languages: languages.read,
         concerns: concerns.read,
         left_out: left_out_of(text, left_out, covered)?,
+        left_out_private,
     })
 }
 
@@ -291,7 +309,77 @@ impl<'a> Lines<'a> {
     }
 }
 
-/// Reads the `[[left_out]]` tables, as [`plan`] says.
+/// Reads the number of the `[[left_out]]` table of `text` that has
+/// `private`, or `None` when no table has it. A text that is not TOML also
+/// gives `None`, and the typed read refuses it.
+///
+/// It runs before the typed read, whose refusals print the value they
+/// refuse. What stands in a private entry may be a private repository's name,
+/// so no refusal of this function prints any of it.
+///
+/// # Errors
+///
+/// Returns an invalid config at the table's line when the table also has
+/// `repositories` or `reason`, when `private` is not a whole number of at
+/// least 1, and when an earlier table has `private` too.
+pub(super) fn private_of(text: &str) -> Result<Option<u64>, ConfigProblem> {
+    let Ok(config) = DeTable::parse(text) else {
+        return Ok(None);
+    };
+    let Some(entries) = config
+        .get_ref()
+        .get("left_out")
+        .and_then(|entries| entries.get_ref().as_array())
+    else {
+        return Ok(None);
+    };
+    let mut read = None;
+    for spanned in entries.iter() {
+        let entry = spanned.get_ref();
+        let Some(private) = entry.get("private") else {
+            continue;
+        };
+        let refused = |message: String| {
+            ConfigProblem::invalid(Some(line_of(text, spanned.span().start)), message)
+        };
+        let named = entry.get("repositories").is_some();
+        let keys = match (named, entry.get("reason").is_some()) {
+            (true, true) => Some("private, repositories and reason"),
+            (true, false) => Some("private and repositories"),
+            (false, true) => Some("private and reason"),
+            (false, false) => None,
+        };
+        if let Some(keys) = keys {
+            return Err(refused(format!(
+                "a [[left_out]] has {keys}, which cannot be together; keep only private for repositories that the page must not name, or remove private and give repositories and reason"
+            )));
+        }
+        let number = whole_number(private.get_ref())
+            .filter(|number| *number >= 1)
+            .ok_or_else(|| {
+                refused(
+                    "the private of a [[left_out]] must be a whole number of at least 1, which says how many private repositories the page leaves out"
+                        .to_owned(),
+                )
+            })?;
+        if read.replace(number).is_some() {
+            return Err(refused(
+                "two [[left_out]] tables have private, and only one may; add their numbers together in one of them"
+                    .to_owned(),
+            ));
+        }
+    }
+    Ok(read)
+}
+
+/// Returns `value` when it is a whole number that is not negative.
+fn whole_number(value: &DeValue<'_>) -> Option<u64> {
+    let number = value.as_integer()?;
+    u64::from_str_radix(number.as_str(), number.radix()).ok()
+}
+
+/// Reads the `[[left_out]]` tables that name their repositories, as
+/// [`plan`] says.
 fn left_out_of(
     text: &str,
     entries: Vec<Spanned<LeftOutFile>>,
@@ -300,26 +388,40 @@ fn left_out_of(
     let mut seen = BTreeSet::new();
     entries
         .into_iter()
+        .filter(|spanned| spanned.get_ref().private.is_none())
         .map(|spanned| {
             let start = spanned.span().start;
             let refused = |at: usize, message: String| {
                 ConfigProblem::invalid(Some(line_of(text, at)), message)
             };
             let entry = spanned.into_inner();
-            if entry.reason.trim().is_empty() {
+            let Some(repositories) = entry.repositories else {
+                return Err(refused(
+                    start,
+                    "a [[left_out]] has neither private nor repositories; give repositories and reason, or only private for repositories that the page must not name"
+                        .to_owned(),
+                ));
+            };
+            let Some(reason) = entry.reason else {
+                return Err(refused(
+                    start,
+                    "a [[left_out]] names repositories and no reason; add a reason, which the page shows"
+                        .to_owned(),
+                ));
+            };
+            if reason.trim().is_empty() {
                 return Err(refused(
                     start,
                     "a [[left_out]] has an empty reason".to_owned(),
                 ));
             }
-            if entry.repositories.is_empty() {
+            if repositories.is_empty() {
                 return Err(refused(
                     start,
                     "a [[left_out]] names no repository".to_owned(),
                 ));
             }
-            let repositories = entry
-                .repositories
+            let repositories = repositories
                 .into_iter()
                 .map(|repository| {
                     let at = repository.span().start;
@@ -348,7 +450,7 @@ fn left_out_of(
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(LeftOut {
                 repositories,
-                reason: entry.reason,
+                reason,
             })
         })
         .collect()

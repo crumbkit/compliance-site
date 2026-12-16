@@ -143,7 +143,7 @@
           "$ref": "#/$defs/ImposedFile"
         },
         "left_out": {
-          "description": "The repositories the page leaves out, each with the reason.",
+          "description": "The repositories the page leaves out, each with the reason, and how\nmany private ones it leaves out without naming them.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/LeftOut"
@@ -311,26 +311,39 @@
       ]
     },
     "LeftOut": {
-      "description": "Repositories that the page leaves out for one reason.",
+      "description": "Repositories that the page leaves out: `repositories` and their `reason`,\nor `private` alone.",
       "type": "object",
       "properties": {
+        "private": {
+          "description": "How many private repositories the page leaves out without naming\nthem. One entry at most has it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 1
+        },
         "reason": {
           "description": "Why the page leaves them out, as a sentence.",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "repositories": {
           "description": "Each repository's name, `owner/repo`.",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
           "items": {
             "type": "string"
           }
         }
       },
-      "additionalProperties": false,
-      "required": [
-        "repositories",
-        "reason"
-      ]
+      "additionalProperties": false
     },
     "MatrixFile": {
       "description": "How the matrix draws groups of rules, as a person writes it.",

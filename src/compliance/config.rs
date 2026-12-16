@@ -138,7 +138,8 @@ pub(crate) struct ConfigFileV2 {
     /// The lines of the summary's roll-ups by language and by configuration.
     #[serde(default)]
     rollup: RollUpFile,
-    /// The repositories the page leaves out, each with the reason.
+    /// The repositories the page leaves out, each with the reason, and how
+    /// many private ones it leaves out without naming them.
     #[serde(default)]
     #[schemars(with = "Vec<LeftOutFile>")]
     left_out: Vec<Spanned<LeftOutFile>>,
@@ -617,7 +618,7 @@ impl Config {
     /// name is not `owner/repo`, a repository is named twice, one repository's report is another's fetch record, as for
     /// `owner/app` and `owner/app.fetch`, `[imposed] trial` is not under
     /// `[imposed] root`, or a v2 config gives a repository no kind or breaks
-    /// a rule of [`rollup::plan`].
+    /// a rule of [`rollup::plan`] or of [`rollup::private_of`].
     #[cfg(test)]
     pub(crate) fn parse(text: &str) -> Result<Self, ConfigProblem> {
         Self::parse_from(text, Origin::File)
@@ -631,16 +632,7 @@ impl Config {
     /// `path` is absolute or holds `..`.
     pub(crate) fn parse_from(text: &str, origin: Origin) -> Result<Self, ConfigProblem> {
         let version = lenient::version(text)?;
-        let file = match version {
-            Version::V1 => toml::from_str::<ConfigFile>(text).map(ConfigFileV2::from),
-            Version::V2 => toml::from_str(text),
-        }
-        .map_err(|error| {
-            ConfigProblem::invalid(
-                error.span().map(|span| line_of(text, span.start)),
-                error.message().trim_end().to_owned(),
-            )
-        })?;
+        let (file, left_out_private) = typed(text, version)?;
         let at_least_1 = |value: &Spanned<u32>, key: &str| {
             if *value.get_ref() == 0 {
                 Err(ConfigProblem::invalid(
@@ -768,7 +760,13 @@ impl Config {
             .unwrap_or_default();
         let rollups = match version {
             Version::V1 => None,
-            Version::V2 => Some(rollup::plan(text, file.rollup, file.left_out, &seen)?),
+            Version::V2 => Some(rollup::plan(
+                text,
+                file.rollup,
+                file.left_out,
+                left_out_private,
+                &seen,
+            )?),
         };
         Ok(Self {
             title: file.title,
@@ -785,6 +783,31 @@ impl Config {
             rollups,
         })
     }
+}
+
+/// Reads `text` as a file of `version`, with the number of private
+/// repositories it leaves out, which [`rollup::private_of`] reads first.
+///
+/// # Errors
+///
+/// As [`rollup::private_of`], and an invalid config when the text is not
+/// TOML, or a key is unknown, missing or of the wrong type.
+fn typed(text: &str, version: Version) -> Result<(ConfigFileV2, Option<u64>), ConfigProblem> {
+    let left_out_private = match version {
+        Version::V1 => None,
+        Version::V2 => rollup::private_of(text)?,
+    };
+    let file = match version {
+        Version::V1 => toml::from_str::<ConfigFile>(text).map(ConfigFileV2::from),
+        Version::V2 => toml::from_str(text),
+    }
+    .map_err(|error| {
+        ConfigProblem::invalid(
+            error.span().map(|span| line_of(text, span.start)),
+            error.message().trim_end().to_owned(),
+        )
+    })?;
+    Ok((file, left_out_private))
 }
 
 /// Checks that a config v2 repository names its kind.

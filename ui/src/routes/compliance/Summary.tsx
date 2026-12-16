@@ -50,7 +50,7 @@ function BoldNames({ names }: { readonly names: readonly string[] }) {
   ));
 }
 
-/** What the page covers, and the repositories it leaves out with each one's reason. */
+/** What the page covers, and the repositories it leaves out: each named one with its reason, then how many are private. */
 export function Coverage({ summary }: { readonly summary: SummaryView }) {
   return (
     <section className="cs-card" aria-labelledby="covers-heading">
@@ -67,6 +67,7 @@ export function Coverage({ summary }: { readonly summary: SummaryView }) {
                 <BoldNames names={item.repositories} />: {item.reason}
               </li>
             ))}
+            {summary.leftOutPrivate === null ? null : <li>{summary.leftOutPrivate}</li>}
           </ul>
         </details>
       )}

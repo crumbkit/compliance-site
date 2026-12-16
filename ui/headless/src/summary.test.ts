@@ -76,6 +76,38 @@ describe("the summary of a compliance-site/config/v2 page", () => {
     );
     expect(view.leftOutLabel).toBe("4 repositories left out");
     expect(view.leftOut.map((item) => item.repositories.length)).toEqual([1, 3]);
+    expect(view.leftOutPrivate).toBeNull();
+  });
+
+  it.each([
+    [1, "5 repositories", "This page leaves out 1 private repository."],
+    [5, "9 repositories", "This page leaves out 5 private repositories."],
+  ])("counts %i private repositories among those left out and names none", (count, out, said) => {
+    const view = viewOf(
+      sample((data) => {
+        data.left_out_private = count;
+      }),
+    );
+    expect(view.leftOutLabel).toBe(`${out} left out`);
+    expect(view.leftOutPrivate).toBe(said);
+    expect(view.leftOut).toEqual(viewOf().leftOut);
+    expect(view.covers).toContain(`It leaves out ${out}. It measures`);
+  });
+
+  it.each([
+    [1, "1 repository", "This page leaves out 1 private repository."],
+    [5, "5 repositories", "This page leaves out 5 private repositories."],
+  ])("says so when the page leaves out only %i private", (count, out, said) => {
+    const view = viewOf(
+      sample((data) => {
+        delete data.left_out;
+        data.left_out_private = count;
+      }),
+    );
+    expect(view.leftOutLabel).toBe(`${out} left out`);
+    expect(view.leftOutPrivate).toBe(said);
+    expect(view.leftOut).toEqual([]);
+    expect(view.covers).toContain(`It leaves out ${out}. It measures`);
   });
 
   it("says every covered repository uploads a trew report only when each report was read", () => {
@@ -126,7 +158,14 @@ describe("the summary of a compliance-site/config/v2 page", () => {
       for (const column of data.repositories) column.newest_run = null;
     });
     expect(lineOf(viewOf(document), "repository", "example/notes").detail).toBe(
-      "No report was found for it.",
+      "The page found no report for this repository.",
+    );
+  });
+
+  it("says when the newest report could not be read", () => {
+    const document = withColumn("example/notes", { report: "invalid_report" }, sample());
+    expect(lineOf(viewOf(document), "repository", "example/notes").detail).toBe(
+      "The page could not read this repository's newest report.",
     );
   });
 
@@ -141,14 +180,14 @@ describe("the summary of a compliance-site/config/v2 page", () => {
         "The report of ferry differs from its standards, so standards.toml adoption counts it as failing.",
         "Toolchain pins counts 5 repositories. rules reports no check in it, so it is not in that line.",
       ],
-      ["Counts are checks."],
+      ["The numbers here count checks."],
     ]);
   });
 
   it("says how many rules have no result in any report, each once, whichever repositories are shown", () => {
     const one = withColumn("example/cabin", { not_reported: ["/rules/rust/spawn"] }, sample());
     expect(viewOf(one).unreported).toBe(
-      "1 more rule has no result in any repository's report, so no count here includes it. Each repository's page lists its own.",
+      "1 more rule has no check and no opt-out in any report that this page can read, so no count here includes it. A repository's page lists it when its own report names it as not reported. A report in an older format can leave such rules out, so the real number can be higher.",
     );
     const two = withColumn(
       "example/ferry",
@@ -156,11 +195,29 @@ describe("the summary of a compliance-site/config/v2 page", () => {
       one,
     );
     const sentence =
-      "2 more rules have no result in any repository's report, so no count here includes them. Each repository's page lists its own.";
+      "2 more rules have no check and no opt-out in any report that this page can read, so no count here includes them. Each repository's page lists the ones that its own report names as not reported. A report in an older format can leave such rules out, so the real number can be higher.";
     expect(viewOf(two).unreported).toBe(sentence);
     expect(viewOf(two, [5]).unreported).toBe(sentence);
     expect(viewOf(two).cards).toEqual(viewOf().cards);
   });
+
+  it("keeps the number and the counts when another report leaves its rules without a result out", () => {
+    const rules = ["/rules/rust/fuzz", "/rules/rust/spawn"];
+    const named = withColumn("example/cabin", { not_reported: rules }, sample());
+    // lantern's report is in the older format, which lists no such rule.
+    expect(named.repositories[3]?.not_reported).toEqual([]);
+    expect(viewOf(named).unreported).toMatch(/^2 more rules have no check and no opt-out/);
+    expect(viewOf(named).cards).toEqual(viewOf().cards);
+  });
+
+  it.each(["no_report", "invalid_report"] as const)(
+    "counts the rules that the other reports name when one repository reads %s",
+    (report) => {
+      const named = withColumn("example/cabin", { not_reported: ["/rules/rust/spawn"] }, sample());
+      const document = withColumn("example/notes", { report, not_reported: [] }, named);
+      expect(viewOf(document).unreported).toMatch(/^1 more rule has no check and no opt-out/);
+    },
+  );
 
   it("says nothing of such rules when every rule a report names has a row", () => {
     expect(viewOf().unreported).toBeNull();
