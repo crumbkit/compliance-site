@@ -6,9 +6,9 @@
 #
 #   sh scripts/compliance-results.sh lane=success contract=failure ui=success
 #
-# The `lane` job's Clippy and tests check the crumbkit rules in
-# `lane_rules`, so each of those takes that job's result. KIT-1 and KIT-3
-# are judged by a review in standards.toml instead. Each job is also the case
+# The `lane` job's Clippy and tests check the rules in `lane_rules`, so each
+# of those takes that job's result. A rule that no job checks in full has a
+# review in standards.toml instead. Each job is also the case
 # `gates/<job>` of standards.toml's suite `gates`, printed after the rules.
 # `success` is `pass`, `failure` is `fail`, and `cancelled` and `skipped` are
 # `not_run` with the code `trew::lanes::<result>`, as trew's own script maps
@@ -22,9 +22,11 @@ set -eu
 # in the order printed.
 jobs="lane contract ui"
 
-# The crumbkit rules that the `lane` job's Clippy and tests check, in the
-# order printed.
-lane_rules="KIT-2 KIT-4 KIT-5 KIT-6 KIT-7 KIT-PROC-1"
+# The rules that the `lane` job's Clippy and tests check, in the order
+# printed. PROC-1's checks are Clippy with clippy.toml and the tests that its
+# binding in rust-standards.toml names.
+lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
+  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/PROC-1"
 
 # A result_<job> inherited from the environment would count as a repeat of
 # that job or stand in for a job the arguments leave out, so only the
@@ -87,7 +89,7 @@ add() {
 }
 
 for rule in $lane_rules; do
-  add "$(entry "crumbkit/$rule" lane "$result_lane")"
+  add "$(entry "$rule" lane "$result_lane")"
 done
 for job in $jobs; do
   eval "result=\$result_$job"

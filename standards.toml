@@ -54,7 +54,7 @@ groups = ["testing"]
 cases = ["lane", "contract", "ui"]
 
 # CI's `lane` job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6,
-# KIT-7 and KIT-PROC-1, so scripts/compliance-results.sh gives each of them
+# KIT-7, KIT-PROC-1 and the Rust standards' PROC-1, so scripts/compliance-results.sh gives each of them
 # the `lane` job's result, and the `compliance` job reports with it. No lane
 # checks KIT-1 and KIT-3 in full, so each has a review here: the review of
 # the pull request that adopted crumbkit 0.6.5's standard checked each
@@ -71,6 +71,34 @@ on = 2026-12-06
 rule = "crumbkit/KIT-3"
 by = "the review report of crumbkit/compliance-site#9"
 on = 2026-12-06
+
+# The TypeScript standards ask for a review of BASE-7 beside Biome, because
+# Biome sees only a bare name such as `fetch(...)`. This review read the rule
+# at the map's commit, biome.jsonc, src/storage.ts, src/compliance-site/address.ts
+# and every place in the shipped code of ui/src, ui/headless and ui/react
+# that names fetch, localStorage, sessionStorage, globalThis, window, a
+# timer, the clock, the clipboard or the console. Only src/storage.ts uses
+# storage, and only src/compliance-site/address.ts reads or sets the page's
+# address. No shipped code fetches, starts a timer, reads the current time or
+# writes to the console; `new Date` always takes a time from the document.
+
+[[review]]
+rule = "typescript-standards/BASE-7"
+by = "the review in crumbkit/compliance-site#40 of ui/'s shipped code"
+on = 2026-12-16
+
+# Two bound rules have no result, and the report reads each as stale, because
+# compliance-site does not meet them in full:
+#
+# - rust-standards/BASE-50: src/lock.rs takes the one lock, but `at_most` in
+#   src/spawn.rs also recovers its poisoned data, with `Mutex::into_inner` and
+#   no comment that says why that is safe.
+# - typescript-standards/EMB-5: the binary embeds the page and the crate
+#   includes it, but no test in the program lists ui/dist, so a second built
+#   file that the program does not embed fails no Rust test. The `ui` job's
+#   build refuses to write one.
+#
+# The change that meets a rule gives it a result or a review here.
 
 # Rules whose subject compliance-site's code lacks.
 

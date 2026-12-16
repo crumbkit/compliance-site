@@ -52,7 +52,7 @@ jobs:
   # .config/nextest.toml, because the shared lane cannot install it.
   # compliance-site is not a library, so the lane leaves out `rustdoc` and
   # `features`. It also runs on both schedules, because `compliance` runs on
-  # them and judges crumbkit's rules and the suite `gates` with its result.
+  # them and judges the lane's rules and the suite `gates` with its result.
   lane:
     permissions:
       contents: read # The lane's actions/checkout reads the repository.
@@ -345,8 +345,8 @@ jobs:
         run: pnpm audit
 
   # The results file that `compliance` reports with. The `lane` job's Clippy
-  # and tests check six rules of crumbkit's standard, so
-  # scripts/compliance-results.sh gives each of them that job's result. It
+  # and tests check the rules that scripts/compliance-results.sh lists, so
+  # the script gives each of them that job's result. It
   # gives each case of the suite `gates` in standards.toml the result of the
   # job it names, and the job uploads the file as the artifact
   # `compliance-results`. It runs whenever `compliance` runs, whatever the
@@ -388,7 +388,7 @@ jobs:
   # source reads as the artifact `compliance`. The reusable workflow runs
   # `trew validate` and `trew report` with the results file of `results`,
   # which judges the language-version pins that the indexes in standards/
-  # declare, the crumbkit rules the `lane` job checks and the suite `gates`,
+  # declare, the rules the `lane` job checks and the suite `gates`,
   # and uploads the report. It runs in every run on main that is not a pull
   # request or the merge queue: a push, a run started by hand and both
   # schedules. compliance-site's fetch reads the newest finished run of
@@ -397,7 +397,7 @@ jobs:
   # are, but not in a run that was cancelled: without `!cancelled()` GitHub
   # adds an implicit success(), which is false once any earlier job failed,
   # so a failing lane would leave the column at no_report. When `results`
-  # did not succeed there is no results file, so the job passes none, the six
+  # did not succeed there is no results file, so the job passes none, the
   # lane rules read no_run and the suite has no run. The commit it pins is
   # also the one that scripts/check-trew-report.sh reads trew's report at.
   # Nothing waits for it. `trew report` exits with 0 whatever state the rules are in,
