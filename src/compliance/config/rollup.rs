@@ -1,0 +1,355 @@
+//! What `compliance-site/config/v2` adds to v1: the roll-ups of the page's
+//! summary and the repositories that the page leaves out. The tables are
+//! read here into a [`RollUpPlan`], and a refusal names the bad line.
+
+use std::collections::BTreeSet;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use toml::Spanned;
+
+use super::{ConfigProblem, RepositoryName, line_of};
+
+#[cfg(test)]
+mod tests;
+
+/// What a repository is, which puts it on a line of the By tool or service
+/// roll-up.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize, JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    /// A command-line tool.
+    CommandLineTool,
+    /// A program that runs as a service.
+    Service,
+    /// A library that other programs build in.
+    Library,
+    /// A set of standards that other repositories adopt.
+    Standard,
+}
+
+impl Kind {
+    /// Every kind, in the order the roll-up lists them.
+    pub(crate) const ALL: [Self; 4] = [
+        Self::CommandLineTool,
+        Self::Service,
+        Self::Library,
+        Self::Standard,
+    ];
+}
+
+/// The lines of the roll-ups by language and by configuration concern.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RollUpFile {
+    /// Each language, in the order the page lists them.
+    #[serde(default)]
+    #[schemars(with = "Vec<LanguageFile>")]
+    language: Vec<Spanned<LanguageFile>>,
+    /// Each configuration concern, in the order the page lists them.
+    #[serde(default)]
+    #[schemars(with = "Vec<ConcernFile>")]
+    concern: Vec<Spanned<ConcernFile>>,
+}
+
+/// One language. It names `groups` or `not_measured`, and not both.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "Language")]
+struct LanguageFile {
+    /// The language, such as `Rust`.
+    name: String,
+    /// What measures it, for people, such as `rust-standards`.
+    #[serde(default)]
+    detail: Option<String>,
+    /// The paths of the groups whose rules and suites the line counts, such
+    /// as `/rules/groups/rust-standards`.
+    #[serde(default)]
+    #[schemars(with = "Option<Vec<String>>")]
+    groups: Option<Vec<Spanned<String>>>,
+    /// Why no report measures the language, as a sentence.
+    #[serde(default)]
+    not_measured: Option<String>,
+}
+
+/// One configuration concern. It names one of `groups`, `adoption` and
+/// `not_measured`.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "Concern")]
+struct ConcernFile {
+    /// The concern, such as `Toolchain pins`.
+    name: String,
+    /// What measures it, for people, such as `the Language version group`.
+    #[serde(default)]
+    detail: Option<String>,
+    /// The paths of the groups whose rules and suites the line counts.
+    #[serde(default)]
+    #[schemars(with = "Option<Vec<String>>")]
+    groups: Option<Vec<Spanned<String>>>,
+    /// `true` for the line that judges each repository's report itself: a
+    /// repository is compliant with a current report that does not differ
+    /// from the imposed set.
+    #[serde(default)]
+    adoption: bool,
+    /// Why no report measures the concern, as a sentence.
+    #[serde(default)]
+    not_measured: Option<String>,
+}
+
+/// Repositories that the page leaves out for one reason.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "LeftOut")]
+pub(super) struct LeftOutFile {
+    /// Each repository's name, `owner/repo`.
+    #[schemars(with = "Vec<String>")]
+    repositories: Vec<Spanned<String>>,
+    /// Why the page leaves them out, as a sentence.
+    reason: String,
+}
+
+/// The roll-ups and the left-out list of a v2 config, once read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RollUpPlan {
+    /// The lines by language, in the config's order.
+    pub(crate) languages: Vec<PlanLine>,
+    /// The lines by configuration concern, in the config's order.
+    pub(crate) concerns: Vec<PlanLine>,
+    /// The repositories the page leaves out, in the config's order.
+    pub(crate) left_out: Vec<LeftOut>,
+}
+
+/// One line of a roll-up, as the config names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlanLine {
+    /// The line's name.
+    pub(crate) name: String,
+    /// What measures it, for people.
+    pub(crate) detail: Option<String>,
+    /// What the line counts.
+    pub(crate) measure: Measure,
+}
+
+/// What a line counts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Measure {
+    /// The checks of these groups.
+    Groups(Vec<PlanGroup>),
+    /// Each repository's report: whether it is current and does not differ
+    /// from the imposed set.
+    Adoption,
+    /// Nothing, for this reason.
+    Nothing(String),
+}
+
+/// A group that a line counts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlanGroup {
+    /// The group's path.
+    pub(crate) id: String,
+    /// The line of the config that names it, from 1.
+    pub(crate) line: usize,
+}
+
+/// Repositories that the page leaves out for one reason.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct LeftOut {
+    /// The repositories' names, in the config's order.
+    pub repositories: Vec<String>,
+    /// Why the page leaves them out, as the config gives it.
+    pub reason: String,
+}
+
+/// Reads the `[rollup]` and `[[left_out]]` tables of `text`, whose page
+/// covers the repositories `covered`, in lower case.
+///
+/// # Errors
+///
+/// Returns an invalid config at the table's line when a line has no name,
+/// repeats another line's name, or does not name exactly one thing to
+/// count, and when a left-out entry has no reason or names no repository;
+/// and at the repository's line when a left-out repository is not
+/// `owner/repo`, is named twice or is one the page covers.
+pub(super) fn plan(
+    text: &str,
+    file: RollUpFile,
+    left_out: Vec<Spanned<LeftOutFile>>,
+    covered: &BTreeSet<String>,
+) -> Result<RollUpPlan, ConfigProblem> {
+    let mut languages = Lines::new(text, "[[rollup.language]]", "groups or not_measured");
+    for spanned in file.language {
+        let at = spanned.span().start;
+        let language = spanned.into_inner();
+        languages.add(
+            at,
+            language.name,
+            language.detail,
+            language.groups,
+            false,
+            language.not_measured,
+        )?;
+    }
+    let mut concerns = Lines::new(
+        text,
+        "[[rollup.concern]]",
+        "groups, adoption = true or not_measured",
+    );
+    for spanned in file.concern {
+        let at = spanned.span().start;
+        let concern = spanned.into_inner();
+        concerns.add(
+            at,
+            concern.name,
+            concern.detail,
+            concern.groups,
+            concern.adoption,
+            concern.not_measured,
+        )?;
+    }
+    Ok(RollUpPlan {
+        languages: languages.read,
+        concerns: concerns.read,
+        left_out: left_out_of(text, left_out, covered)?,
+    })
+}
+
+/// The lines of one roll-up as they are read.
+struct Lines<'a> {
+    text: &'a str,
+    /// The table's name, for a refusal.
+    table: &'static str,
+    /// The keys of which a line names one, for a refusal.
+    keys: &'static str,
+    read: Vec<PlanLine>,
+}
+
+impl<'a> Lines<'a> {
+    const fn new(text: &'a str, table: &'static str, keys: &'static str) -> Self {
+        Self {
+            text,
+            table,
+            keys,
+            read: Vec::new(),
+        }
+    }
+
+    /// Reads the line whose table starts at the byte `at`.
+    fn add(
+        &mut self,
+        at: usize,
+        name: String,
+        detail: Option<String>,
+        groups: Option<Vec<Spanned<String>>>,
+        adoption: bool,
+        not_measured: Option<String>,
+    ) -> Result<(), ConfigProblem> {
+        let table = self.table;
+        let refused =
+            |message: String| ConfigProblem::invalid(Some(line_of(self.text, at)), message);
+        if name.trim().is_empty() {
+            return Err(refused(format!("a {table} has an empty name")));
+        }
+        if self.read.iter().any(|line| line.name == name) {
+            return Err(refused(format!("two {table} tables are named {name:?}")));
+        }
+        let measure = match (groups, adoption, not_measured) {
+            (Some(groups), false, None) if !groups.is_empty() => Measure::Groups(
+                groups
+                    .into_iter()
+                    .map(|group| PlanGroup {
+                        line: line_of(self.text, group.span().start),
+                        id: group.into_inner(),
+                    })
+                    .collect(),
+            ),
+            (Some(_), false, None) => {
+                return Err(refused(format!("{table} {name:?} names no group")));
+            }
+            (None, true, None) => Measure::Adoption,
+            (None, false, Some(reason)) if !reason.trim().is_empty() => Measure::Nothing(reason),
+            (None, false, Some(_)) => {
+                return Err(refused(format!(
+                    "{table} {name:?} has an empty not_measured, which says why nothing measures it"
+                )));
+            }
+            _ => {
+                return Err(refused(format!(
+                    "{table} {name:?} must name exactly one of {}",
+                    self.keys
+                )));
+            }
+        };
+        self.read.push(PlanLine {
+            name,
+            detail,
+            measure,
+        });
+        Ok(())
+    }
+}
+
+/// Reads the `[[left_out]]` tables, as [`plan`] says.
+fn left_out_of(
+    text: &str,
+    entries: Vec<Spanned<LeftOutFile>>,
+    covered: &BTreeSet<String>,
+) -> Result<Vec<LeftOut>, ConfigProblem> {
+    let mut seen = BTreeSet::new();
+    entries
+        .into_iter()
+        .map(|spanned| {
+            let start = spanned.span().start;
+            let refused = |at: usize, message: String| {
+                ConfigProblem::invalid(Some(line_of(text, at)), message)
+            };
+            let entry = spanned.into_inner();
+            if entry.reason.trim().is_empty() {
+                return Err(refused(
+                    start,
+                    "a [[left_out]] has an empty reason".to_owned(),
+                ));
+            }
+            if entry.repositories.is_empty() {
+                return Err(refused(
+                    start,
+                    "a [[left_out]] names no repository".to_owned(),
+                ));
+            }
+            let repositories = entry
+                .repositories
+                .into_iter()
+                .map(|repository| {
+                    let at = repository.span().start;
+                    let name = RepositoryName::parse(repository.get_ref()).ok_or_else(|| {
+                        refused(
+                            at,
+                            format!(
+                                "left-out repository {:?} is not a name of the form owner/repo",
+                                repository.get_ref()
+                            ),
+                        )
+                    })?;
+                    // GitHub names differ only in case for one repository.
+                    let lower = name.to_string().to_ascii_lowercase();
+                    if covered.contains(&lower) {
+                        return Err(refused(
+                            at,
+                            format!("repository {name} is left out and is in [[repositories]] too"),
+                        ));
+                    }
+                    if !seen.insert(lower) {
+                        return Err(refused(at, format!("repository {name} is left out twice")));
+                    }
+                    Ok(name.to_string())
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(LeftOut {
+                repositories,
+                reason: entry.reason,
+            })
+        })
+        .collect()
+}

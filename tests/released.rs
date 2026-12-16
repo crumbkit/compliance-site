@@ -8,7 +8,7 @@
 //! a published id has no frozen copy and is not on [`UNFROZEN`], and when a
 //! frozen copy names an id that compliance-site no longer publishes. A frozen
 //! copy that is removed while its id is still published fails as an id with
-//! no copy. A changed shape takes a new id, such as `compliance-site/config/v2`,
+//! no copy. A changed shape takes a new id, such as `compliance-site/config/v3`,
 //! with a new frozen copy beside the old one.
 //!
 //! The documents that crumbkit mounts in every tool, such as
@@ -24,7 +24,7 @@ use serde_json::Value;
 
 /// The published ids that have no frozen copy yet. A new format goes here
 /// until it is released.
-const UNFROZEN: &[&str] = &[];
+const UNFROZEN: &[&str] = &["compliance-site/compliance/v3", "compliance-site/config/v2"];
 
 /// The documents that crumbkit mounts in every tool under the tool's name.
 const CRUMBKIT_DOCUMENTS: &[&str] = &[
@@ -141,7 +141,6 @@ fn each_published_schema_matches_its_frozen_copy() {
 fn the_compliance_formats_are_released() {
     let published = published();
     for id in [
-        "compliance-site/compliance/v2",
         "compliance-site/config/v1",
         "compliance-site/fetch/v1",
         "compliance-site/fetched/v1",

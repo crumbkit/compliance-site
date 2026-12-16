@@ -1,4 +1,4 @@
-//! The `compliance-site/compliance/v2` document: one column per repository, one
+//! The `compliance-site/compliance/v3` document: one column per repository, one
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
@@ -37,6 +37,10 @@
 //! repository's own adoption note as a rule's requirement, so when the
 //! reports give a rule different ones the row holds none, and the pages name
 //! it by its standard and id.
+//!
+//! A v2 config adds `rollups` ([`super::rollup`]), `left_out`, and each
+//! column's `kind` and `source`. A document built from a v1 config holds none
+//! of them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -45,7 +49,7 @@ use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::config::Config;
+use super::config::{Config, Repository, Source};
 use super::drift::{self, Drift};
 use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
@@ -54,6 +58,7 @@ use super::report::{
     self, DeclaredBy, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource,
     SourceRun, SuiteRow, SuiteRun, Target, Unread,
 };
+use super::rollup::{self, Kind, LeftOut, ReportSource, RollUps};
 use super::state::{self, CellState};
 
 /// The code of a column whose repository has no report file.
@@ -115,6 +120,14 @@ pub struct ComplianceDocument {
     /// members keep their own rows in `rows`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joined: Vec<JoinedRow>,
+    /// The summary's roll-ups by language, kind and configuration concern;
+    /// absent for a v1 config, whose page has no summary.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rollups: Option<RollUps>,
+    /// The repositories the page leaves out and why, from the config; absent
+    /// when the config lists none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<LeftOut>,
     /// Each place where two reports disagree about a rule, in the order the
     /// build met them; absent when there is none. A warning leaves the exit
     /// code at 0.
@@ -351,6 +364,13 @@ pub struct RepositoryColumn {
     /// in the config; absent when the config names none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub every_hours: Option<u32>,
+    /// What the repository is, from a v2 config; absent for a v1 config.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<Kind>,
+    /// The workflow artifact that the report comes from, from a v2 config;
+    /// absent for a v1 config and for a source of another kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<ReportSource>,
 }
 
 /// One finished run of a repository's workflow on its branch, as the fetch
@@ -833,7 +853,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     let mut counts = StateCounts::default();
     let mut trial_counts = rows.iter().any(|row| row.trial).then(StateCounts::default);
     let mut report_counts = ReportCounts::default();
-    let repositories = config
+    let repositories: Vec<RepositoryColumn> = config
         .repositories
         .iter()
         .zip(columns.iter().zip(reads))
@@ -863,6 +883,10 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 column_counts,
             );
             column.every_hours = repository.every_hours;
+            if config.rollups.is_some() {
+                column.kind = repository.kind;
+                column.source = source_of(repository);
+            }
             if let Column::Read(report) = column_read {
                 column.not_reported = report
                     .rules
@@ -886,6 +910,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             column
         })
         .collect();
+    let rollups = rolled_up(config, &columns, &repositories, &rows);
     let next_build_at = config.every_hours.and_then(|hours| {
         inputs
             .built_at
@@ -919,8 +944,53 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         rows,
         groups,
         joined,
+        rollups,
+        left_out: config
+            .rollups
+            .as_ref()
+            .map_or_else(Vec::new, |plan| plan.left_out.clone()),
         warnings,
         site: None,
+    }
+}
+
+/// Returns the roll-ups the config asks for over `rows`, or `None` for a
+/// config v1 file. `read` and `repositories` are the columns in the config's
+/// order.
+fn rolled_up(
+    config: &Config,
+    read: &[Column<'_>],
+    repositories: &[RepositoryColumn],
+    rows: &[Row],
+) -> Option<RollUps> {
+    let plan = config.rollups.as_ref()?;
+    let superseded: Vec<bool> = read
+        .iter()
+        .map(|column| matches!(column, Column::Superseded(_)))
+        .collect();
+    Some(rollup::roll_up(
+        plan,
+        &config.repositories,
+        repositories,
+        &superseded,
+        rows,
+    ))
+}
+
+/// Returns the workflow artifact that `repository`'s report comes from, or
+/// `None` for a source of another kind.
+fn source_of(repository: &Repository) -> Option<ReportSource> {
+    match &repository.source {
+        Some(Source::GithubArtifact {
+            workflow,
+            artifact,
+            branch,
+        }) => Some(ReportSource {
+            workflow: workflow.as_str().to_owned(),
+            artifact: artifact.as_str().to_owned(),
+            branch: branch.as_str().to_owned(),
+        }),
+        Some(Source::Path { .. } | Source::Url) | None => None,
     }
 }
 
@@ -1210,6 +1280,8 @@ fn column_of(
         commits_since: None,
         commits_since_code: None,
         every_hours: None,
+        kind: None,
+        source: None,
     };
     match report {
         Column::Missing | Column::Superseded(_) => {

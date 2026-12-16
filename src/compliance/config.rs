@@ -1,6 +1,9 @@
-//! The `compliance-site/config/v1` file: the TOML that names the
-//! repositories a compliance build reads, the imposed rule set they are
-//! compared with, and how old a run may be before it reads stale.
+//! The config: the TOML that names the repositories a compliance build
+//! reads, the imposed rule set they are compared with, and how old a run may
+//! be before it reads stale. `compliance-site/config/v2` adds each
+//! repository's kind, the roll-ups of the page's summary and the repositories
+//! the page leaves out. A `compliance-site/config/v1` file still reads, and
+//! its page has no summary.
 //!
 //! [`Config::parse`] reads the text into the typed config, or returns a
 //! [`ConfigProblem`] that names the line of the first thing it refuses. The
@@ -20,10 +23,25 @@ use crate::spawn::{ArtifactName, BranchName, WorkflowName};
 
 mod checks;
 mod lenient;
+pub(super) mod rollup;
 pub(super) mod source;
 
-/// The id that the config's `schema` key must hold.
-pub(crate) const SCHEMA: &str = "compliance-site/config/v1";
+use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
+
+/// The id of a config with no roll-ups.
+pub(crate) const SCHEMA_V1: &str = "compliance-site/config/v1";
+
+/// The id of a config whose page has a summary.
+pub(crate) const SCHEMA_V2: &str = "compliance-site/config/v2";
+
+/// A config's version, which its `schema` key names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Version {
+    /// [`SCHEMA_V1`].
+    V1,
+    /// [`SCHEMA_V2`].
+    V2,
+}
 
 /// The imposed set's root when the config names none.
 const DEFAULT_ROOT: &str = "/rules";
@@ -75,6 +93,94 @@ pub(crate) struct ConfigFile {
     /// rule draws in a row of its own when left out.
     #[serde(default)]
     matrix: Option<MatrixFile>,
+}
+
+/// A `compliance-site/config/v2` file, as a person writes it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "compliance-site/config/v2")]
+pub(crate) struct ConfigFileV2 {
+    /// `compliance-site/config/v2`.
+    // [`lenient::problem`] checks the id before this type is read.
+    #[serde(rename = "schema")]
+    _schema: String,
+    /// The name of the set of repositories the page covers, such as
+    /// `platform`, which the page's heading and its coverage card use.
+    title: String,
+    /// The most whole days since a report or a suite's run before it reads
+    /// stale, 7 when left out.
+    #[serde(default)]
+    #[schemars(with = "Option<u32>", range(min = 1))]
+    stale_after_days: Option<Spanned<u32>>,
+    /// Where each repository's report comes from, unless the repository
+    /// names its own source. `compliance-site fetch` reads it, and
+    /// the build reads only its `every_hours`.
+    #[serde(default)]
+    source: Option<SourceFile>,
+    /// Where the suites' runs come from, which the build checks and does
+    /// not read.
+    #[serde(default, rename = "audits")]
+    _audits: Option<Audits>,
+    /// How often the controls job builds the pages.
+    #[serde(default)]
+    build: Option<Build>,
+    /// The imposed rule set that every repository's rules are compared
+    /// with.
+    imposed: ImposedFile,
+    /// Each repository whose report the build reads, in the order the
+    /// pages show them.
+    #[schemars(with = "Vec<RepositoryFileV2>")]
+    repositories: Vec<Spanned<RepositoryFileV2>>,
+    /// How the Compliance page's matrix draws groups of rules; each group's
+    /// rule draws in a row of its own when left out.
+    #[serde(default)]
+    matrix: Option<MatrixFile>,
+    /// The lines of the summary's roll-ups by language and by configuration.
+    #[serde(default)]
+    rollup: RollUpFile,
+    /// The repositories the page leaves out, each with the reason.
+    #[serde(default)]
+    #[schemars(with = "Vec<LeftOutFile>")]
+    left_out: Vec<Spanned<LeftOutFile>>,
+}
+
+impl From<ConfigFile> for ConfigFileV2 {
+    /// The same config with no kind, roll-up or left-out repository.
+    fn from(file: ConfigFile) -> Self {
+        Self {
+            _schema: file._schema,
+            title: file.title,
+            stale_after_days: file.stale_after_days,
+            source: file.source,
+            _audits: file._audits,
+            build: file.build,
+            imposed: file.imposed,
+            repositories: file
+                .repositories
+                .into_iter()
+                .map(|repository| {
+                    let span = repository.span();
+                    let RepositoryFile {
+                        name,
+                        group,
+                        source,
+                    } = repository.into_inner();
+                    Spanned::new(
+                        span,
+                        RepositoryFileV2 {
+                            name,
+                            kind: None,
+                            group,
+                            source,
+                        },
+                    )
+                })
+                .collect(),
+            matrix: file.matrix,
+            rollup: RollUpFile::default(),
+            left_out: Vec::new(),
+        }
+    }
 }
 
 /// How the matrix draws groups of rules, as a person writes it.
@@ -268,6 +374,26 @@ struct RepositoryFile {
     source: Option<SourceFile>,
 }
 
+/// One repository, as a v2 config names it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct RepositoryFileV2 {
+    /// The repository's name, `owner/repo`. Its report is
+    /// `<reports>/<owner>/<repo>.json`.
+    name: String,
+    /// What the repository is: `command-line-tool`, `service`, `library` or
+    /// `standard`, which names its line of the roll-up by tool or service.
+    #[schemars(with = "Kind")]
+    kind: Option<Kind>,
+    /// The heading the pages show the repository under.
+    #[serde(default)]
+    group: Option<String>,
+    /// Where this repository's report comes from, in place of the
+    /// config's `[source]`.
+    #[serde(default)]
+    source: Option<SourceFile>,
+}
+
 /// A config the build can use: every default applied and every repository
 /// named once.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -284,6 +410,9 @@ pub(crate) struct Config {
     pub(crate) repositories: Vec<Repository>,
     /// How the matrix draws groups of rules.
     pub(crate) matrix: Matrix,
+    /// The summary's roll-ups and the left-out repositories; `None` for a v1
+    /// config, whose page has no summary.
+    pub(crate) rollups: Option<RollUpPlan>,
 }
 
 /// The imposed rule set that drift is measured against.
@@ -317,6 +446,8 @@ impl Imposed {
 pub(crate) struct Repository {
     /// The repository's name, `owner/repo`.
     pub(crate) name: RepositoryName,
+    /// What it is; `None` in a v1 config.
+    pub(crate) kind: Option<Kind>,
     /// The heading the pages show it under.
     pub(crate) group: Option<String>,
     /// Where its report comes from: its own source, or else the config's.
@@ -474,7 +605,8 @@ fn trial_folder(
 }
 
 impl Config {
-    /// Reads `text`, a `compliance-site/config/v1` file.
+    /// Reads `text`, a `compliance-site/config/v1` or
+    /// `compliance-site/config/v2` file.
     ///
     /// # Errors
     ///
@@ -483,25 +615,27 @@ impl Config {
     /// kind is `board`, a source lacks a key its kind needs or names a
     /// workflow, artifact or branch that breaks its rule, a repository's
     /// name is not `owner/repo`, a repository is named twice, one repository's report is another's fetch record, as for
-    /// `owner/app` and `owner/app.fetch`, or `[imposed] trial` is not under
-    /// `[imposed] root`.
+    /// `owner/app` and `owner/app.fetch`, `[imposed] trial` is not under
+    /// `[imposed] root`, or a v2 config gives a repository no kind or breaks
+    /// a rule of [`rollup::plan`].
     #[cfg(test)]
     pub(crate) fn parse(text: &str) -> Result<Self, ConfigProblem> {
         Self::parse_from(text, Origin::File)
     }
 
-    /// Reads `text`, a `compliance-site/config/v1` file or record
-    /// from `origin`.
+    /// Reads `text`, a config file or record from `origin`.
     ///
     /// # Errors
     ///
     /// As [`Config::parse`], and also, at the `path` line, when a record's
     /// `path` is absolute or holds `..`.
     pub(crate) fn parse_from(text: &str, origin: Origin) -> Result<Self, ConfigProblem> {
-        if let Some(problem) = lenient::problem(text) {
-            return Err(problem);
+        let version = lenient::version(text)?;
+        let file = match version {
+            Version::V1 => toml::from_str::<ConfigFile>(text).map(ConfigFileV2::from),
+            Version::V2 => toml::from_str(text),
         }
-        let file: ConfigFile = toml::from_str(text).map_err(|error| {
+        .map_err(|error| {
             ConfigProblem::invalid(
                 error.span().map(|span| line_of(text, span.start)),
                 error.message().trim_end().to_owned(),
@@ -599,6 +733,9 @@ impl Config {
                     format!("repository {name} is named twice"),
                 ));
             }
+            if version == Version::V2 {
+                needs_kind(&name, repository.kind, line)?;
+            }
             let (source, every_hours) = match &repository.source {
                 Some(own) => {
                     let place = format!("the source of repository {name}");
@@ -616,6 +753,7 @@ impl Config {
             };
             repositories.push(Repository {
                 name,
+                kind: repository.kind,
                 group: repository.group,
                 source,
                 every_hours,
@@ -628,6 +766,10 @@ impl Config {
             .map(|matrix| matrix_of(text, matrix))
             .transpose()?
             .unwrap_or_default();
+        let rollups = match version {
+            Version::V1 => None,
+            Version::V2 => Some(rollup::plan(text, file.rollup, file.left_out, &seen)?),
+        };
         Ok(Self {
             title: file.title,
             stale_after_days,
@@ -640,8 +782,30 @@ impl Config {
             },
             repositories,
             matrix,
+            rollups,
         })
     }
+}
+
+/// Checks that a config v2 repository names its kind.
+///
+/// # Errors
+///
+/// Returns an invalid config at `line` when `kind` is missing.
+fn needs_kind(
+    name: &RepositoryName,
+    kind: Option<Kind>,
+    line: Option<usize>,
+) -> Result<(), ConfigProblem> {
+    if kind.is_some() {
+        return Ok(());
+    }
+    Err(ConfigProblem::invalid(
+        line,
+        format!(
+            "repository {name} names no kind, which is command-line-tool, service, library or standard"
+        ),
+    ))
 }
 
 /// Reads the `[matrix]` table of `text`.

@@ -1,0 +1,215 @@
+//! The document and the page that a `compliance-site/config/v2` file builds:
+//! its roll-ups, its kinds and the repositories it leaves out.
+//!
+//! `tests/fixtures/rollups/` holds the config and its reports, whose
+//! repositories are invented. The document this test keeps beside them is the
+//! one the page's own tests draw (`ui/tests/fixtures/compliance/rollup.ts`).
+//! `SNAPSHOTS=overwrite cargo test` rewrites it.
+
+#![cfg(test)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the tests start the compliance-site binary"
+)]
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+use serde_json::{Value, json};
+
+/// An hour after the fixture reports were made.
+const BUILT_AT: &str = "2026-12-01T07:00:00Z";
+
+/// Returns the path of `relative` in the repository.
+fn here(relative: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(relative)
+}
+
+/// The text of the fixture config.
+fn config() -> String {
+    std::fs::read_to_string(here("tests/fixtures/rollups/compliance.toml")).unwrap()
+}
+
+/// Runs `compliance-site build --json` with `config`'s text over the fixture
+/// reports, writing the page into `out`.
+fn build(config: &str, out: &Path) -> Output {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("compliance.toml");
+    std::fs::write(&path, config).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_compliance-site"))
+        .args([
+            "build",
+            "--json",
+            "--config",
+            path.to_str().unwrap(),
+            "--reports",
+            here("tests/fixtures/rollups/reports").to_str().unwrap(),
+            "--built-at",
+            BUILT_AT,
+            "--out",
+            out.to_str().unwrap(),
+        ])
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("XDG_STATE_HOME", dir.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
+
+/// The document that a build of `config` writes into `out`.
+fn written(config: &str, out: &Path) -> Value {
+    let output = build(config, out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    serde_json::from_slice(&std::fs::read(out.join("compliance.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn a_v2_config_builds_the_document_that_the_page_tests_draw() {
+    let out = tempfile::tempdir().unwrap();
+    let document = written(&config(), out.path());
+    let schema: Value = serde_json::from_slice(
+        &std::fs::read(here(
+            "tests/golden/schemas/compliance-site-compliance-v3.json",
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let problems: Vec<String> = jsonschema::validator_for(&schema)
+        .unwrap()
+        .iter_errors(&document)
+        .map(|error| format!("{error} at {}", error.instance_path()))
+        .collect();
+    assert!(problems.is_empty(), "{problems:#?}");
+    let golden = here("tests/fixtures/rollups/compliance.json");
+    if std::env::var_os("SNAPSHOTS").is_some_and(|value| value == "overwrite") {
+        let text = serde_json::to_string_pretty(&document).unwrap();
+        std::fs::write(&golden, text + "\n").unwrap();
+        return;
+    }
+    let expected: Value = serde_json::from_slice(&std::fs::read(&golden).unwrap()).unwrap();
+    assert_eq!(
+        document,
+        expected,
+        "{} differs; run SNAPSHOTS=overwrite cargo test to rewrite it",
+        golden.display()
+    );
+}
+
+#[test]
+fn the_document_holds_each_line_the_kinds_and_the_repositories_left_out() {
+    let out = tempfile::tempdir().unwrap();
+    let document = written(&config(), out.path());
+    let data = &document["data"];
+    let states = |line: &Value| -> Vec<String> {
+        line["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|cell| cell["state"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // In the config's order: cabin, charts, ferry, lantern, notes, rules.
+    assert_eq!(
+        states(&data["rollups"]["languages"][0]),
+        [
+            "opted_out",
+            "not_counted",
+            "stale",
+            "stale",
+            "not_counted",
+            "not_counted"
+        ]
+    );
+    assert_eq!(
+        states(&data["rollups"]["concerns"][0]),
+        [
+            "compliant",
+            "compliant",
+            "failing",
+            "compliant",
+            "failing",
+            "compliant"
+        ]
+    );
+    assert_eq!(
+        data["rollups"]["languages"][2]["reason"],
+        "No shell standard exists."
+    );
+    assert_eq!(data["rollups"]["kinds"][1]["kind"], "service");
+    assert_eq!(data["left_out"][0]["reason"], "It holds only a README.");
+    assert_eq!(data["repositories"][0]["kind"], "command-line-tool");
+}
+
+#[test]
+fn a_line_that_names_a_group_no_report_carries_is_refused_at_its_line() {
+    // Every report must be read before a group counts as unknown, so the
+    // repository without one leaves the config.
+    let text = config()
+        .replace(
+            "[[repositories]]\nname = \"example/notes\"\nkind = \"library\"\n",
+            "",
+        )
+        .replace("/rules/groups/pins", "/rules/groups/pin");
+    let line = text
+        .lines()
+        .position(|line| line.contains("/rules/groups/pin\""))
+        .unwrap()
+        + 1;
+    let out = tempfile::tempdir().unwrap();
+    let output = build(&text, out.path());
+    assert_eq!(output.status.code(), Some(1));
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::group_unknown"
+    );
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_repository_without_a_kind_is_refused_and_nothing_is_written() {
+    let out = tempfile::tempdir().unwrap();
+    let output = build(&config().replace("kind = \"standard\"\n", ""), out.path());
+    assert_eq!(output.status.code(), Some(1));
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "compliance-site::compliance::config_invalid"
+    );
+    assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn markup_and_control_characters_of_the_config_reach_the_page_as_text() {
+    let hostile = "</script><img src=x onerror=alert(1)>\u{1b}[31m\u{202e}";
+    let escaped = "</script><img src=x onerror=alert(1)>\\u001B[31m\\u202E";
+    let text = config()
+        .replace("name = \"Rust\"", &format!("name = \"Rust{escaped}\""))
+        .replace(
+            "\"It holds only a README.\"",
+            &format!("\"A README.{escaped}\""),
+        );
+    let out = tempfile::tempdir().unwrap();
+    let document = written(&text, out.path());
+    assert_eq!(
+        document["data"]["rollups"]["languages"][0]["name"],
+        json!(format!("Rust{hostile}"))
+    );
+    assert_eq!(
+        document["data"]["left_out"][0]["reason"],
+        json!(format!("A README.{hostile}"))
+    );
+    let page = std::fs::read_to_string(out.path().join("compliance.html")).unwrap();
+    assert!(!page.contains("<img src=x"), "no element of the config's");
+    assert!(
+        page.contains("\\u003cimg src=x onerror=alert(1)>"),
+        "the page holds the text with its < escaped"
+    );
+    assert!(!page.contains('\u{1b}'), "the control character is escaped");
+}

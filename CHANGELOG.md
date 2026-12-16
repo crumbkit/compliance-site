@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- `build` and `fetch` read `compliance-site/config/v2`, which gives each
+  repository a `kind` and adds `[[rollup.language]]`, `[[rollup.concern]]`
+  and `[[left_out]]`. Its page says what it covers and which repositories it
+  leaves out and why, and rolls the repositories up by language, by tool or
+  service, by configuration and by repository. A count links to the rows and
+  repositories it stands for. docs/compliance.md describes the keys. A
+  `compliance-site/config/v1` file still reads, and its page is unchanged.
+- `compliance.json` is now a `compliance-site/compliance/v3` document. It
+  adds `rollups`, `left_out` and, for each repository, `kind` and `source`,
+  all absent for a config v1 file, and changes nothing else. A program that
+  checks the id must accept v3, and `@crumbkit/compliance-headless` reads
+  only v3.
 - Each failure of `build` and `fetch` now states its next step as a typed
   recovery in place of prose. A failure that needs a repair has a
   recovery of kind `after`, whose `repair` says what to fix and whose

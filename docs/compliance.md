@@ -324,11 +324,76 @@
   unchanged. A cell a suite decides shows the suite's run age, or "no
   run", under its chip.
 
+## Roll-ups and the repositories left out
+
+- A `compliance-site/config/v2` file gives the Compliance page a summary
+  and a statement of what it covers. It holds every key of config v1 and
+  adds the ones below. A `compliance-site/config/v1` file still reads, and
+  its page has no summary.
+- `title` names the set of repositories, such as `platform`: the page is
+  headed "platform compliance" and covers "14 platform repositories".
+- Each repository names its `kind`: `command-line-tool`, `service`,
+  `library` or `standard`.
+- `[[rollup.language]]` and `[[rollup.concern]]` are the lines of By
+  language and By configuration. A line has a `name`, an optional `detail`
+  that says what measures it, and exactly one of:
+  - `groups`: the paths of the groups whose imposed rules and suites it
+    counts;
+  - `not_measured`: why nothing measures it, which the page shows in place
+    of counts;
+  - `adoption = true`, for a concern: whether the report itself is current
+    and does not differ from the imposed set.
+- `[[left_out]]` lists `repositories` that the page leaves out for one
+  `reason`.
+
+```toml
+[[repositories]]
+name = "owner/app"
+kind = "service"
+
+[[rollup.language]]
+name = "Rust"
+detail = "rust-standards"
+groups = ["/rules/groups/rust"]
+
+[[rollup.language]]
+name = "Shell"
+not_measured = "No shell standard exists."
+
+[[left_out]]
+repositories = ["owner/old"]
+reason = "It is archived."
+```
+
+- A repository counts once on a line, in the worst state of the checks the
+  line counts there. One that fails or cannot be read makes it failing. One
+  that is stale or not reported makes it stale. One whose checks are current
+  except for rules it opted out of is opted out. A check that is written or
+  not applicable takes no part, and a repository with no other check is not
+  counted. Rules in trial take no part.
+- A repository with no readable report is failing on the line of its kind
+  and on each concern. No report says which languages it uses, so no
+  language counts it, unless an earlier run's report still says which rules
+  reach it.
+- On an `adoption` line, a report that is old, or that read another commit
+  of the imposed set, is stale, and one that differs in any other way is
+  failing.
+- A missing `kind`, a name given twice, a line with none or two of the keys
+  above, an empty list or reason, and a repository that is both covered and
+  left out, or left out twice, fail with
+  `compliance-site::compliance::config_invalid` at their line. A group that
+  no report carries fails with `compliance-site::compliance::group_unknown`
+  at its line, unless a repository's report was not read, which may carry
+  it. Nothing is written.
+- The document gains `rollups`, with each repository's state on each line,
+  and `left_out`, and each repository gains its `kind` and the `source` of
+  its report.
+
 ## The files the build writes
 
 `compliance-site build --out <DIR>` writes two files:
 
-- `compliance.json`: the `compliance-site/compliance/v2` document.
+- `compliance.json`: the `compliance-site/compliance/v3` document.
 - `compliance.html`: one page that draws that document with no server.
 
 ## The page
@@ -457,6 +522,15 @@
   browser that refuses storage, such as a private window or a
   Flare share's frame, keeps the choices in the address only, and the page
   says "Not kept: this browser does not let the page store it".
+- A page built from a config v2 file opens with its title, what it was built
+  from and what it covers, with the repositories left out in a list that
+  opens. Under the tiles, four cards count the shown repositories By
+  language, By tool or service, By configuration and By repository, whose
+  counts are checks. Each count that is not zero links to the matrix
+  narrowed to the repositories and rows it stands for, kept in the address
+  as `#/?by=language&line=Rust&state=stale`. A bar over the matrix names the
+  count, and Show all rows ends it, as does a tile, a Rows choice or a Show
+  choice. A count the document does not have is ignored.
 - The page follows the system's light or dark appearance.
 - Links to the build run and to each report's GitHub Actions run open in
   a new tab. The page itself makes no request for them.
@@ -490,5 +564,5 @@
   with `compliance-site::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 118 kB brotli by the `compliance page`
+- The empty page is held under 122 kB brotli by the `compliance page`
   budget in `ui/package.json`.

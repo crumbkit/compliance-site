@@ -1,5 +1,5 @@
 // This file is generated. Do not edit it by hand.
-// ui/scripts/schemas/zodFromJsonSchema.ts wrote it from tests/golden/schemas/compliance-site-compliance-v2.json.
+// ui/scripts/schemas/zodFromJsonSchema.ts wrote it from tests/golden/schemas/compliance-site-compliance-v3.json.
 // Change the source and run `pnpm run schemas` in ui/ to write it again.
 import { z } from "../../zod.ts";
 
@@ -317,6 +317,18 @@ export const SourceRunSchema = z.object({
   run_number: z.number().int().nonnegative(),
 });
 
+/** What a repository is, which puts it on a line of the By tool or service
+ * roll-up. */
+export const KindSchema = z.enum(["command-line-tool", "service", "library", "standard"]);
+
+/** Where a repository's report comes from: the artifact of a workflow's
+ * newest run on a branch. */
+export const ReportSourceSchema = z.object({
+  artifact: z.string(),
+  branch: z.string(),
+  workflow: z.string(),
+});
+
 /** One repository's column. */
 export const RepositoryColumnSchema = z.object({
   age_s: z.number().int().nonnegative().nullable(),
@@ -344,6 +356,8 @@ export const RepositoryColumnSchema = z.object({
   rules_from: z.string().nullable(),
   source_run: SourceRunSchema.nullable(),
   uncommitted: z.boolean().nullable(),
+  kind: KindSchema.nullable().optional(),
+  source: ReportSourceSchema.nullable().optional(),
 });
 
 /** The record that left an obligation owed, as a report names it. */
@@ -391,6 +405,49 @@ export const SiteFilesSchema = z.object({
   warnings: z.array(z.string()),
 });
 
+/** Repositories that the page leaves out for one reason. */
+export const LeftOutSchema = z.object({
+  reason: z.string(),
+  repositories: z.array(z.string()),
+});
+
+/** What a repository reads on a line, worst first. */
+export const LineStateSchema = z.enum(["failing", "stale", "opted_out", "compliant", "not_counted"]);
+
+/** A repository's state on one line. */
+export const LineCellSchema = z.object({
+  repository: z.string(),
+  state: LineStateSchema,
+});
+
+/** What a line of a roll-up counts. */
+export const LineMeasureSchema = z.enum(["groups", "adoption", "nothing"]);
+
+/** One language or one configuration concern. */
+export const RollUpLineSchema = z.object({
+  cells: z.array(LineCellSchema),
+  detail: z.string().nullable(),
+  groups: z.array(z.string()),
+  measure: LineMeasureSchema,
+  name: z.string(),
+  reason: z.string().nullable(),
+});
+
+/** One kind of repository. The line counts every rule and suite of each
+ * repository of the kind. */
+export const KindLineSchema = z.object({
+  cells: z.array(LineCellSchema),
+  kind: KindSchema,
+});
+
+/** The summary's roll-ups, each by its lines in the order the page lists
+ * them. */
+export const RollUpsSchema = z.object({
+  concerns: z.array(RollUpLineSchema),
+  kinds: z.array(KindLineSchema),
+  languages: z.array(RollUpLineSchema),
+});
+
 /** The compliance of every repository the config names, as the pages draw
  * it. */
 export const ComplianceDocumentSchema = z.object({
@@ -410,9 +467,11 @@ export const ComplianceDocumentSchema = z.object({
   title: z.string(),
   trial_counts: StateCountsSchema.nullable().optional(),
   warnings: z.array(BuildWarningSchema).optional(),
+  left_out: z.array(LeftOutSchema).optional(),
+  rollups: RollUpsSchema.nullable().optional(),
 });
 
-/** Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set. */
+/** Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the summary's roll-ups by language, kind and configuration, and where each repository differs from the imposed rule set. */
 export const ComplianceEnvelopeSchema = z.object({
   data: ComplianceDocumentSchema,
   dry_run: z.literal(true).optional(),
@@ -558,5 +617,5 @@ export const ComplianceEnvelopeSchema = z.object({
     sentence: z.string().optional(),
     url: z.string().optional(),
   })),
-  schema: z.literal("compliance-site/compliance/v2"),
+  schema: z.literal("compliance-site/compliance/v3"),
 });
