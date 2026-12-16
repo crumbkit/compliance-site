@@ -181,6 +181,7 @@ export function Summary({
           </div>
         ))}
       </dl>
+      {summary.unreported === null ? null : <div className="cs-cap">{summary.unreported}</div>}
       <div className="cs-cols2 cs-rollups">
         {summary.cards.map((card) => (
           <Card key={card.by} card={card} hash={hash} />

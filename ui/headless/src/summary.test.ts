@@ -3,7 +3,7 @@ import rollups from "../../../tests/fixtures/rollups/compliance.json" with { typ
 import { type ComplianceDocument, parseDocument } from "./document.ts";
 import { type MatrixRow, matrixRows } from "./matrix.ts";
 import { type RollUpChoice, rollUpRows, type SummaryView, summaryView } from "./summary.ts";
-import { fixtureDocument } from "./testDocuments.ts";
+import { fixtureDocument, withColumn } from "./testDocuments.ts";
 import { phraseText } from "./words.ts";
 
 /** Every repository of the sample: cabin, charts, ferry, lantern, notes, rules. */
@@ -145,6 +145,27 @@ describe("the summary of a compliance-site/config/v2 page", () => {
     ]);
   });
 
+  it("says how many rules have no result in any report, each once, whichever repositories are shown", () => {
+    const one = withColumn("example/cabin", { not_reported: ["/rules/rust/spawn"] }, sample());
+    expect(viewOf(one).unreported).toBe(
+      "1 more rule has no result in any repository's report, so no count here includes it. Each repository's page lists its own.",
+    );
+    const two = withColumn(
+      "example/ferry",
+      { not_reported: ["/rules/rust/fuzz", "/rules/rust/spawn"] },
+      one,
+    );
+    const sentence =
+      "2 more rules have no result in any repository's report, so no count here includes them. Each repository's page lists its own.";
+    expect(viewOf(two).unreported).toBe(sentence);
+    expect(viewOf(two, [5]).unreported).toBe(sentence);
+    expect(viewOf(two).cards).toEqual(viewOf().cards);
+  });
+
+  it("says nothing of such rules when every rule a report names has a row", () => {
+    expect(viewOf().unreported).toBeNull();
+  });
+
   it("counts only the shown repositories, and draws no kind that none of them has", () => {
     const view = viewOf(sample(), [0, 2]);
     expect(figures(view, "language", "Rust")).toEqual(["0", "0", "1", "1"]);
@@ -162,6 +183,24 @@ describe("the rows that a count of the summary stands for", () => {
     expect(kept?.text).toBe(
       "the 2 Rust rows where ferry or lantern is stale or not reported, with those 2 repositories.",
     );
+  });
+
+  it("leaves out a row of another group and a repository's own rule, though they are stale too", () => {
+    const document = sample((data) => {
+      for (const row of data.rows) {
+        const ferry = row.cells[2];
+        if (row.id === "/rules/docs/readme" && ferry) ferry.state = "stale";
+        if (row.id === "/rules/rust/owned-threads") row.source = "repository";
+      }
+    });
+    const kept = keptBy({ by: "language", line: "Rust", state: "stale" }, document);
+    expect(kept?.rows).toEqual(["/rules/rust/clock"]);
+    const ferry = keptBy({ by: "repository", line: "example/ferry", state: "stale" }, document);
+    expect(ferry?.rows).toEqual([
+      "/rules/docs/readme",
+      "/rules/rust/clock",
+      "/rules/rust/owned-threads",
+    ]);
   });
 
   it("counts a suite on a concern's line", () => {

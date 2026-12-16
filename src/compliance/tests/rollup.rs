@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::super::config::{Config, ProblemKind};
 use super::super::document::{self, Inputs, Read};
 use super::super::rollup::{self, LineMeasure, LineState, ReportSource, RollUps};
-use super::{APP, at_days, at_hours, missing, read, value};
+use super::{APP, at_days, at_hours, fetched, missing, read, run, value, with_record};
 use crate::compliance::report::{Report, Unread};
 use crate::compliance::{ComplianceDocument, Kind};
 
@@ -253,6 +253,27 @@ fn a_repository_with_no_report_fails_its_kind_and_every_concern_and_no_language(
 }
 
 #[test]
+fn a_language_still_counts_a_repository_whose_newest_run_uploaded_no_report() {
+    let clean = clean();
+    let older = run("owner/app", 9101, 11, &"d".repeat(40), true);
+    let newest = run("owner/app", 9102, 12, &"e".repeat(40), false);
+    let record = fetched("owner/app", Some(newest), Some(older), Some(0));
+    let rollups = document::build(
+        &Config::parse(CONFIG).unwrap(),
+        &[
+            with_record(read(&clean), record),
+            read(&clean).into(),
+            read(&clean).into(),
+            read(&clean).into(),
+        ],
+        &at_hours(1),
+    )
+    .rollups
+    .unwrap();
+    assert_eq!(app_states(&rollups), [LineState::Failing; 3]);
+}
+
+#[test]
 fn an_unreadable_report_reads_as_no_report() {
     let clean = clean();
     let unread = Err(Unread::Invalid {
@@ -328,6 +349,48 @@ fn a_rule_in_trial_counts_on_no_line() {
         ("/rules/pins/a", "within", PINS),
     ]);
     assert_eq!(app_states(&beside_clean(&app)), [LineState::Compliant; 3]);
+}
+
+#[test]
+fn a_rule_in_trial_that_a_report_lacks_does_not_fail_the_adoption_line() {
+    let trial = "/rules/imposed/trial/rust";
+    let adoption = |lacked: &str| {
+        let mut app = clean();
+        app["drift"]["not_reached"] = json!([lacked]);
+        let other = report(&[(trial, "within", RUST), ("/rules/pins/a", "within", PINS)]);
+        built(
+            [read(&app), read(&other), read(&other), read(&other)],
+            &at_hours(1),
+        )
+        .rollups
+        .unwrap()
+        .concerns[0]
+            .cells[0]
+            .state
+    };
+    assert_eq!(adoption(trial), LineState::Compliant);
+    assert_eq!(adoption("/rules/rust/z"), LineState::Failing);
+}
+
+#[test]
+fn a_repositorys_own_rule_in_a_lines_group_counts_on_no_language_or_concern() {
+    let mut app = report(&[
+        ("/rules/rust/a", "within", RUST),
+        ("/rules/pins/a", "within", PINS),
+        ("/rules/own/rust", "over", RUST),
+        ("/rules/own/pins", "over", PINS),
+    ]);
+    for at in [2, 3] {
+        app["rules"][at]["source"] = json!("repository");
+    }
+    assert_eq!(
+        app_states(&beside_clean(&app)),
+        [
+            LineState::Compliant,
+            LineState::Failing,
+            LineState::Compliant
+        ]
+    );
 }
 
 #[test]

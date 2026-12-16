@@ -3,7 +3,7 @@
 // back, and the page passes axe and fits a phone.
 import { pathToFileURL } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import { rollUpSampleJson } from "../fixtures/compliance/rollup";
+import { rollUpSampleJson, rollUpUnreportedJson } from "../fixtures/compliance/rollup";
 import { expectNoAccessibilityViolations, test } from "./checks";
 import { pageWith } from "./pages";
 
@@ -52,7 +52,37 @@ test("the list of repositories left out opens from the keyboard", async ({ page 
   await expect(reason).toBeVisible();
 });
 
+const unreported = pageWith(rollUpUnreportedJson(["/rules/rust/fuzz", "/rules/rust/spawn"]));
+
+test("the page says how many rules are in no count, and each repository's page lists its own", async ({
+  page,
+}) => {
+  const base = pathToFileURL(unreported).href;
+  await page.goto(`${base}#/`);
+  await expect(
+    page.getByText("2 more rules have no result in any repository's report"),
+  ).toBeVisible();
+  for (const name of ["example/cabin", "example/ferry"]) {
+    await page.goto(`${base}#/repositories/${encodeURIComponent(name)}`);
+    const card = page.getByRole("region", { name: "Not reported, not in the matrix · 2" });
+    await expect(card.getByRole("listitem")).toHaveText(["rust fuzz", "rust spawn"]);
+  }
+});
+
 for (const width of [1280, 390]) {
+  test(`the page that names rules in no count passes axe and fits a ${width} px window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${pathToFileURL(unreported).href}#/`);
+    await expect(page.getByText("2 more rules have no result")).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test(`the page passes axe and is no wider than a ${width} px window, whole and narrowed`, async ({
     page,
   }) => {

@@ -4,6 +4,7 @@
 // build writes.
 import { type ComplianceDocument, parseDocument } from "@crumbkit/compliance-headless/document";
 import built from "../../../../tests/fixtures/rollups/compliance.json" with { type: "json" };
+import { withColumn } from "../../../headless/src/testDocuments.ts";
 
 /** The sample as compliance.json holds it. */
 export const rollUpSampleJson: unknown = built;
@@ -16,4 +17,14 @@ export function rollUpDocument(): ComplianceDocument {
 /** Returns the sample as compliance.json holds it, with `document` in place of its own. */
 export function rollUpSampleOf(document: ComplianceDocument): unknown {
   return { ...built, data: document };
+}
+
+/**
+ * Returns the sample as a build writes it when cabin's report and ferry's
+ * name `rules` as not reported and no report gives them a result.
+ */
+export function rollUpUnreportedJson(rules: readonly string[]): unknown {
+  const not_reported = [...rules];
+  const cabin = withColumn("example/cabin", { not_reported }, rollUpDocument());
+  return rollUpSampleOf(withColumn("example/ferry", { not_reported }, cabin));
 }

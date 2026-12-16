@@ -7,7 +7,8 @@
   and `[[left_out]]`. Its page says what it covers and which repositories it
   leaves out and why, and rolls the repositories up by language, by tool or
   service, by configuration and by repository. A count links to the rows and
-  repositories it stands for. docs/compliance.md describes the keys. A
+  repositories it stands for. A sentence beside the key says how many rules
+  no count includes. docs/compliance.md describes the keys. A
   `compliance-site/config/v1` file still reads, and its page is unchanged.
 - `compliance.json` is now a `compliance-site/compliance/v3` document. It
   adds `rollups`, `left_out` and, for each repository, `kind` and `source`,

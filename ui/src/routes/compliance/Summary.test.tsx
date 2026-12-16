@@ -5,12 +5,14 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Site } from "@/compliance-site/Site";
+import { withColumn } from "../../../headless/src/testDocuments.ts";
 import {
   rollUpDocument,
   rollUpSampleJson,
   rollUpSampleOf,
+  rollUpUnreportedJson,
 } from "../../../tests/fixtures/compliance/rollup.ts";
-import { sampleJson } from "../../../tests/fixtures/compliance/sample.ts";
+import { sampleDocument, sampleJson } from "../../../tests/fixtures/compliance/sample.ts";
 import { chosenCount, filtersAddress } from "./filters.ts";
 
 /** Draws the site at `hash` over `json`. */
@@ -63,8 +65,33 @@ describe("the summary of the Compliance page", () => {
     expect(screen.getByText("No shell standard exists.", { exact: false })).toBeTruthy();
   });
 
+  it.each([
+    [1, /^1 more rule has no result in any repository's report, so no count here includes it\./],
+    [
+      2,
+      /^2 more rules have no result in any repository's report, so no count here includes them\./,
+    ],
+  ])("says beside the key that %i rules are in no count", async (count, sentence) => {
+    const rules = ["/rules/rust/fuzz", "/rules/rust/spawn"].slice(0, count);
+    await drawAt("#/", rollUpUnreportedJson(rules));
+    const said = screen.getByText(sentence);
+    const key = screen.getByText(/^Compliant: every check/).closest("dl");
+    expect(said.previousElementSibling).toBe(key);
+  });
+
+  it("says nothing of such rules on a page that has none", async () => {
+    await drawAt("#/");
+    expect(screen.queryByText(/no result in any repository's report/)).toBeNull();
+  });
+
   it("draws nothing of it on a page built from a v1 config", async () => {
-    await drawAt("#/", sampleJson);
+    const document = withColumn(
+      "web-portal",
+      { not_reported: ["/rules/rust/fuzz"] },
+      sampleDocument(),
+    );
+    await drawAt("#/", { ...Object(sampleJson), data: document });
+    expect(screen.queryByText(/no result in any repository's report/)).toBeNull();
     expect(screen.queryByRole("region", { name: "What this page covers" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
@@ -89,6 +116,23 @@ describe("the summary of the Compliance page", () => {
       expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("false");
     }
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Rules" }));
+  });
+
+  it("keeps the Group filter and the hidden categories in a count's link", async () => {
+    const document = rollUpDocument();
+    for (const column of document.repositories) column.group = "Apps";
+    await drawAt("#/?group=Apps&hidden=suites", rollUpSampleOf(document));
+    const link = screen.getByRole("link", { name: "Rust, stale: 2 repositories" });
+    expect(link.getAttribute("href")).toBe(
+      "#/?group=Apps&by=language&line=Rust&state=stale&hidden=suites",
+    );
+  });
+
+  it("ends a count's filter when a Show choice is pressed", async () => {
+    await drawAt("#/?by=language&line=Rust&state=stale");
+    await userEvent.click(screen.getByRole("button", { name: "Not current" }));
+    expect(window.location.hash).toBe("#/?show=not_current");
+    expect(matrixColumns()).toHaveLength(6);
   });
 
   it("shows every row and repository again after Show all rows", async () => {

@@ -6,6 +6,7 @@
 // counts them over the shown repositories and words them. A document built
 // from a v1 config has no roll-ups, and its page draws none of this.
 import { counted } from "@crumbkit/ui/a11y";
+import { unreportedCount } from "./compliance.ts";
 import type { CellState, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import type { MatrixRow } from "./matrix.ts";
 import { andList, declares, mono, type Phrase, phrase, reportWord, shortName } from "./words.ts";
@@ -98,6 +99,8 @@ export interface SummaryView {
   /** Under the tiles: what they count and what the roll-ups count. */
   readonly tilesNote: string;
   readonly legend: readonly CountKey[];
+  /** Beside the key: how many rules have no row, so that no line counts them; null when there are none. */
+  readonly unreported: string | null;
   readonly cards: readonly SummaryCard[];
 }
 
@@ -204,6 +207,19 @@ function coversText(document: ComplianceDocument, leftOut: readonly LeftOutItem[
     `It measures what each repository's ${trew ? "trew report" : "report"} states.`,
     "GitHub settings, such as rulesets and Dependabot security updates, are not in any report, so the page does not measure them.",
   ].join(" ");
+}
+
+/**
+ * Returns the sentence that counts the rules no line counts because no
+ * report gives them a result, over every repository of the config, or null
+ * when there are none. A repository can be compliant on a line while its own
+ * report names such a rule as not reported.
+ */
+function uncountedSentence(document: ComplianceDocument): string | null {
+  const count = unreportedCount(document);
+  if (count === 0) return null;
+  const [rules, them] = count === 1 ? ["rule has", "it"] : ["rules have", "them"];
+  return `${count} more ${rules} no result in any repository's report, so no count here includes ${them}. Each repository's page lists its own.`;
 }
 
 /** Returns a line's counts over the repositories at `indexes`. */
@@ -464,6 +480,7 @@ export function summaryView(
           "Opted out: compliant except for rules the repository opted out of, each with its reason",
       },
     ],
+    unreported: uncountedSentence(document),
     cards: cardsOf(document, rollups, indexes),
   };
 }

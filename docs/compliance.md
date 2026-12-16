@@ -371,6 +371,11 @@ reason = "It is archived."
   except for rules it opted out of is opted out. A check that is written or
   not applicable takes no part, and a repository with no other check is not
   counted. Rules in trial take no part.
+- A rule with no row, which a column lists in `not_reported`, is on no line.
+  A repository can therefore be compliant on a line while its own report
+  names a rule of the line's groups as not reported. The page says beside
+  the key how many such rules there are, and each repository's page lists
+  its own.
 - A repository with no readable report is failing on the line of its kind
   and on each concern. No report says which languages it uses, so no
   language counts it, unless an earlier run's report still says which rules
