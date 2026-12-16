@@ -84,7 +84,7 @@ tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;t
 <div class="list">
 <div class="opt hi"><div><span class="mono">crumbkit/jumpgate</span><div class="cap">Report read 1 min ago · commit 7f8909f</div></div><button class="btn primary" type="button">Add</button></div>
 </div>
-<div class="cap">8 more repositories in this config are not on the page: crumbkit/crumbkit-go, crumbkit/crumbkit-ui, crumbkit/rust-standards, crumbkit/typescript-standards, crumbkit/service-contracts, crumbkit/crumbkit-hq, crumbkit/board-app, crumbkit/homebrew-tap.</div>
+<div class="cap">8 more repositories in this config are not on the page: crumbkit/kiln, crumbkit/crumbkit-ui, crumbkit/rust-standards, crumbkit/typescript-standards, crumbkit/service-contracts, crumbkit/lantern, crumbkit/board-app, crumbkit/homebrew-tap.</div>
 <div class="cap">Kept for your next visit.</div>
 </div>
 <div class="tiles dim">
