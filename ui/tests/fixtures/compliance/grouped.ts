@@ -28,12 +28,12 @@ export const SHOWN = [
 /** The nine other repositories the config lists, which artboard 67 offers to add. */
 export const OTHERS = [
   "jumpgate",
-  "crumbkit-go",
+  "kiln",
   "crumbkit-ui",
   "rust-standards",
   "typescript-standards",
   "service-contracts",
-  "crumbkit-hq",
+  "lantern",
   "board-app",
   "homebrew-tap",
 ] as const;
