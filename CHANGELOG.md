@@ -1,31 +1,40 @@
 # Changelog
 
-## Unreleased
+## [0.4.0] - 2026-12-17
 
-- `build` and `fetch` read `compliance-site/config/v2`, which gives each
-  repository a `kind` and adds `[[rollup.language]]`, `[[rollup.concern]]`
-  and `[[left_out]]`. Its page says what it covers and which repositories it
-  leaves out and why, or only how many for private ones, and rolls the repositories up by language, by tool or
-  service, by configuration and by repository. A count links to the rows and
-  repositories it stands for. A sentence beside the key says how many rules
-  no count includes. docs/compliance.md describes the keys. A
+- `build` and `fetch` read `compliance-site/config/v2`. A v2 file adds a
+  `title`, gives each repository a `kind` (`command-line-tool`, `service`,
+  `library` or `standard`), and adds `[[rollup.language]]`,
+  `[[rollup.concern]]` and `[[left_out]]`. docs/compliance.md describes the
+  keys. The page built from it opens with a summary that says what the page
+  covers and lists the repositories it leaves out, each with its reason. A
+  `[[left_out]]` with `private` gives only the number of private
+  repositories left out, and their names are neither on the page nor in
+  `compliance.json`. The page has four cards. Three count repositories by
+  language, by kind and by configuration concern, and the fourth counts
+  each repository's checks. Each count that is not zero links to the
+  matrix narrowed to the rows and repositories it stands for. Beside the
+  key, the page says how many rules the reports list as not reported. No
+  roll-up line counts those rules. A roll-up line that names a group no
+  report carries fails with `compliance-site::compliance::group_unknown`. A
   `compliance-site/config/v1` file still reads, and its page is unchanged.
 - `compliance.json` is now a `compliance-site/compliance/v3` document. It
-  adds `rollups`, `left_out`, `left_out_private` and, for each repository, `kind` and `source`,
-  all absent for a config v1 file, and changes nothing else. A program that
-  checks the id must accept v3, and `@crumbkit/compliance-headless` reads
-  only v3.
-- Each failure of `build` and `fetch` now states its next step as a typed
-  recovery in place of prose. A failure that needs a repair has a
+  adds `rollups`, `left_out` and `left_out_private`, and gives each
+  repository a `kind` and a `source`. A document built from a config v1
+  file holds none of these fields, so it differs from a 0.3.0 document only
+  in its id. A program that checks the id must accept v3.
+  compliance-site no longer publishes the `compliance-site/compliance/v2`
+  schema, and `@crumbkit/compliance-headless` reads only v3.
+- Each `build` and `fetch` failure now includes a typed recovery that
+  states the next step. A failure that needs a repair has a
   recovery of kind `after`, whose `repair` says what to fix and whose
-  `then` is a retry, and its `help:` line ends "then run the same command
-  again", which holds for both commands. A page with no place for the
-  document has a recovery of kind `program` that runs
-  `pnpm --dir ui run build`. An environment value that starmap.toml refuses
-  has a recovery of kind `run` that names `compliance-site self environment
-  list`. A script that matched `"kind": "hint"` on these failures must match
-  the new kinds. The `failure/v1` schema already allows them, so its id does
-  not change.
+  `then` is a retry. Its `help:` line ends "then run the same command
+  again". A page with no place for the document has a recovery of kind
+  `program` that runs `pnpm --dir ui run build`. An environment value that
+  starmap.toml refuses has a recovery of kind `run` that names
+  `compliance-site self environment list`. A script that matched
+  `"kind": "hint"` on these failures must match the new kinds. The
+  `failure/v1` schema already allows them, so its id does not change.
 - What a failure did to the files now ends its error line, such as
   "; nothing was written", and no longer ends its `help:` line.
 - `build` and `fetch` now refuse a config whose source lacks a key its
@@ -39,8 +48,10 @@
   `branch`, a `path` source without `path`, a name that breaks the rules in
   docs/compliance.md, or an incomplete `[source]` that every repository
   replaces with its own. Fix the line the failure names, or delete the
-  unused `[source]`. A config record's path that is absolute or holds `..`
-  is refused at its `path` line in place of its repository's line.
+  unused `[source]`. When the config is a board record
+  (`--config board:<path>`) and a `path` source's path is absolute or
+  contains `..`, the command now reports the error at the `path` line
+  instead of the repository's line.
 - When `fetch` cannot put an old report back after a failed record write,
   the row's message now ends "the old report could not be put back
   (<error>); it remains at <path> and the next fetch will restore it if no
@@ -251,6 +262,7 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.4.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.4.0
 [0.3.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.3.0
 [0.2.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.1
 [0.2.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.0
