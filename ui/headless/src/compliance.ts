@@ -215,12 +215,17 @@ const STATE_KEYS: readonly StateKey[] = [
   { word: "–", meaning: "The repository does not use this standard at all." },
 ];
 
+/** Returns how many rules some report names as not reported and no row draws, each counted once. */
+export function unreportedCount(document: ComplianceDocument): number {
+  return new Set(document.repositories.flatMap((column) => column.not_reported)).size;
+}
+
 /** Returns the sentence over the matrix that counts the rules no report measures, binds or declares, or null when there are none. */
 function unreportedSentence(document: ComplianceDocument): string | null {
-  const rules = new Set(document.repositories.flatMap((column) => column.not_reported));
-  if (rules.size === 0) return null;
-  const are = rules.size === 1 ? "rule of adopted standards is" : "rules of adopted standards are";
-  return `${rules.size} more ${are} named in no report; each repository's page lists its own.`;
+  const count = unreportedCount(document);
+  if (count === 0) return null;
+  const are = count === 1 ? "rule of adopted standards is" : "rules of adopted standards are";
+  return `${count} more ${are} named in no report; each repository's page lists its own.`;
 }
 
 const HEADINGS: Readonly<Record<MatrixSection["key"], string>> = {

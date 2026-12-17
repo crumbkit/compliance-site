@@ -1,0 +1,28 @@
+{
+  "schema": "compliance-site/fetch/v1",
+  "repository": "example/ferry",
+  "fetched_at": "2026-12-01T06:30:00Z",
+  "workflow": "ci.yml",
+  "branch": "main",
+  "artifact": "compliance",
+  "newest_run": {
+    "run_id": 4002,
+    "run_number": 42,
+    "commit": "2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f",
+    "branch": "main",
+    "started_at": "2026-12-01T05:32:00Z",
+    "url": "https://github.com/example/ferry/actions/runs/4002",
+    "uploaded": true
+  },
+  "report_run": {
+    "run_id": 4002,
+    "run_number": 42,
+    "commit": "2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f",
+    "branch": "main",
+    "started_at": "2026-12-01T05:32:00Z",
+    "url": "https://github.com/example/ferry/actions/runs/4002",
+    "uploaded": true
+  },
+  "commits_since": 0,
+  "commits_since_code": null
+}

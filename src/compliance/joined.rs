@@ -77,6 +77,29 @@ pub struct JoinedCell {
     pub deciding: Vec<String>,
 }
 
+/// Returns the path of each group that `reports` carry: in their own lists
+/// of groups, on an imposed rule or on a suite.
+pub(crate) fn carried<'a>(reports: &[&'a Report]) -> BTreeSet<&'a str> {
+    reports
+        .iter()
+        .flat_map(|report| {
+            let rules = report
+                .rules
+                .iter()
+                .filter(|rule| rule.source == RuleSource::Imposed)
+                .flat_map(|rule| &rule.groups);
+            let suites = report.suites.iter().flat_map(|suite| &suite.groups);
+            report
+                .groups
+                .iter()
+                .map(|group| &group.id)
+                .chain(rules)
+                .chain(suites)
+        })
+        .map(String::as_str)
+        .collect()
+}
+
 /// Checks the groups `matrix` names in `one_row` against `reports`, the
 /// reports the build read. `unreadable` says a configured repository sent a
 /// report the build could not read, such as one older than v3; that report
@@ -94,23 +117,20 @@ pub(crate) fn check(
     reports: &[&Report],
     unreadable: bool,
 ) -> Result<(), ConfigProblem> {
-    let mut carried: BTreeSet<&str> = BTreeSet::new();
+    let carried = carried(reports);
     let mut groups_of: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for report in reports {
-        carried.extend(report.groups.iter().map(|group| group.id.as_str()));
         for rule in report
             .rules
             .iter()
             .filter(|rule| rule.source == RuleSource::Imposed)
         {
-            carried.extend(rule.groups.iter().map(String::as_str));
             groups_of
                 .entry(rule.id.as_str())
                 .or_default()
                 .extend(rule.groups.iter().map(String::as_str));
         }
         for suite in &report.suites {
-            carried.extend(suite.groups.iter().map(String::as_str));
             groups_of
                 .entry(suite.id.as_str())
                 .or_default()

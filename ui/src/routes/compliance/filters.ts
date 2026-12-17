@@ -2,11 +2,13 @@
 // view holds: a count tile, which keeps the matrix's rows with a cell in its
 // state, for No report the repositories without a report, and for In trial
 // the trial rows alone, the Group chips, which keep the repositories of one
-// group, and Rows, which keeps the rows that reach two or more shown
-// repositories or every row. All three live in the page's address.
+// group, Rows, which keeps the rows that reach two or more shown
+// repositories or every row, and a count of the summary, which keeps the rows
+// and the repositories it stands for. All four live in the page's address.
 
 import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
+import { COUNT_STATES, ROLL_UPS, type RollUpChoice } from "@crumbkit/compliance-headless/summary";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
 
 /** The tiles that narrow the matrix. */
@@ -21,15 +23,27 @@ export const TILES = [
   "trial",
 ] as const;
 
-/** The tile, group and rows filters' address: `?tile=failing&group=Platform&rows=all`. */
+/** The filters' address: `?tile=failing&group=Platform&rows=all`, or `?by=language&line=Rust&state=stale` for a count of the summary. */
 export const filtersAddress = defineAddress({
   tile: oneOf(["all", ...TILES], "all"),
   group: text(""),
   rows: oneOf(["shared", "all"], "shared"),
+  by: oneOf(["none", ...ROLL_UPS], "none"),
+  line: text(""),
+  state: oneOf(["none", ...COUNT_STATES], "none"),
 });
 
-/** The values the tile and group filters hold. */
+/** The values the filters hold. */
 export type Filters = ReturnType<typeof filtersAddress.parse>;
+
+/** The filters' values when no count of the summary narrows the matrix. */
+export const NO_COUNT = { by: "none", line: "", state: "none" } as const;
+
+/** Returns the count of the summary the filters name, or null for none. */
+export function chosenCount(filters: Filters): RollUpChoice | null {
+  const { by, line, state } = filters;
+  return by === "none" || state === "none" ? null : { by, line, state };
+}
 
 /** Returns the groups the repositories name, in the order they first appear. */
 export function groupsOf(document: ComplianceDocument): string[] {

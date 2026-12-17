@@ -16,8 +16,8 @@ as a workflow artifact.
 - `compliance-site build --config <FILE> --reports <DIR> --out <SITE>`
   writes `<SITE>/compliance.json` and `<SITE>/compliance.html`.
 
-`--config` takes a `compliance-site/config/v1` TOML file, or
-`board:<path>` for a record in a board. Run `compliance-site commands list`
+`--config` takes a `compliance-site/config/v2` TOML file, which gives the
+page its roll-ups, a `compliance-site/config/v1` one, or `board:<path>` for a record in a board. Run `compliance-site commands list`
 for every command and option, and `compliance-site schemas list` for every
 document it prints and reads. [docs/compliance.md](docs/compliance.md)
 describes the fetch, the build and the page in full.

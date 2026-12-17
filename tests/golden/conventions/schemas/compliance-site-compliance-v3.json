@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "compliance-site/compliance/v2",
-  "description": "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
+  "title": "compliance-site/compliance/v3",
+  "description": "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the summary's roll-ups by language, kind and configuration, and where each repository differs from the imposed rule set.",
   "type": "object",
   "properties": {
     "data": {
@@ -622,7 +622,7 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "compliance-site/compliance/v2"
+      "const": "compliance-site/compliance/v3"
     }
   },
   "required": [
@@ -986,6 +986,22 @@
             "$ref": "#/$defs/JoinedRow"
           }
         },
+        "left_out": {
+          "description": "The repositories the page leaves out and why, from the config; absent\nwhen the config lists none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LeftOut"
+          }
+        },
+        "left_out_private": {
+          "description": "How many private repositories the page leaves out besides those in\n`left_out`, without naming them; absent when the config gives no\nnumber.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "next_build_at": {
           "description": "When the next build runs, from the config's `[build] every_hours`;\nnull when the config names no interval.",
           "type": [
@@ -1003,6 +1019,17 @@
           "items": {
             "$ref": "#/$defs/RepositoryColumn"
           }
+        },
+        "rollups": {
+          "description": "The summary's roll-ups by language, kind and configuration concern;\nabsent for a v1 config, whose page has no summary.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RollUps"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "rows": {
           "description": "Each rule and suite: measured rules, zero rules, suites and then\nwritten rules, each by path.",
@@ -1490,6 +1517,52 @@
         "cells"
       ]
     },
+    "Kind": {
+      "description": "What a repository is, which puts it on a line of the By tool or service\nroll-up.",
+      "oneOf": [
+        {
+          "description": "A command-line tool.",
+          "type": "string",
+          "const": "command-line-tool"
+        },
+        {
+          "description": "A program that runs as a service.",
+          "type": "string",
+          "const": "service"
+        },
+        {
+          "description": "A library that other programs build in.",
+          "type": "string",
+          "const": "library"
+        },
+        {
+          "description": "A set of standards that other repositories adopt.",
+          "type": "string",
+          "const": "standard"
+        }
+      ]
+    },
+    "KindLine": {
+      "description": "One kind of repository. The line counts every rule and suite of each\nrepository of the kind.",
+      "type": "object",
+      "properties": {
+        "cells": {
+          "description": "Each repository's state on the line, in the order of the document's\n`repositories`; `not_counted` for a repository of another kind.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LineCell"
+          }
+        },
+        "kind": {
+          "description": "The kind.",
+          "$ref": "#/$defs/Kind"
+        }
+      },
+      "required": [
+        "kind",
+        "cells"
+      ]
+    },
     "Lack": {
       "description": "One expression of a contains rule that its files lack. The report never\nquotes the expression.",
       "type": "object",
@@ -1518,6 +1591,27 @@
         "line",
         "files",
         "omitted"
+      ]
+    },
+    "LeftOut": {
+      "description": "Repositories that the page leaves out for one reason.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Why the page leaves them out, as the config gives it.",
+          "type": "string"
+        },
+        "repositories": {
+          "description": "The repositories' names, in the config's order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "repositories",
+        "reason"
       ]
     },
     "LevelOver": {
@@ -1552,6 +1646,74 @@
         "level",
         "used",
         "max"
+      ]
+    },
+    "LineCell": {
+      "description": "A repository's state on one line.",
+      "type": "object",
+      "properties": {
+        "repository": {
+          "description": "The repository's name.",
+          "type": "string"
+        },
+        "state": {
+          "description": "Its state on the line.",
+          "$ref": "#/$defs/LineState"
+        }
+      },
+      "required": [
+        "repository",
+        "state"
+      ]
+    },
+    "LineMeasure": {
+      "description": "What a line of a roll-up counts.",
+      "oneOf": [
+        {
+          "description": "The rules and suites of the line's groups.",
+          "type": "string",
+          "const": "groups"
+        },
+        {
+          "description": "Each repository's report: whether it is current and does not differ\nfrom the imposed set.",
+          "type": "string",
+          "const": "adoption"
+        },
+        {
+          "description": "Nothing, for the line's `reason`.",
+          "type": "string",
+          "const": "nothing"
+        }
+      ]
+    },
+    "LineState": {
+      "description": "What a repository reads on a line, worst first.",
+      "oneOf": [
+        {
+          "description": "A check fails or cannot be read, or the repository has no report.",
+          "type": "string",
+          "const": "failing"
+        },
+        {
+          "description": "No check fails, and one is stale or not reported.",
+          "type": "string",
+          "const": "stale"
+        },
+        {
+          "description": "Every check is current except rules the repository opted out of.",
+          "type": "string",
+          "const": "opted_out"
+        },
+        {
+          "description": "Every check is current.",
+          "type": "string",
+          "const": "compliant"
+        },
+        {
+          "description": "The line counts no check of the repository.",
+          "type": "string",
+          "const": "not_counted"
+        }
       ]
     },
     "MeasureValue": {
@@ -1784,6 +1946,29 @@
         "invalid_report"
       ]
     },
+    "ReportSource": {
+      "description": "Where a repository's report comes from: the artifact of a workflow's\nnewest run on a branch.",
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "description": "The artifact's name, such as `compliance`.",
+          "type": "string"
+        },
+        "branch": {
+          "description": "The branch, such as `main`.",
+          "type": "string"
+        },
+        "workflow": {
+          "description": "The workflow's file name, such as `ci.yml`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow",
+        "artifact",
+        "branch"
+      ]
+    },
     "ReportState": {
       "description": "What a repository's report reads as.",
       "oneOf": [
@@ -1911,6 +2096,17 @@
             "null"
           ]
         },
+        "kind": {
+          "description": "What the repository is, from a v2 config; absent for a v1 config.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Kind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "message": {
           "description": "What made the report invalid, which for a `rules/report/v1` or\n`rules/report/v2` report names its `$type`, the Board that wrote it,\nthe version the build reads, `rules/report/v3`, and the first Board\nthat writes it; null otherwise.",
           "type": [
@@ -1981,6 +2177,17 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "source": {
+          "description": "The workflow artifact that the report comes from, from a v2 config;\nabsent for a v1 config and for a source of another kind.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportSource"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "source_run": {
@@ -2160,6 +2367,88 @@
         "not_reported",
         "opted_out",
         "not_applicable"
+      ]
+    },
+    "RollUpLine": {
+      "description": "One language or one configuration concern.",
+      "type": "object",
+      "properties": {
+        "cells": {
+          "description": "Each repository's state on the line, in the order of the document's\n`repositories`; empty when `measure` is `nothing`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LineCell"
+          }
+        },
+        "detail": {
+          "description": "What measures it, for people, from the config; null when the config\nsays nothing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "groups": {
+          "description": "The paths of the groups whose rules and suites the line counts; empty\nunless `measure` is `groups`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "measure": {
+          "description": "What the line counts.",
+          "$ref": "#/$defs/LineMeasure"
+        },
+        "name": {
+          "description": "The line's name, from the config.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why nothing measures the line, from the config; null unless `measure`\nis `nothing`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "detail",
+        "measure",
+        "groups",
+        "reason",
+        "cells"
+      ]
+    },
+    "RollUps": {
+      "description": "The summary's roll-ups, each by its lines in the order the page lists\nthem.",
+      "type": "object",
+      "properties": {
+        "concerns": {
+          "description": "By configuration concern, in the config's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RollUpLine"
+          }
+        },
+        "kinds": {
+          "description": "By kind of repository, leaving out a kind that no repository has.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KindLine"
+          }
+        },
+        "languages": {
+          "description": "By language, in the config's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RollUpLine"
+          }
+        }
+      },
+      "required": [
+        "languages",
+        "kinds",
+        "concerns"
       ]
     },
     "Row": {

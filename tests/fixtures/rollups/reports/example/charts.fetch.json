@@ -1,0 +1,28 @@
+{
+  "schema": "compliance-site/fetch/v1",
+  "repository": "example/charts",
+  "fetched_at": "2026-12-01T06:30:00Z",
+  "workflow": "ci.yml",
+  "branch": "main",
+  "artifact": "compliance",
+  "newest_run": {
+    "run_id": 4003,
+    "run_number": 43,
+    "commit": "3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f",
+    "branch": "main",
+    "started_at": "2026-12-01T05:32:00Z",
+    "url": "https://github.com/example/charts/actions/runs/4003",
+    "uploaded": true
+  },
+  "report_run": {
+    "run_id": 4003,
+    "run_number": 43,
+    "commit": "3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f",
+    "branch": "main",
+    "started_at": "2026-12-01T05:32:00Z",
+    "url": "https://github.com/example/charts/actions/runs/4003",
+    "uploaded": true
+  },
+  "commits_since": 0,
+  "commits_since_code": null
+}

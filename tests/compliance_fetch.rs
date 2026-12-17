@@ -486,7 +486,7 @@ fn a_build_over_the_fetched_reports_names_each_columns_runs_and_the_rules_branch
     assert_eq!(api["newest_run"]["uploaded"], false);
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v2.json",
+            "tests/golden/schemas/compliance-site-compliance-v3.json",
         ))
         .unwrap(),
     )
@@ -1098,7 +1098,7 @@ fn a_config_of_the_old_id_with_a_board_source_gets_the_old_id_refusal() {
             let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(
                 failure["message"],
-                "the config is invalid at line 1: schema is flightdeck/compliance-config/v1, and compliance-site reads compliance-site/config/v1; nothing was written"
+                "the config is invalid at line 1: schema is flightdeck/compliance-config/v1, and compliance-site reads compliance-site/config/v1 and compliance-site/config/v2; nothing was written"
             );
             assert_eq!(
                 failure["recovery"],

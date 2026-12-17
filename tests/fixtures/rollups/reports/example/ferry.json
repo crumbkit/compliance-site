@@ -1,0 +1,444 @@
+{
+  "$type": "trew/compliance-report/v1",
+  "board": {
+    "rules_commit": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+    "rules_from": "example/rules",
+    "version": "trew 0.5.0"
+  },
+  "drift": {
+    "differs": [
+      {
+        "id": "/rules/rust/clock",
+        "fields": [
+          "requirement"
+        ]
+      }
+    ],
+    "extra": [],
+    "not_reached": []
+  },
+  "generated": "2026-12-01T06:00:00Z",
+  "groups": [
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/docs",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Documentation"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 2,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/effects",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Effects and configuration"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/pins",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Language version"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 2,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 2,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/rust",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "rust-standards"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 0,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/testing",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 1
+      },
+      "title": "Tests"
+    }
+  ],
+  "imposed": {
+    "root": "/rules"
+  },
+  "refused": [],
+  "repository": {
+    "commit": "2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f",
+    "committed": "2026-12-01T05:30:00Z",
+    "name": "example/ferry",
+    "uncommitted": false
+  },
+  "rules": [
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/docs"
+      ],
+      "id": "/rules/docs/readme",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "A README says what the repository holds.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/rust",
+        "/rules/groups/effects"
+      ],
+      "id": "/rules/rust/atomic-writes",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "Durable writes go through one atomic writer.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/rust",
+        "/rules/groups/effects"
+      ],
+      "id": "/rules/rust/clock",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "Time comes from one clock.",
+      "result": "no_run",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/rust",
+        "/rules/groups/effects"
+      ],
+      "id": "/rules/rust/owned-threads",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "Every thread has an owner that joins it.",
+      "result": "no_run",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/rust",
+        "/rules/groups/pins"
+      ],
+      "id": "/rules/rust/toolchain",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "rust-toolchain.toml names one exact Rust release.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    }
+  ],
+  "source_run": {
+    "commit": "2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f",
+    "repository": "example/ferry",
+    "run_id": 4002,
+    "run_number": 42
+  },
+  "suites": [
+    {
+      "cases": 1,
+      "code": null,
+      "groups": [
+        "/rules/groups/testing"
+      ],
+      "id": "/suites/ferry-gates",
+      "run": {
+        "commit": "2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f2e5f",
+        "commits_since": 0,
+        "commits_since_code": null,
+        "failed": [],
+        "finished": "2026-12-01T05:40:00Z",
+        "id": "/suites/ferry-gates/runs/20261201T054000Z",
+        "outcome": "pass"
+      }
+    }
+  ]
+}

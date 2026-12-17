@@ -8,8 +8,10 @@
 // failing pattern, tree, exists or contains rule's caption and the key under
 // the matrix that explains it follow artboard 72. The matrix, the live
 // controls that add and remove repositories and hide categories, the
-// shared-rules filter and the group panel follow artboards 66 to 74. The
-// headless view supplies every word.
+// shared-rules filter and the group panel follow artboards 66 to 74. A
+// document with roll-ups adds the coverage statement, the four roll-ups and
+// the bar over the matrix (the signed roll-up mockup). The headless views
+// supply every word.
 
 import {
   type CheckItem,
@@ -21,18 +23,27 @@ import {
 import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import type { MatrixRow } from "@crumbkit/compliance-headless/matrix";
 import { type MatrixLayout, matrixLayout } from "@crumbkit/compliance-headless/shown";
+import { rollUpRows, summaryView } from "@crumbkit/compliance-headless/summary";
 import type { TrialRollUp } from "@crumbkit/compliance-headless/trial";
 import { commitSource, shortName } from "@crumbkit/compliance-headless/words";
 import { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
-import { Fragment, useMemo, useRef, useState } from "react";
-import { joinSearch, sharedSource } from "@/compliance-site/address";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { joinSearch, placeHash, sharedSource } from "@/compliance-site/address";
 import { AddRepository, Categories } from "./Controls.tsx";
 import { GroupFilter, RowsFilter, ShowFilter } from "./FilterButtons.tsx";
-import { type Filters, filtersAddress, groupsOf, shownColumns } from "./filters.ts";
+import {
+  chosenCount,
+  type Filters,
+  filtersAddress,
+  groupsOf,
+  NO_COUNT,
+  shownColumns,
+} from "./filters.ts";
 import { GroupPanel } from "./GroupPanel.tsx";
 import { MatrixCard, type PanelPlace } from "./Matrix.tsx";
 import { PhraseText, RepositoryLink, RunLink, StateChip } from "./parts.tsx";
+import { type CountHash, Coverage, RowsHeading, Summary, SummaryHeader } from "./Summary.tsx";
 import { useStoredView } from "./stored.ts";
 
 /** What every page of the site is given: the document and its page's query. */
@@ -197,24 +208,62 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
     navigate: (viewSearch, options) =>
       navigate(joinSearch(showSearch, filtersSearch, viewSearch), options),
   });
-  const others = joinSearch(filtersSearch, stored.address);
+  // The Show choice and a count of the summary each say which rows the matrix
+  // draws, so choosing one ends the other.
+  const others = joinSearch(filtersAddress.format({ ...filters, ...NO_COUNT }), stored.address);
   const source = useMemo(() => sharedSource(search, others, navigate), [search, others, navigate]);
   // A page without [matrix] keeps signed artboard 54's Show and Group row.
   const grouped = (document.joined ?? []).length > 0;
   // The No report tile narrows only the matrix's columns; the headline, the
   // tiles and the lists count the repositories the reader chose.
   const counting = shownColumns(document, { ...filters, tile: "all" }, stored.removed);
-  const columns = shownColumns(document, filters, stored.removed);
   const page = useCompliance(document, source, counting);
   const view = page.view;
-  const change = (next: Partial<Filters>) =>
-    navigate(
-      joinSearch(showSearch, filtersAddress.format({ ...filters, ...next }), stored.address),
+  const summary = summaryView(document, counting);
+  const count = chosenCount(filters);
+  const narrowed =
+    count === null
+      ? null
+      : rollUpRows(
+          document,
+          [...view.sections.flatMap((section) => section.rows), ...view.written.rows],
+          counting,
+          count,
+        );
+  const columns = narrowed?.columns ?? shownColumns(document, filters, stored.removed);
+  // A tile and the Rows choice also say which rows the matrix draws, so each
+  // ends a count's filter, and a change of group keeps it.
+  const change = (next: Partial<Filters>) => {
+    const ends = next.tile !== undefined || next.rows !== undefined;
+    const changed = { ...filters, ...(ends ? NO_COUNT : {}), ...next };
+    navigate(joinSearch(showSearch, filtersAddress.format(changed), stored.address));
+  };
+  const countHash: CountHash = (choice) =>
+    placeHash(
+      { page: "compliance" },
+      joinSearch(
+        filtersAddress.format({ ...filtersAddress.parse(""), group: filters.group, ...choice }),
+        stored.address,
+      ),
     );
+  // Pressing a count moves the reader to the rows it stands for; opening an
+  // address that already names one leaves the page at its top.
+  const rowsHeading = useRef<HTMLHeadingElement>(null);
+  const countKey = narrowed === null || count === null ? null : JSON.stringify(count);
+  const lastCount = useRef(countKey);
+  useEffect(() => {
+    if (countKey !== null && countKey !== lastCount.current) rowsHeading.current?.focus();
+    lastCount.current = countKey;
+  }, [countKey]);
   const [adding, setAdding] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [panel, setPanel] = useState<PanelPlace | null>(null);
-  const layout = matrixLayout(view, { columns, rows: filters.rows, hidden: stored.hidden });
+  const layout = matrixLayout(view, {
+    columns,
+    rows: filters.rows,
+    hidden: stored.hidden,
+    ...(narrowed === null ? {} : { only: narrowed.keeps }),
+  });
   const shownNames = new Set(counting.map((index) => document.repositories[index]?.name));
   const keeps = (names: readonly string[]) => names.some((name) => shownNames.has(name));
   const groups = groupsOf(document);
@@ -259,13 +308,20 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
       panel={open === null ? null : open.panel}
       openPanel={setPanel}
       dim={adding}
+      narrowed={narrowed !== null}
     />
   );
   return (
     <>
       <div>
-        <div className="cs-sub">Compliance</div>
-        <h1>{view.headline}</h1>
+        {summary === null ? (
+          <>
+            <div className="cs-sub">Compliance</div>
+            <h1>{view.headline}</h1>
+          </>
+        ) : (
+          <SummaryHeader summary={summary} />
+        )}
         {view.trialNote === null ? null : (
           <div className="cs-cap">
             {view.trialNote}{" "}
@@ -280,6 +336,8 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           </div>
         )}
       </div>
+
+      {summary === null ? null : <Coverage summary={summary} />}
 
       {stored.toast === null ? null : (
         <div className="cs-toast" role="status">
@@ -330,7 +388,9 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           </span>
         </div>
         <div className="cs-row">
-          {layout.sharing ? <RowsFilter rows={filters.rows} change={change} /> : null}
+          {layout.sharing ? (
+            <RowsFilter rows={narrowed === null ? filters.rows : null} change={change} />
+          ) : null}
           {grouped ? <ShowFilter page={page} wide /> : null}
         </div>
       </div>
@@ -378,6 +438,20 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
         })}
       </div>
 
+      {summary === null ? null : (
+        <>
+          <Summary summary={summary} hash={countHash} />
+          <RowsHeading
+            rows={narrowed}
+            heading={rowsHeading}
+            onClear={() => {
+              change({ rows: "all", tile: "all" });
+              rowsHeading.current?.focus();
+            }}
+          />
+        </>
+      )}
+
       {open === null ? (
         matrix
       ) : (
@@ -416,6 +490,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
         <div className="cs-colm">
           {columns.length !== 2 ||
           filters.rows !== "shared" ||
+          narrowed !== null ||
           layout.single.length === 0 ? null : (
             // A phone says how many rows reach one under the matrix instead (artboard 73).
             <section className="cs-card cs-list cs-wide-only" aria-labelledby="single-heading">

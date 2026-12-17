@@ -67,12 +67,12 @@ export function GroupFilter({
   );
 }
 
-/** The Rows filter: Shared rules or All rules. */
+/** The Rows filter: Shared rules or All rules; neither is on, for null, while a count of the summary decides the rows. */
 export function RowsFilter({
   rows,
   change,
 }: {
-  readonly rows: Filters["rows"];
+  readonly rows: Filters["rows"] | null;
   readonly change: (next: Partial<Filters>) => void;
 }) {
   return (

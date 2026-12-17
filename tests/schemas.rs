@@ -18,8 +18,9 @@ use serde_json::Value;
 
 /// The documents whose schemas have a golden copy, by their ids.
 const IDS: &[&str] = &[
-    "compliance-site/compliance/v2",
+    "compliance-site/compliance/v3",
     "compliance-site/config/v1",
+    "compliance-site/config/v2",
     "compliance-site/fetch/v1",
     "compliance-site/fetched/v1",
 ];
