@@ -263,6 +263,14 @@ fn both_commands_refuse_a_private_entry_that_holds_more_and_print_nothing_else_o
             "has private and another key",
         ),
         (
+            "privat = 1\n",
+            "has a key that is not private, repositories or reason",
+        ),
+        (
+            "repositories = [\"example/hidden\"]\nreason = \"Hidden.\"\nreasn = \"Hidden.\"\n",
+            "has a key that is not private, repositories or reason",
+        ),
+        (
             "private = 9007199254740992\n",
             "must be a whole number from 1 to 9007199254740991,",
         ),
@@ -287,7 +295,14 @@ fn both_commands_refuse_a_private_entry_that_holds_more_and_print_nothing_else_o
                     assert_eq!(failure["fields"]["line"], line, "{shown}");
                 }
                 assert!(shown.contains(words), "{shown}");
-                for word in ["hidden", "Hidden", "reposotories", "9007199254740992"] {
+                for word in [
+                    "hidden",
+                    "Hidden",
+                    "reposotories",
+                    "privat ",
+                    "reasn",
+                    "9007199254740992",
+                ] {
                     assert!(!shown.contains(word), "{shown}");
                 }
                 assert!(!dir.path().join("out").exists(), "{shown}");

@@ -118,7 +118,7 @@ pub(super) struct LeftOutFile {
     /// them. One entry at most has it.
     // [`private_of`] reads the number before this type is read.
     #[serde(default)]
-    #[schemars(with = "Option<u64>", range(min = 1))]
+    #[schemars(with = "Option<u64>", range(min = 1, max = MAX_PRIVATE))]
     private: Option<IgnoredAny>,
 }
 
@@ -309,19 +309,28 @@ impl<'a> Lines<'a> {
     }
 }
 
+/// The keys that a `[[left_out]]` may hold.
+const LEFT_OUT_KEYS: [&str; 3] = ["private", "repositories", "reason"];
+
+/// The largest `private` that the built page reads exactly, which is
+/// JavaScript's `Number.MAX_SAFE_INTEGER`.
+const MAX_PRIVATE: u64 = 9_007_199_254_740_991;
+
 /// Reads the number of the `[[left_out]]` table of `text` that has
 /// `private`, or `None` when no table has it. A text that is not TOML also
 /// gives `None`, and the typed read refuses it.
 ///
-/// It runs before the typed read, whose refusals print the value they
-/// refuse. What stands in a private entry may be a private repository's name,
-/// so no refusal of this function prints any of it.
+/// It runs before the typed read, whose refusals print the key or value
+/// they refuse. A key or a value of a `[[left_out]]` may be a private
+/// repository's name, also when a key such as `private` is misspelled, so no
+/// refusal of this function prints any key or value of the entry.
 ///
 /// # Errors
 ///
-/// Returns an invalid config at the table's line when the table also has
-/// `repositories` or `reason`, when `private` is not a whole number of at
-/// least 1, and when an earlier table has `private` too.
+/// Returns an invalid config at the table's line when a table has a key
+/// other than `private`, `repositories` and `reason`, when a table has
+/// `private` and any other key, when `private` is not a whole number from 1
+/// to 9007199254740991, and when an earlier table has `private` too.
 pub(super) fn private_of(text: &str) -> Result<Option<u64>, ConfigProblem> {
     let Ok(config) = DeTable::parse(text) else {
         return Ok(None);
@@ -336,18 +345,29 @@ pub(super) fn private_of(text: &str) -> Result<Option<u64>, ConfigProblem> {
     let mut read = None;
     for spanned in entries.iter() {
         let entry = spanned.get_ref();
-        let Some(private) = entry.get("private") else {
-            continue;
-        };
         let refused = |message: String| {
             ConfigProblem::invalid(Some(line_of(text, spanned.span().start)), message)
+        };
+        let unknown = entry.as_table().is_some_and(|table| {
+            table
+                .keys()
+                .any(|key| !LEFT_OUT_KEYS.contains(&key.get_ref().as_ref()))
+        });
+        let Some(private) = entry.get("private") else {
+            if unknown {
+                return Err(refused(
+                    "a [[left_out]] has a key that is not private, repositories or reason; check the spelling of each key, because this refusal prints none of the entry's keys or values"
+                        .to_owned(),
+                ));
+            }
+            continue;
         };
         let named = entry.get("repositories").is_some();
         let keys = match (named, entry.get("reason").is_some()) {
             (true, true) => Some("private, repositories and reason"),
             (true, false) => Some("private and repositories"),
             (false, true) => Some("private and reason"),
-            (false, false) => None,
+            (false, false) => unknown.then_some("private and another key"),
         };
         if let Some(keys) = keys {
             return Err(refused(format!(
@@ -355,12 +375,11 @@ pub(super) fn private_of(text: &str) -> Result<Option<u64>, ConfigProblem> {
             )));
         }
         let number = whole_number(private.get_ref())
-            .filter(|number| *number >= 1)
+            .filter(|number| (1..=MAX_PRIVATE).contains(number))
             .ok_or_else(|| {
-                refused(
-                    "the private of a [[left_out]] must be a whole number of at least 1, which says how many private repositories the page leaves out"
-                        .to_owned(),
-                )
+                refused(format!(
+                    "the private of a [[left_out]] must be a whole number from 1 to {MAX_PRIVATE}, which says how many private repositories the page leaves out"
+                ))
             })?;
         if read.replace(number).is_some() {
             return Err(refused(

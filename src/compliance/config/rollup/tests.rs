@@ -334,6 +334,36 @@ fn a_private_entry_whose_value_is_no_number_in_range_is_refused_without_the_valu
 }
 
 #[test]
+fn a_left_out_entry_with_an_unknown_key_is_refused_without_any_of_its_text() {
+    for entry in [
+        "privat = 2\n",
+        "privat = \"owner/hidden\"\n",
+        "\"owner/hidden\" = true\nreason = \"Hidden.\"\n",
+        "repositories = [\"owner/hidden\"]\nreason = \"Hidden.\"\nreasn = \"Hidden.\"\n",
+        "repositories = [\"owner/hidden\"]\nreason = \"Hidden.\"\n[left_out.hidden]\n",
+    ] {
+        let rest = format!("\n[[left_out]]\n{entry}");
+        refused(
+            &rest,
+            10,
+            "has a key that is not private, repositories or reason",
+        );
+        let problem = Config::parse(&config(&rest)).unwrap_err();
+        for word in ["hidden", "Hidden", "privat ", "reasn"] {
+            assert!(!problem.message.contains(word), "{}", problem.message);
+        }
+    }
+    let inline = config("").replace("[imposed]\n", "left_out = [{ privat = 2 }]\n[imposed]\n");
+    let problem = Config::parse(&inline).unwrap_err();
+    assert_eq!(problem.line, Some(3), "{}", problem.message);
+    assert!(
+        problem
+            .message
+            .contains("not private, repositories or reason")
+    );
+}
+
+#[test]
 fn a_second_private_entry_is_refused_at_its_own_line() {
     refused(
         "[[left_out]]\nprivate = 2\n[[left_out]]\nprivate = 3\n",

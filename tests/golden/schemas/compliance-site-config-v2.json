@@ -336,6 +336,7 @@
         "private": {
           "description": "How many private repositories the page leaves out without naming\nthem. One entry at most has it.",
           "format": "uint64",
+          "maximum": 9007199254740991,
           "minimum": 1,
           "type": [
             "integer",
