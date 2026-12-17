@@ -398,13 +398,17 @@ private = 5
   above, an empty list or reason, and a repository that is both covered and
   left out, or left out twice, fail with
   `compliance-site::compliance::config_invalid` at their line. So does a
-  `[[left_out]]` that has a key other than `private`, `repositories` and
-  `reason`, a `[[left_out]]` that has `private` with any other key, a
+  `left_out` that is not a list of tables, such as a string or an inline
+  table, an item of `left_out` that is not a table, such as a string, a
+  number or an array, a `[[left_out]]` that has a key other than
+  `private`, `repositories` and `reason`, a `[[left_out]]` that has
+  `private` with any other key, a
   `private` that is not a whole number from 1 to 9007199254740991 (the
   largest whole number the page reads exactly), a second `private`, and a
   `[[left_out]]` with neither `private` nor `repositories`. These refusals
-  of a `[[left_out]]` print none of its keys or values, because a key or a
-  value may be a private repository's name, also when a key is misspelled.
+  of `left_out` print none of its items, keys or values, because an item,
+  a key or a value may be a private repository's name, also when a key is
+  misspelled.
   A group that
   no report carries fails with `compliance-site::compliance::group_unknown`
   at its line, unless a repository's report was not read, which may carry

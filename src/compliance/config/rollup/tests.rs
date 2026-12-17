@@ -364,6 +364,40 @@ fn a_left_out_entry_with_an_unknown_key_is_refused_without_any_of_its_text() {
 }
 
 #[test]
+fn a_left_out_that_is_not_a_list_of_tables_is_refused_without_any_of_its_text() {
+    for (value, words) in [
+        ("[\"owner/hidden\"]", "an item of left_out is not a table"),
+        (
+            "[{ private = 2 }, \"owner/hidden\"]",
+            "an item of left_out is not a table",
+        ),
+        ("[3]", "an item of left_out is not a table"),
+        ("[[\"owner/hidden\"]]", "an item of left_out is not a table"),
+        ("\"owner/hidden\"", "left_out is not a list of tables"),
+        ("3", "left_out is not a list of tables"),
+        (
+            "{ repositories = [\"owner/hidden\"], reason = \"Hidden.\" }",
+            "left_out is not a list of tables",
+        ),
+    ] {
+        let text = config("").replace("[imposed]\n", &format!("left_out = {value}\n[imposed]\n"));
+        let problem = Config::parse(&text).unwrap_err();
+        assert_eq!(problem.kind, ProblemKind::Invalid, "{value}");
+        assert_eq!(problem.line, Some(3), "{value}: {}", problem.message);
+        assert!(problem.message.contains(words), "{}", problem.message);
+        for word in ["hidden", "Hidden"] {
+            assert!(!problem.message.contains(word), "{}", problem.message);
+        }
+    }
+    // A [left_out] table, which is not an array of tables.
+    refused(
+        "\n[left_out]\nrepositories = [\"owner/hidden\"]\nreason = \"Hidden.\"\n",
+        10,
+        "left_out is not a list of tables",
+    );
+}
+
+#[test]
 fn a_second_private_entry_is_refused_at_its_own_line() {
     refused(
         "[[left_out]]\nprivate = 2\n[[left_out]]\nprivate = 3\n",

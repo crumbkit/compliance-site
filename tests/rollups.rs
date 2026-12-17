@@ -312,6 +312,51 @@ fn both_commands_refuse_a_private_entry_that_holds_more_and_print_nothing_else_o
 }
 
 #[test]
+fn both_commands_refuse_a_left_out_item_that_is_not_a_table_and_print_none_of_it() {
+    let named = config();
+    let only = named
+        .split_inclusive('\n')
+        .take_while(|line| !line.starts_with("[[left_out]]"))
+        .collect::<String>();
+    let line = only
+        .lines()
+        .position(|line| line.starts_with("title = "))
+        .unwrap()
+        + 1;
+    for (value, words) in [
+        ("[\"example/hidden\"]", "an item of left_out is not a table"),
+        (
+            "[{ private = 1 }, \"example/hidden\"]",
+            "an item of left_out is not a table",
+        ),
+        ("\"example/hidden\"", "left_out is not a list of tables"),
+    ] {
+        let text = only.replacen("\ntitle = ", &format!("\nleft_out = {value}\ntitle = "), 1);
+        for command in ["build", "fetch"] {
+            for json in [true, false] {
+                let dir = tempfile::tempdir().unwrap();
+                let output = refused_by(command, json, &text, dir.path());
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let shown = format!("{command}, json {json}: {stdout}{stderr}");
+                assert_eq!(output.status.code(), Some(1), "{shown}");
+                if json {
+                    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+                    assert_eq!(
+                        failure["code"],
+                        "compliance-site::compliance::config_invalid"
+                    );
+                    assert_eq!(failure["fields"]["line"], line, "{shown}");
+                }
+                assert!(shown.contains(words), "{shown}");
+                assert!(!shown.contains("hidden"), "{shown}");
+                assert!(!dir.path().join("out").exists(), "{shown}");
+            }
+        }
+    }
+}
+
+#[test]
 fn markup_and_control_characters_of_the_config_reach_the_page_as_text() {
     let hostile = "</script><img src=x onerror=alert(1)>\u{1b}[31m\u{202e}";
     let escaped = "</script><img src=x onerror=alert(1)>\\u001B[31m\\u202E";

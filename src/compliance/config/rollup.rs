@@ -327,7 +327,8 @@ const MAX_PRIVATE: u64 = 9_007_199_254_740_991;
 ///
 /// # Errors
 ///
-/// Returns an invalid config at the table's line when a table has a key
+/// Returns an invalid config at its line when `left_out` is not an array
+/// or one of its items is not a table, at the table's line when a table has a key
 /// other than `private`, `repositories` and `reason`, when a table has
 /// `private` and any other key, when `private` is not a whole number from 1
 /// to 9007199254740991, and when an earlier table has `private` too.
@@ -335,12 +336,15 @@ pub(super) fn private_of(text: &str) -> Result<Option<u64>, ConfigProblem> {
     let Ok(config) = DeTable::parse(text) else {
         return Ok(None);
     };
-    let Some(entries) = config
-        .get_ref()
-        .get("left_out")
-        .and_then(|entries| entries.get_ref().as_array())
-    else {
+    let Some(left_out) = config.get_ref().get("left_out") else {
         return Ok(None);
+    };
+    let Some(entries) = left_out.get_ref().as_array() else {
+        return Err(ConfigProblem::invalid(
+            Some(line_of(text, left_out.span().start)),
+            "left_out is not a list of tables; write each as a [[left_out]] table, because this refusal prints none of its text"
+                .to_owned(),
+        ));
     };
     let mut read = None;
     for spanned in entries.iter() {
@@ -348,6 +352,12 @@ pub(super) fn private_of(text: &str) -> Result<Option<u64>, ConfigProblem> {
         let refused = |message: String| {
             ConfigProblem::invalid(Some(line_of(text, spanned.span().start)), message)
         };
+        if entry.as_table().is_none() {
+            return Err(refused(
+                "an item of left_out is not a table; write each as a [[left_out]] table, because this refusal prints none of the item"
+                    .to_owned(),
+            ));
+        }
         let unknown = entry.as_table().is_some_and(|table| {
             table
                 .keys()
