@@ -30,8 +30,9 @@ Build it from source with Rust 1.99 or later:
 cargo install --locked --git https://github.com/crumbkit/compliance-site
 ```
 
-The release workflow builds archives for macOS, Linux and Windows. The
-first release, v0.1.0, has not been tagged yet.
+Each [release](https://github.com/crumbkit/compliance-site/releases) has
+a binary archive for macOS on Apple silicon, for Linux on Arm and on
+x86-64, and for Windows on x86-64, with a `SHA256SUMS` file.
 
 ## Packages
 
