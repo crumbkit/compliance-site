@@ -24,9 +24,11 @@ jobs="lane contract ui"
 
 # The rules that the `lane` job's Clippy and tests check, in the order
 # printed. The checks of BASE-50 and PROC-1 are Clippy with clippy.toml and
-# the tests that their bindings in rust-standards.toml name.
+# the tests that their bindings in rust-standards.toml name. EMB-5's check is
+# the test that its binding in ui/typescript-standards.toml names.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
-  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/BASE-50 rust-standards/PROC-1"
+  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/BASE-50 rust-standards/PROC-1
+  typescript-standards/EMB-5"
 
 # A result_<job> inherited from the environment would count as a repeat of
 # that job or stand in for a job the arguments leave out, so only the

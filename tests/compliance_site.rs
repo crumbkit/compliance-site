@@ -301,3 +301,36 @@ fn a_page_over_flares_cap_is_written_with_the_over_flare_cap_warning() {
 fn the_embedded_page_has_a_place_for_the_document() {
     assert!(site::page(site::BUNDLE, b"{}").is_some());
 }
+
+/// EMB-5 of the TypeScript standards: the program embeds every file that
+/// `pnpm run build` writes to ui/dist/, so a new built file that it does not
+/// embed fails this test. CI's `lane` job runs it on the committed ui/dist/,
+/// and the `ui` job's `bundle` step fails when the build leaves a file there
+/// that git does not track unchanged.
+#[test]
+fn ui_dist_holds_only_the_page_that_the_program_embeds_and_writes_as_html() {
+    let mut names: Vec<String> = std::fs::read_dir(here("ui/dist"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [site::PAGE_FILE],
+        "ui/dist holds a file that the program does not embed; embed it in src/compliance/site.rs or stop the build writing it"
+    );
+    assert_eq!(
+        site::BUNDLE,
+        std::fs::read(here("ui/dist").join(site::PAGE_FILE)).unwrap(),
+        "the program embeds ui/dist/{}",
+        site::PAGE_FILE
+    );
+    // The program writes the page as a file, so a browser takes its media
+    // type, text/html, from the extension of the name it is written under.
+    assert_eq!(
+        Path::new(site::PAGE_FILE)
+            .extension()
+            .and_then(|extension| extension.to_str()),
+        Some("html")
+    );
+}
