@@ -22,8 +22,12 @@ note = "spawn has two operations, and each runs its child through crumbkit-proce
 [[binding]]
 rule = "BASE-50"
 owners = ["src/lock.rs"]
-checks = ["review"]
-note = "src/lock.rs takes compliance-site's one lock, which guards the results of the Board queries that run at once. It recovers a poisoned lock, because each change to the results is one replacement of a slot."
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses each std::sync lock, wait and poison-recovery method in code that no `expect(clippy::disallowed_methods)` covers. Six integration test files carry a file-wide expect of that lint for starting the binary or a script, and some items in src/ and tests/ carry one for other calls, so clippy checks no lock call in that code",
+  "the_base_50_binding_lists_exactly_the_files_that_allow_a_lock_method in tests/lock_owners.rs, which compares the files under src/ and tests/ whose text gives an expect a BASE-50 reason with this binding's owners",
+  "the_base_50_binding_lists_exactly_the_files_that_call_a_lock_method in tests/lock_owners.rs, which compares the files under src/ and tests/ whose text holds a lock call with this binding's owners. It searches every file for the names PoisonError, LockResult, MutexGuard and RwLock, for the path forms of the refused Mutex and Condvar methods, and for the call forms `.lock()`, `.clear_poison(`, `.try_read(`, `.try_write(`, `.wait_while(` and `.wait_timeout_while(`. It searches for TryLockError, `.try_lock(`, `.wait(`, `.wait_timeout(`, `.into_inner()` and `.get_mut()`, which other types share, such as the fetch's file lock, only in a file that names Mutex or Condvar. It reads text and resolves no types, so it misses a lock that a file reaches through a type alias or another module's field and calls only with one of those shared forms, and a path-form call through a renamed import such as `M::lock`",
+]
+note = "The functions of src/lock.rs take, and take the data out of, compliance-site's one lock, which guards the results of the Board queries that `at_most` in src/spawn.rs runs at once. They recover a poisoned lock, because each change to the results is one replacement of a slot. A comment at each function says why."
 
 [[binding]]
 rule = "BASE-58"

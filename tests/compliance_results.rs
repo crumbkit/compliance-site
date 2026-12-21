@@ -20,13 +20,14 @@ use serde_json::Value;
 
 /// The rules that the `lane` job checks, in the order the script prints
 /// them.
-const LANE_RULES: [&str; 7] = [
+const LANE_RULES: [&str; 8] = [
     "crumbkit/KIT-2",
     "crumbkit/KIT-4",
     "crumbkit/KIT-5",
     "crumbkit/KIT-6",
     "crumbkit/KIT-7",
     "crumbkit/KIT-PROC-1",
+    "rust-standards/BASE-50",
     "rust-standards/PROC-1",
 ];
 
@@ -36,7 +37,7 @@ const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards
 
 /// The bound rules that no job or review judges, so the report reads each as
 /// stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 2] = ["rust-standards/BASE-50", "typescript-standards/EMB-5"];
+const UNJUDGED_RULES: [&str; 1] = ["typescript-standards/EMB-5"];
 
 /// The jobs whose results the script takes, each a case of the suite
 /// `gates`, in the order the script prints them.
