@@ -23,10 +23,10 @@ set -eu
 jobs="lane contract ui"
 
 # The rules that the `lane` job's Clippy and tests check, in the order
-# printed. PROC-1's checks are Clippy with clippy.toml and the tests that its
-# binding in rust-standards.toml names.
+# printed. The checks of BASE-50 and PROC-1 are Clippy with clippy.toml and
+# the tests that their bindings in rust-standards.toml name.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
-  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/PROC-1"
+  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/BASE-50 rust-standards/PROC-1"
 
 # A result_<job> inherited from the environment would count as a repeat of
 # that job or stand in for a job the arguments leave out, so only the
