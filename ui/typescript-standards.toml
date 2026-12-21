@@ -20,8 +20,11 @@ note = "storage.ts is the storage owner: it keeps the Compliance page's view in 
 [[binding]]
 rule = "EMB-5"
 owners = ["dist/compliance.html", "../src/compliance/site.rs"]
-checks = ["the tests in ../tests/compliance_site.rs"]
-note = "src/compliance/site.rs embeds ui/dist/compliance.html with include_bytes! and writes it, with the document inside it, as the one file of the page."
+checks = [
+  "ui_dist_holds_only_the_page_that_the_program_embeds_and_writes_as_html in ../tests/compliance_site.rs, which CI's `lane` job runs on the committed ui/dist/. It fails when ui/dist/ holds any entry other than compliance.html, checks that the bytes the binary embeds are that file's, and checks that the name the program writes the page under ends in `.html`",
+  "the `bundle` step of CI's `ui` job, which builds ui/dist/ and fails when the build leaves a file there that git does not track unchanged, so the committed ui/dist/ that the test reads is the build's output",
+]
+note = "src/compliance/site.rs embeds ui/dist/compliance.html with include_bytes! and writes it, with the document inside it, as the one file of the page. The program serves no HTTP: it writes the page as a file, so a browser takes its media type, text/html, from the `.html` extension."
 
 [[binding]]
 rule = "BASE-35"

@@ -20,7 +20,7 @@ use serde_json::Value;
 
 /// The rules that the `lane` job checks, in the order the script prints
 /// them.
-const LANE_RULES: [&str; 8] = [
+const LANE_RULES: [&str; 9] = [
     "crumbkit/KIT-2",
     "crumbkit/KIT-4",
     "crumbkit/KIT-5",
@@ -29,15 +29,12 @@ const LANE_RULES: [&str; 8] = [
     "crumbkit/KIT-PROC-1",
     "rust-standards/BASE-50",
     "rust-standards/PROC-1",
+    "typescript-standards/EMB-5",
 ];
 
 /// The rules bound in rust-standards.toml and ui/typescript-standards.toml
 /// that `trew report` judges by the version pin in their index.
 const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
-
-/// The bound rules that no job or review judges, so the report reads each as
-/// stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 1] = ["typescript-standards/EMB-5"];
 
 /// The jobs whose results the script takes, each a case of the suite
 /// `gates`, in the order the script prints them.
@@ -332,7 +329,7 @@ fn every_bound_crumbkit_rule_takes_the_lane_jobs_result_or_a_review_and_never_bo
 }
 
 #[test]
-fn every_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
+fn every_bound_rust_or_typescript_rule_is_judged_once() {
     let document = document_of(&PASSED);
     let mut covered: Vec<String> = ["rust-standards/", "typescript-standards/"]
         .into_iter()
@@ -343,7 +340,6 @@ fn every_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
                 .filter(|rule| !rule.starts_with("crumbkit/")),
         )
         .chain(PINNED_RULES.map(str::to_owned))
-        .chain(UNJUDGED_RULES.map(str::to_owned))
         .collect();
     covered.sort();
     let mut bound = bound_rules("rust-standards.toml", "rust-standards");
