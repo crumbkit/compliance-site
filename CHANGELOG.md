@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.5.0] - 2026-12-22
+
+- A page built from trew's reports draws opted-out and n/a rules in one
+  blue, in the matrix's cells and chips and in the Opted out · n/a tile,
+  and counts them as green. Before, they were muted and in no count but
+  their own tile. The key under the matrix groups the states into what
+  counts as green, what keeps the page from green and what is not a check.
+  A page whose only checks that are not current are opted out or n/a now
+  says "Nothing fails or is stale" in its headline, so a page that 0.4.0
+  showed as not green can now show as green.
+- Under the headline, a bar draws every counted check by what it means for
+  green, with a sentence that counts them. A page with roll-ups now shows
+  the headline under its heading.
+- The By repository card's columns are Current, Opted out · n/a, Stale and
+  Failing, and each repository has a green, stale or failing chip. A
+  repository's page has the same bar and sentence, says it is green when
+  nothing fails or is stale, and its written rules show each state as the
+  matrix's chip, with a stale rule's reason beside it. At phone width the
+  blue tile comes last, across the row, with its caption under its figure.
+- `@crumbkit/compliance-headless` exports `./green`, which counts a
+  document's checks by what they mean for green.
+- The page's size budget rises from 122 kB to 123 kB, and the size that
+  `build --out site` prints changes with it.
+- compliance-site's own trew report carries a current result for BASE-5,
+  BASE-21 and BASE-50 of the Rust standards and EMB-5 of the TypeScript
+  standards. Commands, flags, config keys, schemas and failure codes are
+  unchanged.
+
 ## [0.4.0] - 2026-12-17
 
 - `build` and `fetch` read `compliance-site/config/v2`. A v2 file adds a
@@ -262,6 +290,7 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.5.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.5.0
 [0.4.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.4.0
 [0.3.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.3.0
 [0.2.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.1
