@@ -9,7 +9,7 @@ import { useRepositoryCompliance } from "@crumbkit/compliance-react/useRepositor
 import { useMemo } from "react";
 import { placeHash } from "@/compliance-site/address";
 import type { PageProps } from "./CompliancePage.tsx";
-import { PhraseText, RunLink, StateMark, TrialTag } from "./parts.tsx";
+import { GreenLine, PhraseText, RunLink, StateMark, TrialTag } from "./parts.tsx";
 
 /** The repository page of `name` in `document`. */
 export function RepositoryPage({
@@ -43,6 +43,7 @@ export function RepositoryPage({
           <span className="cs-mono">{view.name}</span>
         </div>
         <h1>{view.headline}</h1>
+        {view.green === null ? null : <GreenLine green={view.green} />}
         <div className="cs-row">
           {column.generated === null ? (
             <span className="cs-cap">{view.subtitle}</span>
@@ -225,7 +226,10 @@ export function RepositoryPage({
                     {line.trial ? <TrialTag /> : null}
                     {line.concern === null ? null : <span className="cs-ids">{line.concern}</span>}
                   </div>
-                  <span className="cs-kind">{line.status}</span>
+                  <span className="cs-item-state">
+                    {line.reason === null ? null : <span className="cs-cap">{line.reason}</span>}
+                    <StateMark word={line.word} />
+                  </span>
                 </div>
               ))}
             </section>

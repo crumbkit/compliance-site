@@ -29,6 +29,13 @@ export const COUNT_STATES = ["compliant", "failing", "stale", "opted_out"] as co
 /** A state that a line counts. */
 export type CountState = (typeof COUNT_STATES)[number];
 
+/**
+ * The states the By repository card counts, in the order of its columns (the
+ * own-colour mockup): what counts as green first, then what keeps a
+ * repository from green.
+ */
+const REPOSITORY_STATES: readonly CountState[] = ["compliant", "opted_out", "stale", "failing"];
+
 /** The count a reader pressed: its card, its line and its state. */
 export interface RollUpChoice {
   readonly by: RollUp;
@@ -58,6 +65,8 @@ export interface SummaryLine {
   readonly counts: readonly SummaryCount[] | null;
   /** Why nothing measures the line; null when something does. */
   readonly reason: string | null;
+  /** A repository's state beside its name, such as "green" in the compliant colour; null on the other cards. */
+  readonly chip: { readonly state: CountState; readonly word: string } | null;
 }
 
 /** One card: its heading, its columns and its lines. */
@@ -130,9 +139,26 @@ const CELLS_OF: Readonly<Record<CountState, readonly CellState[]>> = {
   opted_out: ["opted_out"],
 };
 
-/** Returns the word of `state` in `by`, whose By repository card counts current checks. */
+/** Returns the cell states a count of `state` in `by` stands for: the By repository card's Opted out count holds n/a too. */
+function cellsOf(by: RollUp, state: CountState): readonly CellState[] {
+  return by === "repository" && state === "opted_out"
+    ? ["opted_out", "not_applicable"]
+    : CELLS_OF[state];
+}
+
+/** Returns the word of `state` in `by`, whose By repository card counts current, opted-out and n/a checks. */
 function stateWord(by: RollUp, state: CountState): string {
-  return by === "repository" && state === "compliant" ? "Current" : STATE_WORDS[state];
+  if (by !== "repository") return STATE_WORDS[state];
+  if (state === "compliant") return "Current";
+  if (state === "opted_out") return "Opted out · n/a";
+  return STATE_WORDS[state];
+}
+
+/** Returns what a screen reader says for `state` in `by`. */
+function spokenWord(by: RollUp, state: CountState): string {
+  return by === "repository" && state === "opted_out"
+    ? "opted out or n/a"
+    : stateWord(by, state).toLowerCase();
 }
 
 /** Returns "1 repository" or "4 repositories". */
@@ -267,7 +293,7 @@ function lineCounts(
       state,
       count,
       word: String(count),
-      spoken: `${name}, ${stateWord(by, state).toLowerCase()}: ${repositoriesWord(count)}`,
+      spoken: `${name}, ${spokenWord(by, state)}: ${repositoriesWord(count)}`,
     };
   });
 }
@@ -293,6 +319,7 @@ function configLine(
       detail: line.detail,
       counts: null,
       reason: line.reason,
+      chip: null,
     };
   }
   const total = repositoriesWord(countedOn(line.cells, indexes).length);
@@ -303,6 +330,7 @@ function configLine(
     detail: by === "language" ? language : line.detail,
     counts: lineCounts(by, line.name, line.cells, indexes),
     reason: null,
+    chip: null,
   };
 }
 
@@ -394,8 +422,8 @@ function unreadSentence(column: RepositoryColumn): string | null {
 /** Returns a repository's line, whose counts are its checks. */
 function repositoryLine(column: RepositoryColumn): SummaryLine {
   const read = isRead(column);
-  const counts = COUNT_STATES.map((state): SummaryCount => {
-    const count = CELLS_OF[state].reduce((sum, each) => sum + column.counts[each], 0);
+  const counts = REPOSITORY_STATES.map((state): SummaryCount => {
+    const count = cellsOf("repository", state).reduce((sum, each) => sum + column.counts[each], 0);
     const word = state === "failing" && !read ? reportWord(column.report) : String(count);
     const said = word === String(count) ? counted(count, "check") : word;
     return {
@@ -404,21 +432,26 @@ function repositoryLine(column: RepositoryColumn): SummaryLine {
       // says how much.
       count: state === "failing" && !read ? Math.max(count, 1) : count,
       word,
-      spoken: `${column.name}, ${stateWord("repository", state).toLowerCase()}: ${said}`,
+      spoken: `${column.name}, ${spokenWord("repository", state)}: ${said}`,
     };
   });
+  const has = (state: CountState) => counts.some((each) => each.state === state && each.count > 0);
+  const state = (["failing", "stale"] as const).find(has) ?? "compliant";
   return {
     key: column.name,
     name: column.name,
     detail: unreadSentence(column),
     counts,
     reason: null,
+    chip: { state, word: state === "compliant" ? "green" : STATE_WORDS[state].toLowerCase() },
   };
 }
 
 /** Returns the headings of the counts of `by`. */
 function headings(by: RollUp): string[] {
-  return COUNT_STATES.map((state) => stateWord(by, state));
+  return (by === "repository" ? REPOSITORY_STATES : COUNT_STATES).map((state) =>
+    stateWord(by, state),
+  );
 }
 
 /** Returns the four cards over the repositories at `indexes`. */
@@ -438,6 +471,7 @@ function cardsOf(
         detail: own.map(({ column }) => shortName(column.name)).join(", "),
         counts: lineCounts("kind", name, line.cells, indexes),
         reason: null,
+        chip: null,
       },
     ];
   });
@@ -472,7 +506,9 @@ function cardsOf(
       nameHeading: "Repository",
       countHeadings: headings("repository"),
       lines: columnsAt(document, indexes).map(({ column }) => repositoryLine(column)),
-      captions: ["The numbers here count checks."],
+      captions: [
+        "The numbers here count checks. A repository is green when nothing fails or is stale.",
+      ],
     },
   ];
 }
@@ -593,7 +629,13 @@ function readsWords(
   columns: readonly number[],
   cells: ReadonlySet<CellState>,
 ): string {
-  if (state === "opted_out") return "has opted out";
+  if (state === "opted_out") {
+    const said = [
+      ...(cells.has("opted_out") ? ["has opted out"] : []),
+      ...(cells.has("not_applicable") ? ["is n/a"] : []),
+    ];
+    return said.length === 0 ? "has opted out" : said.join(" or ");
+  }
   if (state === "compliant") return "is current";
   if (state === "stale") {
     return `is ${orList([...(cells.has("stale") ? ["stale"] : []), ...(cells.has("not_reported") ? ["not reported"] : [])])}`;
@@ -629,7 +671,7 @@ export function rollUpRows(
   if (rollups === null) return null;
   const chosen = chosenLine(document, rollups, indexes, choice);
   if (chosen === null || chosen.columns.length === 0) return null;
-  const wanted = CELLS_OF[choice.state];
+  const wanted = cellsOf(choice.by, choice.state);
   const { columns } = chosen;
   const found = (row: Row): CellState[] => {
     if (row.trial === true || !chosen.counts(row)) return [];

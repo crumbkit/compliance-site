@@ -520,16 +520,24 @@ export function MatrixCard({
         </dl>
       )}
       {view.legend === null ? null : (
-        <dl className="cs-key cs-states" aria-label="What each state means">
-          {view.legend.map((entry) => (
-            <div key={entry.word}>
-              <dt>
-                <StateMark word={entry.word} />
-              </dt>
-              <dd>{entry.meaning}</dd>
+        // biome-ignore lint/a11y/useSemanticElements: a group names the key's three lists, and no element does that.
+        <div className="cs-key-groups" role="group" aria-label="What each state means">
+          {view.legend.map((group) => (
+            <div key={group.heading} className="cs-key-group">
+              <div className="cs-key-heading">{group.heading}</div>
+              <dl className="cs-key cs-states" aria-label={group.heading}>
+                {group.keys.map((entry) => (
+                  <div key={entry.word}>
+                    <dt>
+                      <StateMark word={entry.word} />
+                    </dt>
+                    <dd>{entry.meaning}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           ))}
-        </dl>
+        </div>
       )}
       {(grouped ? degraded : []).map((column) => (
         <div key={column.name} className="cs-cap">

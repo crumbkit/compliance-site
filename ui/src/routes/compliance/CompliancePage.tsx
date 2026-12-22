@@ -10,8 +10,10 @@
 // controls that add and remove repositories and hide categories, the
 // shared-rules filter and the group panel follow artboards 66 to 74. A
 // document with roll-ups adds the coverage statement, the four roll-ups and
-// the bar over the matrix (the signed roll-up mockup). The headless views
-// supply every word.
+// the bar over the matrix (the signed roll-up mockup). A page with trew's
+// reports draws the bar and the sentence under the headline, and opted-out
+// and n/a checks in their own blue (the signed own-colour mockup). The
+// headless views supply every word.
 
 import {
   type CheckItem,
@@ -42,7 +44,7 @@ import {
 } from "./filters.ts";
 import { GroupPanel } from "./GroupPanel.tsx";
 import { MatrixCard, type PanelPlace } from "./Matrix.tsx";
-import { PhraseText, RepositoryLink, RunLink, StateChip } from "./parts.tsx";
+import { GreenLine, PhraseText, RepositoryLink, RunLink, StateChip } from "./parts.tsx";
 import { type CountHash, Coverage, RowsHeading, Summary, SummaryHeader } from "./Summary.tsx";
 import { useStoredView } from "./stored.ts";
 
@@ -320,8 +322,12 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
             <h1>{view.headline}</h1>
           </>
         ) : (
-          <SummaryHeader summary={summary} />
+          <>
+            <SummaryHeader summary={summary} />
+            {view.green === null ? null : <p className="cs-hl">{view.headline}</p>}
+          </>
         )}
+        {view.green === null ? null : <GreenLine green={view.green} chip />}
         {view.trialNote === null ? null : (
           <div className="cs-cap">
             {view.trialNote}{" "}
@@ -415,9 +421,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
             <button
               key={tile.key}
               type="button"
-              className={
-                tile.key === "trial" || tile.key === "declared" ? "cs-tile cs-muted" : "cs-tile"
-              }
+              className={TILE_CLASSES[tile.key] ?? "cs-tile"}
               aria-pressed={on}
               onClick={() => change({ tile: on ? "all" : tile.key })}
             >
@@ -429,7 +433,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
               ) : (
                 <span>{tile.label}</span>
               )}
-              <span className="cs-row">
+              <span className={tile.key === "declared" ? "cs-row cs-tile-stack" : "cs-row"}>
                 <span className="cs-big">{tile.figure ?? tile.count}</span>
                 <TileMark tile={tile} />
               </span>
@@ -581,9 +585,15 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   );
 }
 
-/** A tile's chip, its caption in place of one, or nothing for the muted Opted out · n/a tile, whose figure says it all. */
+/** The class of a tile whose look differs from the others': the dashed trial tile and the blue Opted out · n/a tile. */
+const TILE_CLASSES: Partial<Record<Tile["key"], string>> = {
+  trial: "cs-tile cs-muted",
+  declared: "cs-tile cs-declared",
+};
+
+/** A tile's chip, or its caption in place of one, such as the Opted out · n/a tile's "Counts as green". */
 function TileMark({ tile }: { readonly tile: Tile }) {
-  if (tile.key === "declared") return null;
-  if (tile.caption !== undefined) return <span className="cs-cap">{tile.caption}</span>;
-  return <StateChip word={tile.word} />;
+  if (tile.caption === undefined) return <StateChip word={tile.word} />;
+  const note = tile.key === "declared" ? "cs-tile-note" : "cs-cap";
+  return <span className={note}>{tile.caption}</span>;
 }

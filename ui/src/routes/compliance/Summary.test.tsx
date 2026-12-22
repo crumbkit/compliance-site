@@ -66,6 +66,37 @@ describe("the summary of the Compliance page", () => {
     expect(screen.getByText("No shell standard exists.", { exact: false })).toBeTruthy();
   });
 
+  it("gives the By repository card a blue Opted out · n/a column and each repository a state chip", async () => {
+    await drawAt("#/");
+    const card = screen.getByRole("region", { name: "By repository" });
+    const heads = within(card)
+      .getAllByRole("columnheader")
+      .map((head) => head.textContent);
+    expect(heads).toEqual(["Repository", "Current", "Opted out · n/a", "Stale", "Failing"]);
+    const lantern = within(card)
+      .getAllByRole("row")
+      .find((row) => row.textContent?.includes("example/lantern"));
+    if (lantern === undefined) throw new Error("no lantern row");
+    expect(within(lantern).getByText("stale", { selector: ".cs-line-chip" })).toHaveClass(
+      "cs-stale",
+    );
+    expect(within(lantern).getByRole("link", { name: /opted out or n\/a: 1 check/ })).toHaveClass(
+      "cs-declared",
+    );
+    expect(
+      within(card).getByText(
+        "The numbers here count checks. A repository is green when nothing fails or is stale.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("draws the headline's sentence and the bar under the page's heading", async () => {
+    await drawAt("#/");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("example compliance");
+    expect(screen.getByRole("img", { name: /opted out or n\/a/ })).toBeTruthy();
+    expect(screen.getByText(/checks count as green/)).toBeTruthy();
+  });
+
   it.each([
     [1, "5 repositories left out", "This page leaves out 1 private repository."],
     [5, "9 repositories left out", "This page leaves out 5 private repositories."],

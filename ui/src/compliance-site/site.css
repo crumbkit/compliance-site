@@ -35,6 +35,15 @@
   --failing-foreground: light-dark(oklch(42% 0.18 27), oklch(86% 0.1 25));
   --quiet: light-dark(oklch(93% 0.006 240), oklch(24% 0.01 240));
   --quiet-foreground: light-dark(oklch(36% 0.015 240), oklch(84% 0.01 240));
+  /* Opted out and n/a count as green in their own blue, the only cool hue
+     among the states, and the bar under a headline draws each state's
+     stronger colour (the own-colour mockup). */
+  --declared: light-dark(oklch(92% 0.05 262), oklch(29% 0.07 262));
+  --declared-foreground: light-dark(oklch(40% 0.14 262), oklch(86% 0.08 262));
+  --declared-bar: light-dark(oklch(66% 0.13 262), oklch(64% 0.13 262));
+  --current-bar: light-dark(oklch(72% 0.13 150), oklch(62% 0.12 150));
+  --stale-bar: light-dark(oklch(82% 0.13 82), oklch(70% 0.12 80));
+  --failing-bar: light-dark(oklch(60% 0.19 27), oklch(62% 0.17 25));
   /* The borders of a trial chip and the trial tag's words (artboard 60). The
      artboards are drawn in the light appearance only, so the dark values are
      the state colours the page draws in the dark. */
@@ -588,22 +597,87 @@ dl.cs-key dd {
   border-radius: 3px;
   padding: 0 4px;
 }
-/* The states of trew's own report (the opted-out mockup): an opted-out chip
-   with a grey border, n/a as a muted mark, not reported in the stale colour,
-   a tooltip that shows a cell's reason on hover and on focus, and the legend
-   of every state under the matrix. */
-.cs-chip.cs-optout {
-  background: var(--card);
-  color: var(--quiet-foreground);
-  border-color: var(--dash);
+/* The states of trew's own report (the opted-out and own-colour mockups):
+   opted out and n/a as chips in one blue, not reported in the stale colour,
+   a tooltip that shows a cell's reason on hover and on focus, and the key of
+   every state under the matrix in its three groups. */
+.cs-chip.cs-declared {
+  background: var(--declared);
+  border-color: var(--declared);
+  color: var(--declared-foreground);
+  font-weight: 500;
 }
 .cs-chip.cs-nr {
   font-weight: 500;
 }
-.cs-na {
-  color: var(--dash);
+.cs-tile.cs-declared {
+  background: var(--declared);
+  border-color: var(--declared);
+  color: var(--declared-foreground);
+}
+/* The Opted out · n/a tile keeps its label on one line and puts its
+   caption, in the tile's blue text, under its figure. */
+.cs-tile.cs-declared {
+  white-space: nowrap;
+}
+.cs-tile-stack {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.cs-tile-note {
   font-size: 12px;
-  font-style: italic;
+}
+.cs-key-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-key-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+/* The headline's sentence on a page with roll-ups, and the bar and the
+   sentence under a headline (the own-colour mockup). */
+.cs-hl {
+  margin: 6px 0 0;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.cs-green {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cs-bar {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.cs-bar-part {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.cs-bar-current {
+  background: var(--current-bar);
+}
+.cs-bar-declared {
+  background: var(--declared-bar);
+}
+.cs-bar-stale {
+  background: var(--stale-bar);
+}
+.cs-bar-failing {
+  background: var(--failing-bar);
+}
+.cs-chip.cs-line-chip {
+  margin-left: 6px;
 }
 .cs-older {
   display: block;
@@ -648,15 +722,16 @@ dl.cs-key dd {
 }
 dl.cs-key.cs-states {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
+  flex-direction: column;
+  gap: 6px;
 }
 .cs-key.cs-states > div {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: center;
 }
 dl.cs-key.cs-states dt {
+  flex: 0 0 96px;
   min-width: 0;
   font-weight: 400;
   color: inherit;
@@ -691,6 +766,14 @@ ul.cs-bare {
   min-width: 0;
 }
 .cs-item > .cs-kind {
+  white-space: nowrap;
+}
+/* A written rule's state on a repository's page (the own-colour mockup):
+   its chip, with a stale one's reason before it. */
+.cs-item-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
 }
 
@@ -1226,6 +1309,10 @@ a.cs-btn:hover {
   .cs-tile .cs-chip,
   .cs-tile.cs-muted {
     display: none;
+  }
+  /* The blue tile comes last, across the row, with its caption. */
+  .cs-tile.cs-declared {
+    grid-column: 1 / -1;
   }
   .cs-tile {
     padding: 8px 10px;
