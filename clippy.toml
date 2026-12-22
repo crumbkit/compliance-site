@@ -3,7 +3,9 @@
 # entry of baseline/clippy/crumbkit-process.toml, the fragment of the
 # crumbkit-process profile of crumbkit's standard (KIT-PROC-1), and also
 # refuse Command::new outside src/spawn.rs. Each reason names the module
-# that owns the effect (BASE-5).
+# that owns the effect (BASE-5): src/clock.rs owns the clock, src/files.rs
+# the file system, src/spawn.rs child processes, and crumbkit's Run the
+# standard streams.
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
@@ -27,6 +29,65 @@ disallowed-methods = [
     { path = "std::env::remove_var", reason = "give a child its variables through spawn::Program::env" },
     { path = "std::env::current_dir", reason = "read the launch directory only in launch_directory in src/lib.rs" },
     { path = "std::env::set_current_dir", reason = "pass the directory to the operation instead" },
+    # BASE-5: src/clock.rs is the one module that reads the clock, and
+    # src/files.rs the one module that reaches the file system. Each
+    # carries an `expect` with a BASE-5 reason, and the BASE-5 binding in
+    # rust-standards.toml lists both.
+    { path = "jiff::Timestamp::now", reason = "read the time from src/clock.rs" },
+    { path = "jiff::ZonedDateTime::now", reason = "read the time from src/clock.rs" },
+    { path = "std::time::SystemTime::now", reason = "read the time from src/clock.rs" },
+    { path = "std::time::SystemTime::elapsed", reason = "read the time from src/clock.rs" },
+    { path = "std::time::Instant::now", reason = "take a deadline from src/clock.rs" },
+    { path = "std::time::Instant::elapsed", reason = "take a deadline from src/clock.rs" },
+    { path = "std::fs::read", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::read_to_string", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::read_dir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::read_link", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::write", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::copy", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::create_dir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::create_dir_all", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::remove_file", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::remove_dir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::remove_dir_all", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::rename", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::hard_link", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::metadata", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::symlink_metadata", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::canonicalize", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::exists", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::set_permissions", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::File::open", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::File::create", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::File::create_new", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::fs::OpenOptions::open", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::exists", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::try_exists", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::is_file", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::is_dir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::is_symlink", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::metadata", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::symlink_metadata", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::read_dir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::read_link", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "std::path::Path::canonicalize", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::tempdir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::tempdir_in", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::tempfile", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::tempfile_in", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::Builder::tempdir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::Builder::tempdir_in", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::Builder::tempfile", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::Builder::tempfile_in", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::NamedTempFile::new", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::NamedTempFile::new_in", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::TempDir::new", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    { path = "tempfile::TempDir::new_in", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
+    # BASE-5: compliance-site makes no network connection of its own.
+    { path = "std::net::TcpStream::connect", reason = "compliance-site opens no connection: gh reaches GitHub as a child process that src/spawn.rs starts" },
+    { path = "std::net::TcpStream::connect_timeout", reason = "compliance-site opens no connection: gh reaches GitHub as a child process that src/spawn.rs starts" },
+    { path = "std::net::TcpListener::bind", reason = "compliance-site opens no connection: gh reaches GitHub as a child process that src/spawn.rs starts" },
+    { path = "std::net::UdpSocket::bind", reason = "compliance-site opens no connection: gh reaches GitHub as a child process that src/spawn.rs starts" },
     # BASE-50: only src/lock.rs, which the BASE-50 binding in
     # rust-standards.toml lists, calls these, each behind an `expect` that
     # gives a BASE-50 reason.

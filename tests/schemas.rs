@@ -10,6 +10,10 @@
 //! once compliance-site adopts that suite.
 
 #![cfg(test)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests read the golden copies and give the binary a temporary state directory"
+)]
 
 use std::path::Path;
 use std::process::Command;

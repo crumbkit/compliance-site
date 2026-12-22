@@ -1,3 +1,8 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests build an owner's directory and its parked report in a temporary directory"
+)]
+
 use serde_json::json;
 
 use super::{Failed, PARKED_PREFIX, WRITE_FAILED, put_back, report_commit};

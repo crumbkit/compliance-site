@@ -257,7 +257,7 @@ impl BoardLimits {
     #[must_use]
     pub fn start(self) -> BoardBudget {
         BoardBudget {
-            deadline: Instant::now() + self.time,
+            deadline: crate::clock::deadline(self.time),
             stdout: self.stdout,
         }
     }
