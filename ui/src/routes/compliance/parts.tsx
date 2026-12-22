@@ -1,7 +1,9 @@
 // What the three Compliance site pages share: a state's chip, a sentence
 // with its paths and commits in the mono face, the link to a repository's
-// page and the link to the CI run that made a report.
+// page, the link to the CI run that made a report, and the bar and sentence
+// under a headline.
 import type { RepositoryColumn } from "@crumbkit/compliance-headless/document";
+import type { GreenView } from "@crumbkit/compliance-headless/green";
 import { namedRun } from "@crumbkit/compliance-headless/runs";
 import type { Phrase } from "@crumbkit/compliance-headless/words";
 import type { ReactNode } from "react";
@@ -60,9 +62,10 @@ export function chipClass(word: string): string {
     // Not reported counts like stale, so it takes the stale colour; its word tells it apart.
     case "not reported":
       return "cs-chip cs-state cs-stale cs-nr";
-    // Opted out neither passes nor fails: a neutral chip with a grey border.
+    // Opted out and n/a count as green, in their own blue; the word tells them apart.
     case "opted out":
-      return "cs-chip cs-state cs-optout";
+    case "n/a":
+      return "cs-chip cs-state cs-declared";
     default:
       return "cs-chip cs-state cs-quiet";
   }
@@ -89,10 +92,7 @@ export function StateChip({
   return <span className={trial ? trialChipClass(word) : chipClass(word)}>{word}</span>;
 }
 
-/**
- * A state as the matrix and the legends draw it: "n/a" as a muted italic
- * mark, "–" as a dash, and any other word as its chip.
- */
+/** A state as the matrix and the legends draw it: "–" as a dash, and any other word as its chip. */
 export function StateMark({
   word,
   trial = false,
@@ -100,7 +100,6 @@ export function StateMark({
   readonly word: string;
   readonly trial?: boolean;
 }) {
-  if (word === "n/a") return <span className="cs-na">n/a</span>;
   if (word === "–") return <span className="cs-dash">–</span>;
   return <StateChip word={word} trial={trial} />;
 }
@@ -182,5 +181,41 @@ export function RunLink({
     <OutLink href={href} {...(className === undefined ? {} : { className })}>
       {label}
     </OutLink>
+  );
+}
+
+/**
+ * The bar and the sentence under a headline of a page with trew's reports
+ * (the own-colour mockup): every counted check by what it means for green,
+ * and with `chip`, a green chip before the sentence once nothing keeps the
+ * page from green.
+ */
+export function GreenLine({
+  green,
+  chip = false,
+}: {
+  readonly green: GreenView;
+  readonly chip?: boolean;
+}) {
+  return (
+    <div className="cs-green">
+      <div className="cs-bar" role="img" aria-label={green.spoken}>
+        {green.bar.map((segment) => (
+          <span
+            key={segment.kind}
+            className={`cs-bar-part cs-bar-${segment.kind}`}
+            style={{ flexGrow: segment.count }}
+          />
+        ))}
+      </div>
+      <div className="cs-cap">
+        {chip && green.state === "green" ? (
+          <>
+            <span className="cs-chip cs-state cs-current">green</span>{" "}
+          </>
+        ) : null}
+        {green.sentence}
+      </div>
+    </div>
   );
 }

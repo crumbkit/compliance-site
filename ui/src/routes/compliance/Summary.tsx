@@ -21,7 +21,15 @@ const CHIPS: Readonly<Record<CountState, string>> = {
   compliant: "cs-chip cs-count cs-current",
   failing: "cs-chip cs-count cs-failing",
   stale: "cs-chip cs-count cs-stale",
-  opted_out: "cs-chip cs-count cs-optout",
+  opted_out: "cs-chip cs-count cs-declared",
+};
+
+/** The colour of a repository's state chip beside its name. */
+const LINE_CHIPS: Readonly<Record<CountState, string>> = {
+  compliant: "cs-current",
+  failing: "cs-failing",
+  stale: "cs-stale",
+  opted_out: "cs-declared",
 };
 
 /** Returns the address of the matrix narrowed to a count. */
@@ -111,6 +119,11 @@ function Line({
     <tr>
       <th scope="row">
         {card.by === "repository" ? <RepositoryName name={line.name} /> : line.name}
+        {line.chip === null ? null : (
+          <span className={`cs-chip cs-line-chip ${LINE_CHIPS[line.chip.state]}`}>
+            {line.chip.word}
+          </span>
+        )}
         {line.detail === null ? null : <span className="cs-who">{line.detail}</span>}
       </th>
       {line.counts === null ? (

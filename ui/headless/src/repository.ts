@@ -13,6 +13,7 @@ import {
   type RepositoryColumn,
   type Row,
 } from "./document.ts";
+import { type GreenView, greenView } from "./green.ts";
 import { suiteName } from "./matrix.ts";
 import { type Recheck, recheck } from "./recheck.ts";
 import { commitsSinceWords, namedRun, noUploadSentence } from "./runs.ts";
@@ -147,6 +148,8 @@ export interface RepositoryView {
   readonly checks: readonly CheckLine[];
   readonly selected: Detail | null;
   readonly legend: readonly LegendEntry[];
+  /** The bar and the sentence under the headline, for a read report of trew's; null otherwise. */
+  readonly green: GreenView | null;
   readonly readFrom: string;
   /** The rules of the standards it adopts that its report neither measures nor declares and that no matrix row draws, uncounted; null when there are none. */
   readonly unreported: {
@@ -260,7 +263,13 @@ function headline(column: RepositoryColumn, reached: readonly Reached[]): string
     const of = notes.length === 0 ? " of its checks" : "";
     if (n > 0) notes.push(`${n}${of} ${n === 1 ? "is" : "are"} ${words}`);
   }
-  if (fails.length === 0 && notes.length === 0) return `${column.name} passes every check`;
+  if (fails.length === 0 && notes.length === 0) {
+    // An opted-out or n/a check counts as green but does not pass.
+    const declared = count("opted_out") + count("not_applicable");
+    return declared > 0
+      ? `${column.name} is green: nothing fails or is stale`
+      : `${column.name} passes every check`;
+  }
   const first = `${column.name} fails ${fails.length === 0 ? "nothing" : fails.join(" and ")}`;
   const last = notes.at(-1);
   return last === undefined ? first : `${[first, ...notes.slice(0, -1)].join(", ")}, and ${last}`;
@@ -342,10 +351,8 @@ function detail(document: ComplianceDocument, column: RepositoryColumn, reached:
     add(
       "Counts",
       cell.state === "opted_out"
-        ? [
-            "Not in the headline or any tile but its own. The Rules page lists every opt-out with its reason.",
-          ]
-        : ["Not in the headline or any tile but its own."],
+        ? ["Counts as green. The Rules page lists every opt-out with its reason."]
+        : ["Counts as green."],
     );
   }
   if (cell.state === "not_reported") add("Counts", ["Counts like stale."]);
@@ -435,10 +442,32 @@ const DECLARED_LEGEND: readonly LegendEntry[] = [
   },
   {
     word: "opted out",
-    meaning: "The repository chose not to follow this rule and gave a reason. Not counted.",
+    meaning: "The repository chose not to follow this rule and wrote down why. Counts as green.",
   },
-  { word: "n/a", meaning: "The rule does not apply here, with a reason. Not counted." },
+  {
+    word: "n/a",
+    meaning: "The rule does not apply to this repository, with a reason. Counts as green.",
+  },
 ];
+
+/** Returns the bar and the sentence of a repository's counted checks: those of the rules not in trial. */
+function repositoryGreen(reached: readonly Reached[]): GreenView {
+  const kept = reached.filter(({ row }) => !inTrial(row));
+  const count = (state: CellState) => kept.filter(({ cell }) => cell.state === state).length;
+  return greenView(
+    {
+      current: count("current"),
+      opted_out: count("opted_out"),
+      not_applicable: count("not_applicable"),
+      stale: count("stale"),
+      not_reported: count("not_reported"),
+      failing: count("failing"),
+      not_readable: count("not_readable"),
+      no_report: 0,
+    },
+    "repository",
+  );
+}
 
 /** Returns the page of the repository `name` in `document`, or null when the document has no such repository. */
 export function repositoryView(
@@ -517,6 +546,7 @@ export function repositoryView(
     checks,
     selected: chosen === null ? null : detail(document, column, chosen),
     legend: legend(document, column),
+    green: readable && declares(column) ? repositoryGreen(reached) : null,
     readFrom: `Read from ${column.name}'s report${run === null ? "" : ` of ${run.toLowerCase()}`}, as it stood at the snapshot.`,
     unreported:
       readable && column.not_reported.length > 0

@@ -15,6 +15,8 @@ import {
   fixtureDocument,
   withColumn,
   withDeclaredRule,
+  withEveryUndeclaredCheckCurrent,
+  withoutRepository,
   withTrewReports,
 } from "./testDocuments.ts";
 import { cellWord, phraseText, spokenState } from "./words.ts";
@@ -153,16 +155,33 @@ describe("the dash", () => {
 });
 
 describe("the Compliance page with trew's reports", () => {
-  it("counts not reported in its own tile and opted out and n/a in one muted tile", () => {
+  it("counts not reported in its own tile and opted out and n/a in one tile that counts as green", () => {
     const view = complianceView(declared(), every);
     expect(view.tiles.map((tile) => [tile.key, tile.label, tile.count, tile.word])).toEqual([
       ["failing", "Failing", 12, "failing"],
       ["stale", "Stale", 0, "stale"],
       ["not_reported", "Not reported", 2, "not reported"],
       ["current", "Current", 12, "current"],
-      ["declared", "Opted out · n/a, not counted", 3, ""],
+      ["declared", "Opted out · n/a", 3, ""],
     ]);
     expect(view.tiles.at(-1)?.figure).toBe("1 · 2");
+    expect(view.tiles.at(-1)?.caption).toBe("Counts as green");
+  });
+
+  it("draws the bar and the green sentence under the headline", () => {
+    const view = complianceView(declared(), every);
+    expect(view.green?.state).toBe("failing");
+    expect(view.green?.sentence).toBe(
+      "15 of 32 checks count as green: 12 current, and 1 opted out and 2 n/a with a reason.",
+    );
+    expect(complianceView(fixtureDocument(), every).green).toBeNull();
+  });
+
+  it("says nothing fails or is stale when only declared checks are not current", () => {
+    const document = withEveryUndeclaredCheckCurrent(withoutRepository("owner/gone", declared()));
+    const view = complianceView(document, every);
+    expect(view.headline).toBe("Nothing fails or is stale");
+    expect(view.green?.state).toBe("green");
   });
 
   it("keeps a page of older reports' tiles as they were", () => {
@@ -187,22 +206,40 @@ describe("the Compliance page with trew's reports", () => {
     expect(ids).not.toContain(SVC_1);
   });
 
-  it("gives the legend of every state, with a dash that means the standard is not used", () => {
+  it("gives the key of every state in three groups, with a dash that means the standard is not used", () => {
     expect(complianceView(declared(), every).legend).toEqual([
-      { word: "failing", meaning: "The check found a breach." },
-      { word: "stale", meaning: "No current result or review." },
       {
-        word: "not reported",
-        meaning:
-          "The repository adopted this rule and its report neither checks nor declares it. Counts like stale.",
+        heading: "Counts as green",
+        keys: [
+          { word: "current", meaning: "The rule is met." },
+          {
+            word: "opted out",
+            meaning:
+              "The repository chose not to follow this rule and wrote down why. Hover for the reason.",
+          },
+          {
+            word: "n/a",
+            meaning:
+              "The rule does not apply to this repository, with a reason. Hover for the reason.",
+          },
+        ],
       },
-      { word: "current", meaning: "The rule is met." },
       {
-        word: "opted out",
-        meaning: "The repository chose not to follow this rule and gave a reason. Not counted.",
+        heading: "Keeps the page from green",
+        keys: [
+          {
+            word: "not reported",
+            meaning:
+              "The repository adopted this rule and its report neither checks nor declares it. Counts like stale.",
+          },
+          { word: "stale", meaning: "No current result or review." },
+          { word: "failing", meaning: "The check found a breach." },
+        ],
       },
-      { word: "n/a", meaning: "The rule does not apply here, with a reason. Not counted." },
-      { word: "–", meaning: "The repository does not use this standard at all." },
+      {
+        heading: "Not a check",
+        keys: [{ word: "–", meaning: "The repository does not use this standard at all." }],
+      },
     ]);
     expect(complianceView(fixtureDocument(), every).legend).toBeNull();
   });
@@ -228,6 +265,34 @@ describe("a repository's page with trew's report", () => {
     );
   });
 
+  it("counts its current and declared checks under the headline", () => {
+    const view = repositoryView(declared(), "owner/app", repositoryAddress.parse(""));
+    expect(view?.green?.sentence).toMatch(
+      /^\d+ checks? (is|are) current, and 1 is opted out and 1 n\/a, each with a reason\.$/,
+    );
+    const api = repositoryView(declared(), "owner/api", repositoryAddress.parse(""));
+    expect(api?.green?.bar.map((segment) => segment.kind)).toContain("declared");
+  });
+
+  it("says a repository is green when nothing fails or is stale and a check is declared", () => {
+    const document = withEveryUndeclaredCheckCurrent(declared());
+    const view = repositoryView(document, "owner/app", repositoryAddress.parse(""));
+    expect(view?.headline).toBe("owner/app is green: nothing fails or is stale");
+    expect(view?.green?.state).toBe("green");
+  });
+
+  it("draws no green line for a repository without trew's report", () => {
+    const view = repositoryView(fixtureDocument(), "owner/app", repositoryAddress.parse(""));
+    expect(view?.green).toBeNull();
+  });
+
+  it("says an n/a rule counts as green", () => {
+    const address = repositoryAddress.parse(`?rule=${encodeURIComponent(DUR_1)}`);
+    const view = repositoryView(declared(), "owner/api", address);
+    const counts = view?.selected?.fields.find((field) => field.term === "Counts");
+    expect(counts?.value).toBe("Counts as green.");
+  });
+
   it("shows an opted-out rule's reason, link, declaration, counts, report and other columns", () => {
     const address = repositoryAddress.parse(`?rule=${encodeURIComponent(DUR_1)}`);
     const view = repositoryView(declared(), "owner/app", address);
@@ -238,10 +303,7 @@ describe("a repository's page with trew's report", () => {
         ["Reason", HISTORY],
         ["Decision or issue", "None linked."],
         ["Declared in", "standards.toml, [[opt_out]] rust-standards/DUR-1"],
-        [
-          "Counts",
-          "Not in the headline or any tile but its own. The Rules page lists every opt-out with its reason.",
-        ],
+        ["Counts", "Counts as green. The Rules page lists every opt-out with its reason."],
         ["Report", "trew 0.5.0, trew/compliance-report/v1"],
         ["Other columns", "api: n/a · ci: not reported · gone: –"],
       ]),

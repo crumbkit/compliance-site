@@ -147,10 +147,34 @@ describe("the summary of a compliance-site/config/v2 page", () => {
   it("counts a repository's checks, and draws no report in place of a count", () => {
     const view = viewOf();
     expect(figures(view, "repository", "example/ferry")).toEqual(["4", "0", "2", "0"]);
-    expect(figures(view, "repository", "example/notes")).toEqual(["0", "no report", "0", "0"]);
+    expect(figures(view, "repository", "example/notes")).toEqual(["0", "0", "0", "no report"]);
     expect(lineOf(view, "repository", "example/notes").detail).toBe(
       "No report: the newest ci.yml run on main uploaded no compliance artifact.",
     );
+  });
+
+  it("counts opted-out and n/a checks in one column of the By repository card, before Stale and Failing", () => {
+    const view = viewOf();
+    const card = view.cards.find((each) => each.by === "repository");
+    expect(card?.countHeadings).toEqual(["Current", "Opted out · n/a", "Stale", "Failing"]);
+    expect(figures(view, "repository", "example/cabin")).toEqual(["5", "1", "0", "0"]);
+    expect(figures(view, "repository", "example/lantern")).toEqual(["4", "1", "1", "0"]);
+    expect(lineOf(view, "repository", "example/lantern").counts?.[1]?.spoken).toBe(
+      "example/lantern, opted out or n/a: 1 check",
+    );
+    const language = view.cards.find((each) => each.by === "language");
+    expect(language?.countHeadings).toEqual(["Compliant", "Failing", "Stale", "Opted out"]);
+  });
+
+  it("gives each repository a chip: green when nothing fails or is stale", () => {
+    const view = viewOf();
+    const chip = (name: string) => lineOf(view, "repository", name).chip;
+    expect(chip("example/cabin")).toEqual({ state: "compliant", word: "green" });
+    expect(chip("example/ferry")).toEqual({ state: "stale", word: "stale" });
+    expect(chip("example/lantern")).toEqual({ state: "stale", word: "stale" });
+    expect(chip("example/charts")).toEqual({ state: "failing", word: "failing" });
+    expect(chip("example/notes")).toEqual({ state: "failing", word: "failing" });
+    expect(lineOf(view, "language", "Rust").chip).toBeNull();
   });
 
   it("says no report was found when no fetch record names a run", () => {
@@ -180,7 +204,7 @@ describe("the summary of a compliance-site/config/v2 page", () => {
         "The report of ferry differs from its standards, so standards.toml adoption counts it as failing.",
         "Toolchain pins counts 5 repositories. rules reports no check in it, so it is not in that line.",
       ],
-      ["The numbers here count checks."],
+      ["The numbers here count checks. A repository is green when nothing fails or is stale."],
     ]);
   });
 
@@ -287,6 +311,10 @@ describe("the rows that a count of the summary stands for", () => {
     const opted = keptBy({ by: "repository", line: "example/cabin", state: "opted_out" });
     expect(opted?.rows).toEqual(["/rules/rust/owned-threads"]);
     expect(opted?.text).toBe("the 1 row where cabin has opted out, with that repository.");
+    expect(opted?.title).toBe("example/cabin · Opted out · n/a");
+    const na = keptBy({ by: "repository", line: "example/lantern", state: "opted_out" });
+    expect(na?.rows).toEqual(["/rules/rust/atomic-writes"]);
+    expect(na?.text).toBe("the 1 row where lantern is n/a, with that repository.");
     const current = keptBy({ by: "repository", line: "example/cabin", state: "compliant" });
     expect(current?.title).toBe("example/cabin · Current");
     expect(current?.rows).toHaveLength(5);

@@ -1330,13 +1330,13 @@ describe("the cells of trew's own report (the opted-out mockup)", () => {
     return row;
   }
 
-  it("draws opted out as a grey bordered chip, n/a as a muted mark and not reported in the stale colour", async () => {
+  it("draws opted out and n/a as chips in one blue and not reported in the stale colour", async () => {
     await drawDeclared();
     const row = rowNamed("rust-standards DUR-1");
     expect(within(row).getByText("opted out", { selector: "span.cs-chip" })).toHaveClass(
-      "cs-optout",
+      "cs-declared",
     );
-    expect(within(row).getByText("n/a", { selector: "span" })).toHaveClass("cs-na");
+    expect(within(row).getByText("n/a", { selector: "span.cs-chip" })).toHaveClass("cs-declared");
     const unreported = within(row).getByText("not reported", { selector: "span.cs-chip" });
     expect(unreported).toHaveClass("cs-stale");
     expect(unreported).toHaveClass("cs-nr");
@@ -1376,33 +1376,47 @@ describe("the cells of trew's own report (the opted-out mockup)", () => {
     ).toBeInTheDocument();
   });
 
-  it("counts not reported in its own tile and opted out and n/a in one muted tile", async () => {
+  it("counts not reported in its own tile and opted out and n/a in one blue tile that counts as green", async () => {
     await drawDeclared();
     const reported = screen.getByRole("button", { name: /^Not reported/ });
     expect(reported).toHaveTextContent("Not reported1not reported");
-    const muted = screen.getByRole("button", { name: /^Opted out · n\/a, not counted/ });
-    expect(muted).toHaveClass("cs-muted");
-    expect(muted).toHaveTextContent("Opted out · n/a, not counted1 · 2");
+    const declared = screen.getByRole("button", { name: /^Opted out · n\/a/ });
+    expect(declared).toHaveClass("cs-declared");
+    expect(declared).toHaveTextContent("Opted out · n/a1 · 2Counts as green");
   });
 
-  it("keeps only the rows with an opted-out or n/a cell once the muted tile is pressed", async () => {
+  it("draws the bar and the green sentence under the headline", async () => {
+    await drawDeclared();
+    const bar = screen.getByRole("img", { name: /current, \d+ opted out or n\/a/ });
+    expect(bar.querySelector(".cs-bar-declared")).not.toBeNull();
+    expect(
+      screen.getByText(
+        /checks count as green: \d+ current, and 1 opted out and 2 n\/a with a reason\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps only the rows with an opted-out or n/a cell once the blue tile is pressed", async () => {
     const user = await drawDeclared();
-    await user.click(screen.getByRole("button", { name: /^Opted out · n\/a, not counted/ }));
+    await user.click(screen.getByRole("button", { name: /^Opted out · n\/a/ }));
     expect(window.location.hash).toContain("tile=declared");
     const names = matrixRowNames();
     expect(names.some((name) => name.startsWith("rust-standards DUR-1"))).toBe(true);
     expect(names.some((name) => name.startsWith("No Dockerfile"))).toBe(false);
   });
 
-  it("draws the legend of every state under the matrix", async () => {
+  it("draws the key of every state under the matrix in three groups", async () => {
     await drawDeclared();
     const legend = screen.getByLabelText("What each state means");
-    const terms = within(legend)
-      .getAllByRole("term")
-      .map((term) => term.textContent);
-    expect(terms).toEqual(["failing", "stale", "not reported", "current", "opted out", "n/a", "–"]);
-    expect(within(legend).getByText("opted out")).toHaveClass("cs-optout");
-    expect(within(legend).getByText("n/a")).toHaveClass("cs-na");
+    const terms = (name: string) =>
+      within(within(legend).getByLabelText(name))
+        .getAllByRole("term")
+        .map((term) => term.textContent);
+    expect(terms("Counts as green")).toEqual(["current", "opted out", "n/a"]);
+    expect(terms("Keeps the page from green")).toEqual(["not reported", "stale", "failing"]);
+    expect(terms("Not a check")).toEqual(["–"]);
+    expect(within(legend).getByText("opted out")).toHaveClass("cs-declared");
+    expect(within(legend).getByText("n/a")).toHaveClass("cs-declared");
   });
 
   it("draws no legend of states on a page of older reports", async () => {

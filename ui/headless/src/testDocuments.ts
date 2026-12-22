@@ -555,6 +555,23 @@ export function withEveryCheckCurrent(
   return recount({ ...document, repositories, rows });
 }
 
+/** Returns `document` with every report current and every cell current that is not opted out or n/a. */
+export function withEveryUndeclaredCheckCurrent(document: ComplianceDocument): ComplianceDocument {
+  const repositories = document.repositories.map((column) => ({
+    ...column,
+    report: "current" as const,
+    code: null,
+  }));
+  const kept = new Set(["absent", "opted_out", "not_applicable"]);
+  const rows = document.rows.map((row) => ({
+    ...row,
+    cells: row.cells.map((cell) =>
+      kept.has(cell.state) ? cell : { ...cell, state: "current" as const, code: null },
+    ),
+  }));
+  return recount({ ...document, repositories, rows });
+}
+
 /** The state each result of a written rule reads as. */
 const WRITTEN_STATES = { within: "current", no_run: "stale", stale: "stale" } as const;
 
