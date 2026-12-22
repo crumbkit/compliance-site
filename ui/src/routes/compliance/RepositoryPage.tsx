@@ -226,7 +226,10 @@ export function RepositoryPage({
                     {line.trial ? <TrialTag /> : null}
                     {line.concern === null ? null : <span className="cs-ids">{line.concern}</span>}
                   </div>
-                  <span className="cs-kind">{line.status}</span>
+                  <span className="cs-item-state">
+                    {line.reason === null ? null : <span className="cs-cap">{line.reason}</span>}
+                    <StateMark word={line.word} />
+                  </span>
                 </div>
               ))}
             </section>

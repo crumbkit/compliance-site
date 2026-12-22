@@ -1239,8 +1239,11 @@ describe("the written rules that trew judges", () => {
     await drawAt(PIPELINE, trewSampleJson());
     const written = screen.getByRole("region", { name: /^Written rules · / });
     const items = [...written.querySelectorAll(".cs-item")].map((item) => item.textContent);
-    expect(items).toContain("rust-standards BASE-24Secrets and safetystale · no result");
-    expect(items.some((item) => item?.endsWith("Overrides.stale · no result"))).toBe(true);
+    expect(items).toContain("rust-standards BASE-24Secrets and safetyno resultstale");
+    expect(items.some((item) => item?.endsWith("Overrides.no resultstale"))).toBe(true);
+    expect(within(written).getAllByText("stale", { selector: "span.cs-chip" })[0]).toHaveClass(
+      "cs-stale",
+    );
   });
 
   it("opens a rule whose reports disagree with no Requirement line and trew's command", async () => {
@@ -1417,6 +1420,26 @@ describe("the cells of trew's own report (the opted-out mockup)", () => {
     expect(terms("Not a check")).toEqual(["–"]);
     expect(within(legend).getByText("opted out")).toHaveClass("cs-declared");
     expect(within(legend).getByText("n/a")).toHaveClass("cs-declared");
+  });
+
+  it("draws each written rule's state on a repository's page as its chip, with opted out and n/a in the blue", async () => {
+    const classesOf = (word: string) => {
+      const written = screen.getByRole("region", { name: /^Written rules · / });
+      return within(written)
+        .getAllByText(word, { selector: "span.cs-chip" })
+        .map((chip) => chip.className);
+    };
+    await drawAt("#/repositories/payments-api", declaredSampleJson());
+    expect(classesOf("opted out")).toEqual(["cs-chip cs-state cs-declared"]);
+    cleanup();
+    await drawAt("#/repositories/web-portal", declaredSampleJson());
+    expect(classesOf("n/a")).toEqual([
+      "cs-chip cs-state cs-declared",
+      "cs-chip cs-state cs-declared",
+    ]);
+    cleanup();
+    await drawAt("#/repositories/billing-worker", declaredSampleJson());
+    expect(classesOf("not reported")).toEqual(["cs-chip cs-state cs-stale cs-nr"]);
   });
 
   it("draws no legend of states on a page of older reports", async () => {

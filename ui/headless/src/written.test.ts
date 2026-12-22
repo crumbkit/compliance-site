@@ -176,15 +176,19 @@ describe("why a written rule is stale", () => {
   });
 
   it("puts the reason beside the state in a repository's written rules", () => {
-    const status = (document: ComplianceDocument) =>
-      repositoryView(document, "owner/ci", repositoryAddress.parse(""))?.written.rows.find(
-        (line) => line.id === BASE_24,
-      )?.status;
-    expect(status(withTrewRule(BASE_24, { "owner/ci": "no_run" }))).toBe("stale · no result");
-    expect(status(withTrewRule(BASE_24, { "owner/ci": "stale" }))).toBe("stale · old review");
+    const state = (document: ComplianceDocument) => {
+      const line = repositoryView(
+        document,
+        "owner/ci",
+        repositoryAddress.parse(""),
+      )?.written.rows.find((each) => each.id === BASE_24);
+      return [line?.word, line?.reason];
+    };
+    expect(state(withTrewRule(BASE_24, { "owner/ci": "no_run" }))).toEqual(["stale", "no result"]);
+    expect(state(withTrewRule(BASE_24, { "owner/ci": "stale" }))).toEqual(["stale", "old review"]);
     const passed = withTrewRule(BASE_24, { "owner/ci": "within" });
-    expect(status(passed)).toBe("current");
-    expect(status(withStaleReport("owner/ci", 9, passed))).toBe("stale");
+    expect(state(passed)).toEqual(["current", null]);
+    expect(state(withStaleReport("owner/ci", 9, passed))).toEqual(["stale", null]);
   });
 
   it("explains the two reasons in the notes and the legend", () => {

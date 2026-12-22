@@ -88,8 +88,8 @@ export interface WrittenLine extends Line {
   readonly text: string;
   /** Under a rule named by its standard and id: its concern's title, such as "Secrets and safety"; null otherwise. */
   readonly concern: string | null;
-  /** Its state's word, with the reason after a stale one's, such as "stale · no result". */
-  readonly status: string;
+  /** Why a stale one is stale, such as "no result", drawn beside its state's chip; null for any other. */
+  readonly reason: string | null;
 }
 
 /** One line of the phone's single list. */
@@ -203,7 +203,7 @@ function writtenLine(
     ...base,
     text: row.requirement === null ? base.name : `${base.name}.`,
     concern: concernTitle(document, row),
-    status: reason === null ? base.word : `${base.word} · ${STALE_WORDS[reason]}`,
+    reason: reason === null ? null : STALE_WORDS[reason],
   };
 }
 

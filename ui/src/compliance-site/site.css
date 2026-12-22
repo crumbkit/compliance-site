@@ -620,7 +620,7 @@ dl.cs-key dd {
 .cs-tile.cs-declared {
   white-space: nowrap;
 }
-.cs-stack {
+.cs-tile-stack {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
@@ -766,6 +766,14 @@ ul.cs-bare {
   min-width: 0;
 }
 .cs-item > .cs-kind {
+  white-space: nowrap;
+}
+/* A written rule's state on a repository's page (the own-colour mockup):
+   its chip, with a stale one's reason before it. */
+.cs-item-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
 }
 

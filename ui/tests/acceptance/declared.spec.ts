@@ -65,4 +65,7 @@ test("at phone width the blue Opted out · n/a tile comes last across the row, u
   const box = await blue.boundingBox();
   expect(box?.width).toBeGreaterThan((across?.width ?? 0) - 2);
   await expect(tiles.getByRole("button").last()).toHaveText(/^Opted out · n\/a/);
+  const figure = await blue.locator(".cs-big").boundingBox();
+  const caption = await blue.getByText("Counts as green").boundingBox();
+  expect(caption?.y ?? 0).toBeGreaterThanOrEqual((figure?.y ?? 0) + (figure?.height ?? 0) - 1);
 });

@@ -433,7 +433,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
               ) : (
                 <span>{tile.label}</span>
               )}
-              <span className={tile.key === "declared" ? "cs-row cs-stack" : "cs-row"}>
+              <span className={tile.key === "declared" ? "cs-row cs-tile-stack" : "cs-row"}>
                 <span className="cs-big">{tile.figure ?? tile.count}</span>
                 <TileMark tile={tile} />
               </span>
