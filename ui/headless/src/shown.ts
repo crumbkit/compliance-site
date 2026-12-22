@@ -41,6 +41,8 @@ export interface LayoutChoice {
   readonly columns: readonly number[];
   readonly rows: RowsChoice;
   readonly hidden: readonly Category[];
+  /** Keeps only these rows, such as the ones a count of the summary stands for, and leaves the Rows choice aside; every row when left out. */
+  readonly only?: (row: MatrixRow) => boolean;
 }
 
 /** One section of the matrix as it is drawn. */
@@ -210,7 +212,8 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   // The filter counts only columns whose report the build read, and stops
   // when fewer than two of them are shown.
   const read = columns.filter((index) => view.columns[index]?.read === true);
-  const filtering = sharing && choice.rows === "shared" && read.length >= 2;
+  const only = choice.only;
+  const filtering = only === undefined && sharing && choice.rows === "shared" && read.length >= 2;
   const parts = [
     ...view.sections.map((section) => ({ key: section.key, rows: section.rows })),
     { key: "written" as const, rows: view.written.rows },
@@ -224,7 +227,10 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   // repository adopts, so it stays out.
   const standard = (row: MatrixRow) =>
     row.joined?.by === "one_row" && reached(row, read).length === 1;
-  const keeps = (row: MatrixRow) => !filtering || standard(row) || shared(row);
+  const keeps = (row: MatrixRow) => {
+    if (only !== undefined) return only(row);
+    return !filtering || standard(row) || shared(row);
+  };
   const singles: { row: MatrixRow; item: SingleItem; rules: number }[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {

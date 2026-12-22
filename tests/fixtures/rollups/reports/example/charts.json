@@ -1,0 +1,432 @@
+{
+  "$type": "trew/compliance-report/v1",
+  "board": {
+    "rules_commit": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+    "rules_from": "example/rules",
+    "version": "trew 0.5.0"
+  },
+  "drift": {
+    "differs": [],
+    "extra": [],
+    "not_reached": []
+  },
+  "generated": "2026-12-01T06:00:00Z",
+  "groups": [
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/docs",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Documentation"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/effects",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Effects and configuration"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/pins",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Language version"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 1,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 0,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/size",
+      "state": "failing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Size"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 0,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/testing",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 1
+      },
+      "title": "Tests"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "lacking": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_applicable": 0,
+        "not_reported": 0,
+        "not_zero": 0,
+        "opted_out": 0,
+        "over": 1,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 2,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/typescript",
+      "state": "failing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "typescript-standards"
+    }
+  ],
+  "imposed": {
+    "root": "/rules"
+  },
+  "refused": [],
+  "repository": {
+    "commit": "3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f",
+    "committed": "2026-12-01T05:30:00Z",
+    "name": "example/charts",
+    "uncommitted": false
+  },
+  "rules": [
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/docs"
+      ],
+      "id": "/rules/docs/readme",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "A README says what the repository holds.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": {
+        "check": "budget",
+        "max": 200,
+        "per": "file",
+        "unit": "words"
+      },
+      "code": null,
+      "declared_by": null,
+      "files": [
+        "/dist/charts.js"
+      ],
+      "findings": [],
+      "groups": [
+        "/rules/groups/typescript",
+        "/rules/groups/size"
+      ],
+      "id": "/rules/typescript/bundle",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": 200,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [
+        {
+          "file": "/dist/charts.js",
+          "used": 260
+        }
+      ],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "The page's bundle stays under 200 kilobytes.",
+      "result": "over",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": 260,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/typescript",
+        "/rules/groups/pins"
+      ],
+      "id": "/rules/typescript/node",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": ".node-version names one exact Node release.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "declared_by": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/typescript",
+        "/rules/groups/effects"
+      ],
+      "id": "/rules/typescript/strict",
+      "judged_by": null,
+      "kind": "standing",
+      "lacking": [],
+      "link": null,
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "lacking": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "reason": null,
+      "requirement": "The compiler runs in strict mode.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    }
+  ],
+  "source_run": {
+    "commit": "3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f",
+    "repository": "example/charts",
+    "run_id": 4003,
+    "run_number": 43
+  },
+  "suites": [
+    {
+      "cases": 1,
+      "code": null,
+      "groups": [
+        "/rules/groups/testing"
+      ],
+      "id": "/suites/charts-gates",
+      "run": {
+        "commit": "3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f3e5f",
+        "commits_since": 0,
+        "commits_since_code": null,
+        "failed": [],
+        "finished": "2026-12-01T05:40:00Z",
+        "id": "/suites/charts-gates/runs/20261201T054000Z",
+        "outcome": "pass"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "schema": "compliance-site/compliance/v2",
+  "schema": "compliance-site/compliance/v3",
   "data": {
     "title": "Compliance",
     "built_at": "2026-11-25T06:00:00Z",

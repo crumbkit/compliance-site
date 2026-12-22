@@ -14,7 +14,7 @@ use crumbkit::{NoInput, Tool, ViewFlags};
 
 use crate::commit::Commit;
 use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
-use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, ConfigSource};
+use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, ConfigSource};
 
 /// Build a compliance page from the rules reports of many repositories.
 #[derive(Debug, Parser)]
@@ -39,6 +39,7 @@ pub const TOOL: Tool = Tool::new().help(
     Help::new()
         .file_formats(&[
             COMPLIANCE_CONFIG,
+            COMPLIANCE_CONFIG_V2,
             COMPLIANCE_FETCH_RECORD,
         ])
         .root_verbs(
@@ -207,7 +208,7 @@ pub(crate) enum EnvironmentVerb {
 /// The arguments of `compliance-site fetch`.
 #[derive(Debug, Args)]
 pub(crate) struct FetchArgs {
-    /// The compliance-site/config/v1 file, whose sources say where
+    /// The compliance-site/config/v2 or v1 file, whose sources say where
     /// each report comes from, or board:<path> for a record in the board
     /// that COMPLIANCE_SITE_BOARD names, or the personal board.
     #[arg(long, value_name = "FILE")]
@@ -224,7 +225,7 @@ pub(crate) struct FetchArgs {
 pub(crate) struct BuildArgs {
     /// The config: a file, or board:<path>.
     ///
-    /// The compliance-site/config/v1 file, or board:<path> for a
+    /// The compliance-site/config/v2 or v1 file, or board:<path> for a
     /// record in the board that COMPLIANCE_SITE_BOARD names, or the personal
     /// board.
     #[arg(long, value_name = "FILE")]

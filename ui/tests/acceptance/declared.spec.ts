@@ -50,3 +50,22 @@ test("the Compliance page with trew's reports passes axe", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
+
+test("at phone width the blue Opted out · n/a tile comes last across the row, under the bar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${pathToFileURL(declared).href}#/`);
+  const bar = page.getByRole("img", { name: /opted out or n\/a/ });
+  await expect(bar).toBeVisible();
+  const tiles = page.getByRole("group", { name: "Filter the matrix by state" });
+  const blue = tiles.getByRole("button", { name: /^Opted out · n\/a/ });
+  await expect(blue).toContainText("Counts as green");
+  const across = await tiles.boundingBox();
+  const box = await blue.boundingBox();
+  expect(box?.width).toBeGreaterThan((across?.width ?? 0) - 2);
+  await expect(tiles.getByRole("button").last()).toHaveText(/^Opted out · n\/a/);
+  const figure = await blue.locator(".cs-big").boundingBox();
+  const caption = await blue.getByText("Counts as green").boundingBox();
+  expect(caption?.y ?? 0).toBeGreaterThanOrEqual((figure?.y ?? 0) + (figure?.height ?? 0) - 1);
+});

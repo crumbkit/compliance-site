@@ -6,7 +6,7 @@
 //!
 //! [`build`] reads the config, then the report of each repository at
 //! `<reports>/<owner>/<repo>.json` and the fetch record beside it, when
-//! there is one, and returns the `compliance-site/compliance/v2` document. A
+//! there is one, and returns the `compliance-site/compliance/v3` document. A
 //! missing or invalid report gives its column a code, and the other columns
 //! still render. With `--out`,
 //! [`write_out`] writes the document to `<out>/compliance.json` through a
@@ -27,6 +27,7 @@ pub mod fetch;
 mod groups;
 mod joined;
 mod report;
+mod rollup;
 pub mod site;
 mod state;
 
@@ -34,7 +35,6 @@ mod state;
 mod tests;
 
 use std::fmt;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use crumbkit::help::FileFormat;
@@ -58,6 +58,9 @@ pub use self::report::{
     OwedBy, Pin, Refused, ResultCounts, RuleFacts, RuleResult, RuleSource, SourceRun, SuiteRun,
     Target, TooDeep, ZeroRead,
 };
+pub use self::rollup::{
+    Kind, KindLine, LeftOut, LineCell, LineMeasure, LineState, ReportSource, RollUpLine, RollUps,
+};
 pub use self::state::CellState;
 
 /// The code of a config that cannot be read or used.
@@ -68,8 +71,8 @@ pub const CONFIG_INVALID: Code = Code::from_spelling("compliance-site::complianc
 pub const TRIAL_OUTSIDE_ROOT: Code =
     Code::from_spelling("compliance-site::compliance::trial_outside_root");
 
-/// The code of a config whose `[matrix] one_row` names a group that no
-/// report carries.
+/// The code of a config whose `[matrix] one_row`, or whose line of a
+/// roll-up, names a group that no report carries.
 pub const GROUP_UNKNOWN: Code = Code::from_spelling("compliance-site::compliance::group_unknown");
 
 /// The code of a config whose `[matrix] one_row` names two groups that share
@@ -101,11 +104,23 @@ pub const OUT_FILE: &str = "compliance.json";
 pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Document::new(
     "compliance-site",
     "compliance",
-    2,
-    "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.",
+    3,
+    "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the summary's roll-ups by language, kind and configuration, and where each repository differs from the imposed rule set.",
 );
 
-/// The config file that `compliance-site build --config` reads.
+/// The config file with a summary, which `compliance-site build --config`
+/// reads.
+pub(crate) const COMPLIANCE_CONFIG_V2: FileFormat = FileFormat::new(
+    Document::<config::ConfigFileV2>::new(
+        "compliance-site",
+        "config",
+        2,
+        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the summary's roll-ups and the repositories the page leaves out.",
+    ),
+);
+
+/// The config file with no summary, which `compliance-site build --config`
+/// still reads.
 pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
     Document::<config::ConfigFile>::new(
         "compliance-site",
@@ -189,8 +204,8 @@ pub enum ComplianceError {
         /// What is wrong.
         message: String,
     },
-    /// The config's `[matrix] one_row` names a group that no report
-    /// carries.
+    /// The config's `[matrix] one_row`, or a line of a roll-up, names a group
+    /// that no report carries.
     #[failure(
         code = GROUP_UNKNOWN,
         recovery = Recovery::after("fix the group's path in the config, or write the group record", Then::Retry),
@@ -374,7 +389,8 @@ impl std::error::Error for ComplianceError {}
 /// when a source's kind is `board`, and [`ComplianceError::TrialOutsideRoot`]
 /// when its trial folder is not under its root. Returns
 /// [`ComplianceError::GroupUnknown`]
-/// when its `[matrix] one_row` names a group no report carries, and
+/// when its `[matrix] one_row` or a line of a roll-up names a group no
+/// report carries, and
 /// [`ComplianceError::GroupOverlap`] when it names two groups that share a
 /// rule. A report that is missing or invalid gives its column a code and is
 /// no error.
@@ -408,6 +424,9 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         )
     });
     joined::check(&config.matrix, &reports, unreadable).map_err(problem_error)?;
+    if let Some(plan) = &config.rollups {
+        rollup::check(plan, &reports, reports.len() == reads.len()).map_err(problem_error)?;
+    }
     let inputs = document::Inputs {
         built_at: request.built_at,
         build_run: request.build_run.clone(),
@@ -567,15 +586,7 @@ fn write_file(out: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Complianc
     let failed = |error: std::io::Error| ComplianceError::OutFailed {
         message: format!("{}: {error}", out.join(name).display()),
     };
-    let mut temporary = tempfile::Builder::new()
-        .prefix(".compliance-")
-        .tempfile_in(out)
-        .map_err(failed)?;
-    temporary.write_all(bytes).map_err(failed)?;
-    temporary.as_file().sync_all().map_err(failed)?;
     let path = out.join(name);
-    temporary
-        .persist(&path)
-        .map_err(|error| failed(error.error))?;
+    crate::files::write_whole(out, ".compliance-", &path, bytes).map_err(failed)?;
     Ok(path)
 }

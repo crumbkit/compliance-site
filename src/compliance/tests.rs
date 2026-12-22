@@ -18,6 +18,7 @@ mod declared;
 mod imposed;
 mod joined;
 mod requirement;
+mod rollup;
 mod suites;
 mod trial;
 mod v3;
@@ -779,7 +780,7 @@ fn the_fixture_config_reads_with_its_defaults_applied() {
 fn a_config_of_another_schema_is_refused_at_its_line() {
     let text = CONFIG.replace(
         "schema = \"compliance-site/config/v1\"",
-        "schema = \"compliance-site/config/v2\"",
+        "schema = \"compliance-site/config/v3\"",
     );
     let problem = Config::parse(&text).unwrap_err();
     assert_eq!(problem.line, Some(3), "{}", problem.message);

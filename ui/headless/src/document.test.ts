@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../tests/fixtures/compliance/compliance.json" with { type: "json" };
-import schema from "../../../tests/golden/schemas/compliance-site-compliance-v2.json" with {
+import schema from "../../../tests/golden/schemas/compliance-site-compliance-v3.json" with {
   type: "json",
 };
 import { CELL_STATES_WORST_FIRST, InvalidDocument, parseDocument } from "./document.ts";

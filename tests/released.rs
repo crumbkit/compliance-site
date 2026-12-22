@@ -8,13 +8,17 @@
 //! a published id has no frozen copy and is not on [`UNFROZEN`], and when a
 //! frozen copy names an id that compliance-site no longer publishes. A frozen
 //! copy that is removed while its id is still published fails as an id with
-//! no copy. A changed shape takes a new id, such as `compliance-site/config/v2`,
+//! no copy. A changed shape takes a new id, such as `compliance-site/config/v3`,
 //! with a new frozen copy beside the old one.
 //!
 //! The documents that crumbkit mounts in every tool, such as
 //! `compliance-site/failure/v1`, are left out: crumbkit versions them.
 
 #![cfg(test)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests read the frozen copies and copy them to a temporary directory"
+)]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -141,8 +145,9 @@ fn each_published_schema_matches_its_frozen_copy() {
 fn the_compliance_formats_are_released() {
     let published = published();
     for id in [
-        "compliance-site/compliance/v2",
+        "compliance-site/compliance/v3",
         "compliance-site/config/v1",
+        "compliance-site/config/v2",
         "compliance-site/fetch/v1",
         "compliance-site/fetched/v1",
     ] {

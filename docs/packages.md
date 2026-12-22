@@ -3,7 +3,7 @@
 The compliance pages are also two npm packages, so another front end
 can render them in its own look:
 
-- `@crumbkit/compliance-headless` parses a `compliance-site/compliance/v2`
+- `@crumbkit/compliance-headless` parses a `compliance-site/compliance/v3`
   document, the `compliance.json` that `compliance-site build --out`
   writes, and returns each page's headlines, tiles, rows, counts and words.
   It has no DOM, network or styling, and reads the document only through a

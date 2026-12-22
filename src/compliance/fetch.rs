@@ -41,7 +41,7 @@
 pub(crate) mod record;
 
 use std::collections::BTreeMap;
-use std::io::{Read as _, Write as _};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use crumbkit::help::FileFormat;
@@ -53,6 +53,7 @@ use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use super::config::{Repository, RepositoryName, Source};
 use super::{BoardAccess, ComplianceError, ConfigSource};
 use crate::commit::Commit;
+use crate::files;
 use crate::spawn::{
     ArtifactName, BranchName, Exit, GhQuery, Program, SpawnError, Stdout, WorkflowName, run_gh,
 };
@@ -322,14 +323,8 @@ fn lock(reports: &Path) -> Result<std::fs::File, ComplianceError> {
         lock: path.clone(),
         message: error.to_string(),
     };
-    std::fs::create_dir_all(reports).map_err(unwritable)?;
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&path)
-        .map_err(unwritable)?;
+    files::create_dir_all(reports).map_err(unwritable)?;
+    let file = files::open_lock_file(&path).map_err(unwritable)?;
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(std::fs::TryLockError::WouldBlock) => Err(ComplianceError::FetchBusy { lock: path }),
@@ -342,7 +337,7 @@ fn lock(reports: &Path) -> Result<std::fs::File, ComplianceError> {
 /// directory in it. The caller holds the fetch's lock, so no live fetch
 /// owns any of them. A directory that does not exist holds nothing.
 fn recover_and_sweep(owner_dir: &Path) -> Result<(), Failed> {
-    let entries = match std::fs::read_dir(owner_dir) {
+    let entries = match files::read_dir(owner_dir) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(write_failed(owner_dir, &error)),
@@ -364,9 +359,9 @@ fn recover_and_sweep(owner_dir: &Path) -> Result<(), Failed> {
     }
     for (path, is_dir) in temporaries {
         let removed = if is_dir {
-            std::fs::remove_dir_all(&path)
+            files::remove_dir_all(&path)
         } else {
-            std::fs::remove_file(&path)
+            files::remove_file(&path)
         };
         removed.map_err(|error| write_failed(&path, &error))?;
     }
@@ -376,19 +371,19 @@ fn recover_and_sweep(owner_dir: &Path) -> Result<(), Failed> {
 /// Moves each report in the parked directory `parked` back into
 /// `owner_dir` under its own name, unless a report is already in place.
 fn restore_parked(owner_dir: &Path, parked: &Path) -> Result<(), Failed> {
-    let entries = std::fs::read_dir(parked).map_err(|error| write_failed(parked, &error))?;
+    let entries = files::read_dir(parked).map_err(|error| write_failed(parked, &error))?;
     for entry in entries {
         let entry = entry.map_err(|error| write_failed(parked, &error))?;
         if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
             continue;
         }
         let report = owner_dir.join(entry.file_name());
-        match std::fs::symlink_metadata(&report) {
+        match files::symlink_metadata(&report) {
             Ok(_) => continue,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(write_failed(&report, &error)),
         }
-        std::fs::rename(entry.path(), &report).map_err(|error| write_failed(&report, &error))?;
+        files::rename(&entry.path(), &report).map_err(|error| write_failed(&report, &error))?;
     }
     Ok(())
 }
@@ -478,7 +473,7 @@ impl Place {
 
     /// Creates the owner's directory.
     fn create(&self) -> Result<(), Failed> {
-        std::fs::create_dir_all(&self.dir).map_err(|error| write_failed(&self.dir, &error))
+        files::create_dir_all(&self.dir).map_err(|error| write_failed(&self.dir, &error))
     }
 }
 
@@ -769,9 +764,7 @@ fn download(
     run_id: u64,
     artifact: &ArtifactName,
 ) -> Result<Downloaded, Failed> {
-    let dir = tempfile::Builder::new()
-        .prefix(TEMPORARY_PREFIX)
-        .tempdir_in(&place.dir)
+    let dir = files::temporary_dir_in(&place.dir, TEMPORARY_PREFIX)
         .map_err(|error| write_failed(&place.dir, &error))?;
     ask(
         gh,
@@ -782,7 +775,7 @@ fn download(
             dir: dir.path().to_path_buf(),
         },
     )?;
-    let entries: Vec<PathBuf> = std::fs::read_dir(dir.path())
+    let entries: Vec<PathBuf> = files::read_dir(dir.path())
         .map_err(|error| write_failed(dir.path(), &error))?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
@@ -797,7 +790,7 @@ fn download(
             ),
         ));
     };
-    if !path.is_file() {
+    if !files::is_file(path) {
         return Err(Failed::new(
             ARTIFACT_UNEXPECTED,
             format!(
@@ -858,19 +851,17 @@ fn replace_report(
 ) -> Result<(), Failed> {
     // The directory is removed when this returns, after the old report is
     // put back or is no longer needed, unless putting it back failed.
-    let parked = tempfile::Builder::new()
-        .prefix(PARKED_PREFIX)
-        .tempdir_in(&place.dir)
+    let parked = files::temporary_dir_in(&place.dir, PARKED_PREFIX)
         .map_err(|error| write_failed(&place.dir, &error))?;
     let old = parked
         .path()
         .join(place.report.file_name().unwrap_or_default());
-    let had_old = match std::fs::rename(&place.report, &old) {
+    let had_old = match files::rename(&place.report, &old) {
         Ok(()) => true,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
         Err(error) => return Err(write_failed(&place.report, &error)),
     };
-    if let Err(error) = std::fs::rename(&downloaded.path, &place.report) {
+    if let Err(error) = files::rename(&downloaded.path, &place.report) {
         // The new report is not in place, so only the old one moves back.
         let failed = write_failed(&place.report, &error);
         return Err(if had_old {
@@ -888,7 +879,7 @@ fn replace_report(
         } else {
             // When the new report cannot be removed, the build reads it
             // with no record as a plain report.
-            let _ = std::fs::remove_file(&place.report);
+            let _ = files::remove_file(&place.report);
             failed
         }
     })
@@ -898,7 +889,7 @@ fn replace_report(
 /// When that fails too, the parked directory is kept, so the old report is
 /// not lost, and the returned failure's message names where it is.
 fn put_back(parked: tempfile::TempDir, old: &Path, report: &Path, failed: Failed) -> Failed {
-    match std::fs::rename(old, report) {
+    match files::rename(old, report) {
         Ok(()) => failed,
         Err(error) => {
             let _ = parked.keep();
@@ -927,21 +918,12 @@ fn write_record(place: &Place, record: &FetchRecord) -> Result<(), Failed> {
 /// renamed over the old file only once it is whole.
 fn write_file(dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), Failed> {
     let failed = |error: std::io::Error| write_failed(path, &error);
-    let mut temporary = tempfile::Builder::new()
-        .prefix(TEMPORARY_PREFIX)
-        .tempfile_in(dir)
-        .map_err(failed)?;
-    temporary.write_all(bytes).map_err(failed)?;
-    temporary.as_file().sync_all().map_err(failed)?;
-    temporary
-        .persist(path)
-        .map_err(|error| failed(error.error))?;
-    Ok(())
+    files::write_whole(dir, TEMPORARY_PREFIX, path, bytes).map_err(failed)
 }
 
 /// Removes the file at `path`, which may already be gone.
 fn remove(path: &Path) -> Result<(), Failed> {
-    match std::fs::remove_file(path) {
+    match files::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(write_failed(path, &error)),
@@ -951,7 +933,7 @@ fn remove(path: &Path) -> Result<(), Failed> {
 /// Reads at most [`REPORT_LIMIT`] bytes of the file at `path`.
 fn read_limited(path: &Path) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?
+    files::open(path)?
         .take(REPORT_LIMIT + 1)
         .read_to_end(&mut bytes)?;
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > REPORT_LIMIT {

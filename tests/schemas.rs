@@ -10,6 +10,10 @@
 //! once compliance-site adopts that suite.
 
 #![cfg(test)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests read the golden copies and give the binary a temporary state directory"
+)]
 
 use std::path::Path;
 use std::process::Command;
@@ -18,8 +22,9 @@ use serde_json::Value;
 
 /// The documents whose schemas have a golden copy, by their ids.
 const IDS: &[&str] = &[
-    "compliance-site/compliance/v2",
+    "compliance-site/compliance/v3",
     "compliance-site/config/v1",
+    "compliance-site/config/v2",
     "compliance-site/fetch/v1",
     "compliance-site/fetched/v1",
 ];

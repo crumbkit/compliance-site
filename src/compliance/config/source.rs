@@ -90,11 +90,12 @@ pub(in crate::compliance) fn read_config(
 ) -> Result<Loaded, ComplianceError> {
     let (text, base, record) = match source {
         ConfigSource::File(path) => {
-            let text =
-                std::fs::read_to_string(path).map_err(|error| ComplianceError::ConfigInvalid {
+            let text = crate::files::read_to_string(path).map_err(|error| {
+                ComplianceError::ConfigInvalid {
                     line: None,
                     message: format!("the config cannot be read: {error}"),
-                })?;
+                }
+            })?;
             let base = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
             (text, base, None)
         }

@@ -11,6 +11,7 @@ import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { failurePhrase, type StaleReason, staleAge, stalePhrase, staleReason } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row, StateCounts } from "./document.ts";
 import { FINDING_KINDS, findingMeaning, findingParts } from "./findings.ts";
+import { type GreenTally, type GreenView, greenView } from "./green.ts";
 import {
   type ColumnHead,
   columnHeads,
@@ -84,6 +85,12 @@ export interface StateKey {
   /** The state's word, as its chip, its n/a mark or its dash shows it. */
   readonly word: string;
   readonly meaning: string;
+}
+
+/** A group of the key under the matrix: what its states mean for green (the own-colour mockup). */
+export interface StateKeyGroup {
+  readonly heading: string;
+  readonly keys: readonly StateKey[];
 }
 
 /** The trial rows: the In trial section of the matrix and the Trial list. */
@@ -191,36 +198,60 @@ export interface ComplianceView {
   readonly stale: { readonly count: number; readonly items: readonly CheckItem[] };
   readonly missing: { readonly count: number; readonly items: readonly MissingItem[] };
   readonly repositories: readonly RepositorySummary[];
-  /** The legend of every state, for a page with a report of trew's; null otherwise. */
-  readonly legend: readonly StateKey[] | null;
+  /** The key of every state in its groups, for a page with a report of trew's; null otherwise. */
+  readonly legend: readonly StateKeyGroup[] | null;
+  /** The bar and the sentence under the headline, for a page with a report of trew's; null otherwise. */
+  readonly green: GreenView | null;
   /** Over the matrix: how many rules no report measures, binds or declares, which each repository's page lists; null when there are none. */
   readonly unreported: string | null;
 }
 
-/** The legend of every state under the matrix of a page with trew's reports (the opted-out mockup). */
-const STATE_KEYS: readonly StateKey[] = [
-  { word: "failing", meaning: "The check found a breach." },
-  { word: "stale", meaning: "No current result or review." },
+/** The key of every state under the matrix of a page with trew's reports, grouped by what each means for green (the own-colour mockup). */
+const STATE_KEYS: readonly StateKeyGroup[] = [
   {
-    word: "not reported",
-    meaning:
-      "The repository adopted this rule and its report neither checks nor declares it. Counts like stale.",
+    heading: "Counts as green",
+    keys: [
+      { word: "current", meaning: "The rule is met." },
+      {
+        word: "opted out",
+        meaning:
+          "The repository chose not to follow this rule and wrote down why. Hover for the reason.",
+      },
+      {
+        word: "n/a",
+        meaning: "The rule does not apply to this repository, with a reason. Hover for the reason.",
+      },
+    ],
   },
-  { word: "current", meaning: "The rule is met." },
   {
-    word: "opted out",
-    meaning: "The repository chose not to follow this rule and gave a reason. Not counted.",
+    heading: "Keeps the page from green",
+    keys: [
+      {
+        word: "not reported",
+        meaning:
+          "The repository adopted this rule and its report neither checks nor declares it. Counts like stale.",
+      },
+      { word: "stale", meaning: "No current result or review." },
+      { word: "failing", meaning: "The check found a breach." },
+    ],
   },
-  { word: "n/a", meaning: "The rule does not apply here, with a reason. Not counted." },
-  { word: "–", meaning: "The repository does not use this standard at all." },
+  {
+    heading: "Not a check",
+    keys: [{ word: "–", meaning: "The repository does not use this standard at all." }],
+  },
 ];
+
+/** Returns how many rules some report names as not reported and no row draws, each counted once. */
+export function unreportedCount(document: ComplianceDocument): number {
+  return new Set(document.repositories.flatMap((column) => column.not_reported)).size;
+}
 
 /** Returns the sentence over the matrix that counts the rules no report measures, binds or declares, or null when there are none. */
 function unreportedSentence(document: ComplianceDocument): string | null {
-  const rules = new Set(document.repositories.flatMap((column) => column.not_reported));
-  if (rules.size === 0) return null;
-  const are = rules.size === 1 ? "rule of adopted standards is" : "rules of adopted standards are";
-  return `${rules.size} more ${are} named in no report; each repository's page lists its own.`;
+  const count = unreportedCount(document);
+  if (count === 0) return null;
+  const are = count === 1 ? "rule of adopted standards is" : "rules of adopted standards are";
+  return `${count} more ${are} named in no report; each repository's page lists its own.`;
 }
 
 const HEADINGS: Readonly<Record<MatrixSection["key"], string>> = {
@@ -326,6 +357,29 @@ export function shownCounts(
 }
 
 /**
+ * Returns the checks of the repositories at `columns` by what they mean for
+ * green, as the headline counts them: a repository with no report, or an
+ * invalid one, counts once as a repository, and its cells not at all.
+ */
+function greenTally(document: ComplianceDocument, columns: readonly number[]): GreenTally {
+  const read = columns.filter((index) => {
+    const report = document.repositories[index]?.report;
+    return report === "current" || report === "stale";
+  });
+  const counts = shownCounts(document, read).counted;
+  return {
+    current: counts.current,
+    opted_out: counts.opted_out,
+    not_applicable: counts.not_applicable,
+    stale: counts.stale,
+    not_reported: counts.not_reported,
+    failing: counts.failing,
+    not_readable: counts.not_readable,
+    no_report: columns.length - read.length,
+  };
+}
+
+/**
  * Returns the page's headline over the repositories at `columns`, such as "6
  * checks fail in 5 repositories, 5 are stale, and 1 repository sent no
  * report" (artboard 54), or on a grouped page "10 checks fail in 7
@@ -375,7 +429,12 @@ function headline(document: ComplianceDocument, columns: readonly number[]): str
     parts.push(`${counted(noReport, "repository", "repositories")} sent no report`);
   }
   const last = parts.at(-1);
-  if (last === undefined) return "Every check is current";
+  if (last === undefined) {
+    // An opted-out or n/a check counts as green but is not current.
+    return counts.opted_out + counts.not_applicable > 0
+      ? "Nothing fails or is stale"
+      : "Every check is current";
+  }
   const said = parts.length === 1 ? last : `${parts.slice(0, -1).join(", ")}, and ${last}`;
   return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 }
@@ -802,8 +861,8 @@ export function complianceView(
             caption: trialFigures(trialCounts, " · "),
           },
         ];
-  // A page with a report of trew's draws the mockup's tiles: not reported
-  // after stale, and opted out and n/a in one muted tile, uncounted.
+  // A page with a report of trew's draws the mockups' tiles: not reported
+  // after stale, and opted out and n/a in one tile that counts as green.
   const declaring = document.repositories.some(declares);
   const failingTile: Tile = {
     key: "failing",
@@ -840,10 +899,11 @@ export function complianceView(
         currentTile,
         {
           key: "declared",
-          label: "Opted out · n/a, not counted",
+          label: "Opted out · n/a",
           count: counts.opted_out + counts.not_applicable,
           word: "",
           target: null,
+          caption: "Counts as green",
           figure: `${counts.opted_out} · ${counts.not_applicable}`,
         },
         ...trialTile,
@@ -878,6 +938,7 @@ export function complianceView(
     missing: { count: missing.length, items: missing },
     repositories: summaries(document, heads),
     legend: declaring ? STATE_KEYS : null,
+    green: declaring ? greenView(greenTally(document, columns), "page") : null,
     unreported: unreportedSentence(document),
   };
 }

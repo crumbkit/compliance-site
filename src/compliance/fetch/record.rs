@@ -106,7 +106,7 @@ pub(crate) fn read(path: &Path, expected: &RepositoryName) -> Result<Option<Fetc
         field: None,
         message,
     };
-    let file = match std::fs::File::open(path) {
+    let file = match crate::files::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => {

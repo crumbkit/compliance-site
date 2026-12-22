@@ -1,0 +1,81 @@
+# The config/v2 file of the roll-up tests. Its repositories and their reports
+# are invented, and the reports have the shape trew writes. example/notes has a
+# fetch record and no report.
+schema = "compliance-site/config/v2"
+title = "example"
+stale_after_days = 7
+
+[source]
+kind = "github-artifact"
+workflow = "ci.yml"
+artifact = "compliance"
+branch = "main"
+
+[imposed]
+name = "example"
+from = "example/rules"
+
+[[repositories]]
+name = "example/cabin"
+kind = "command-line-tool"
+
+[[repositories]]
+name = "example/charts"
+kind = "service"
+
+[[repositories]]
+name = "example/ferry"
+kind = "service"
+
+[[repositories]]
+name = "example/lantern"
+kind = "library"
+
+[[repositories]]
+name = "example/notes"
+kind = "library"
+
+[[repositories]]
+name = "example/rules"
+kind = "standard"
+
+[[rollup.language]]
+name = "Rust"
+detail = "rust-standards"
+groups = ["/rules/groups/rust"]
+
+[[rollup.language]]
+name = "TypeScript"
+detail = "typescript-standards"
+groups = ["/rules/groups/typescript"]
+
+[[rollup.language]]
+name = "Shell"
+not_measured = "No shell standard exists."
+
+[[rollup.concern]]
+name = "standards.toml adoption"
+detail = "a current report with no drift from its standards"
+adoption = true
+
+[[rollup.concern]]
+name = "CI and tests"
+detail = "the Tests group"
+groups = ["/rules/groups/testing"]
+
+[[rollup.concern]]
+name = "Toolchain pins"
+detail = "the Language version group"
+groups = ["/rules/groups/pins"]
+
+[[rollup.concern]]
+name = "Branch protection"
+not_measured = "Rulesets are GitHub settings, and a trew report reads only the repository's files."
+
+[[left_out]]
+repositories = ["example/postcards"]
+reason = "It holds only a README."
+
+[[left_out]]
+repositories = ["example/attic", "example/kite", "example/raft"]
+reason = "They are archived."

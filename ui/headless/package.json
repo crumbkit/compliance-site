@@ -1,7 +1,7 @@
 {
   "name": "@crumbkit/compliance-headless",
   "version": "0.0.0",
-  "description": "The state of compliance-site's pages with no DOM, network or styling: it parses a compliance-site/compliance/v2 document and returns each page's headlines, tiles, rows, counts and words.",
+  "description": "The state of compliance-site's pages with no DOM, network or styling: it parses a compliance-site/compliance/v3 document and returns each page's headlines, tiles, rows, counts and words.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -21,6 +21,7 @@
     "./source": "./src/source.ts",
     "./words": "./src/words.ts",
     "./compliance": "./src/compliance.ts",
+    "./green": "./src/green.ts",
     "./matrix": "./src/matrix.ts",
     "./repository": "./src/repository.ts",
     "./rules": "./src/rules.ts",
@@ -30,7 +31,8 @@
     "./runs": "./src/runs.ts",
     "./trial": "./src/trial.ts",
     "./joined": "./src/joined.ts",
-    "./shown": "./src/shown.ts"
+    "./shown": "./src/shown.ts",
+    "./summary": "./src/summary.ts"
   },
   "publishConfig": {
     "exports": {
@@ -49,6 +51,10 @@
       "./compliance": {
         "types": "./dist/compliance.d.ts",
         "default": "./dist/compliance.js"
+      },
+      "./green": {
+        "types": "./dist/green.d.ts",
+        "default": "./dist/green.js"
       },
       "./matrix": {
         "types": "./dist/matrix.d.ts",
@@ -89,6 +95,10 @@
       "./shown": {
         "types": "./dist/shown.d.ts",
         "default": "./dist/shown.js"
+      },
+      "./summary": {
+        "types": "./dist/summary.d.ts",
+        "default": "./dist/summary.js"
       }
     }
   },

@@ -464,7 +464,7 @@ pub(crate) enum Unread {
 /// `$type`, holds a field of the wrong type, or names another repository
 /// than `expected`.
 pub(crate) fn read(path: &Path, expected: &str) -> Result<Report, Unread> {
-    let file = match std::fs::File::open(path) {
+    let file = match crate::files::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(Unread::Missing),
         Err(error) => {

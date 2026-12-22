@@ -1,18 +1,68 @@
 # Changelog
 
-## Unreleased
+## [0.5.0] - 2026-12-22
 
-- Each failure of `build` and `fetch` now states its next step as a typed
-  recovery in place of prose. A failure that needs a repair has a
+- A page built from trew's reports draws opted-out and n/a rules in one
+  blue, in the matrix's cells and chips and in the Opted out · n/a tile,
+  and counts them as green. Before, they were muted and in no count but
+  their own tile. The key under the matrix groups the states into what
+  counts as green, what keeps the page from green and what is not a check.
+  A page whose only checks that are not current are opted out or n/a now
+  says "Nothing fails or is stale" in its headline, so a page that 0.4.0
+  showed as not green can now show as green.
+- Under the headline, a bar draws every counted check by what it means for
+  green, with a sentence that counts them. A page with roll-ups now shows
+  the headline under its heading.
+- The By repository card's columns are Current, Opted out · n/a, Stale and
+  Failing, and each repository has a green, stale or failing chip. A
+  repository's page has the same bar and sentence, says it is green when
+  nothing fails or is stale, and its written rules show each state as the
+  matrix's chip, with a stale rule's reason beside it. At phone width the
+  blue tile comes last, across the row, with its caption under its figure.
+- `@crumbkit/compliance-headless` exports `./green`, which counts a
+  document's checks by what they mean for green.
+- The page's size budget rises from 122 kB to 123 kB, and the size that
+  `build --out site` prints changes with it.
+- compliance-site's own trew report carries a current result for BASE-5,
+  BASE-21 and BASE-50 of the Rust standards and EMB-5 of the TypeScript
+  standards. Commands, flags, config keys, schemas and failure codes are
+  unchanged.
+
+## [0.4.0] - 2026-12-17
+
+- `build` and `fetch` read `compliance-site/config/v2`. A v2 file adds a
+  `title`, gives each repository a `kind` (`command-line-tool`, `service`,
+  `library` or `standard`), and adds `[[rollup.language]]`,
+  `[[rollup.concern]]` and `[[left_out]]`. docs/compliance.md describes the
+  keys. The page built from it opens with a summary that says what the page
+  covers and lists the repositories it leaves out, each with its reason. A
+  `[[left_out]]` with `private` gives only the number of private
+  repositories left out, and their names are neither on the page nor in
+  `compliance.json`. The page has four cards. Three count repositories by
+  language, by kind and by configuration concern, and the fourth counts
+  each repository's checks. Each count that is not zero links to the
+  matrix narrowed to the rows and repositories it stands for. Beside the
+  key, the page says how many rules the reports list as not reported. No
+  roll-up line counts those rules. A roll-up line that names a group no
+  report carries fails with `compliance-site::compliance::group_unknown`. A
+  `compliance-site/config/v1` file still reads, and its page is unchanged.
+- `compliance.json` is now a `compliance-site/compliance/v3` document. It
+  adds `rollups`, `left_out` and `left_out_private`, and gives each
+  repository a `kind` and a `source`. A document built from a config v1
+  file holds none of these fields, so it differs from a 0.3.0 document only
+  in its id. A program that checks the id must accept v3.
+  compliance-site no longer publishes the `compliance-site/compliance/v2`
+  schema, and `@crumbkit/compliance-headless` reads only v3.
+- Each `build` and `fetch` failure now includes a typed recovery that
+  states the next step. A failure that needs a repair has a
   recovery of kind `after`, whose `repair` says what to fix and whose
-  `then` is a retry, and its `help:` line ends "then run the same command
-  again", which holds for both commands. A page with no place for the
-  document has a recovery of kind `program` that runs
-  `pnpm --dir ui run build`. An environment value that starmap.toml refuses
-  has a recovery of kind `run` that names `compliance-site self environment
-  list`. A script that matched `"kind": "hint"` on these failures must match
-  the new kinds. The `failure/v1` schema already allows them, so its id does
-  not change.
+  `then` is a retry. Its `help:` line ends "then run the same command
+  again". A page with no place for the document has a recovery of kind
+  `program` that runs `pnpm --dir ui run build`. An environment value that
+  starmap.toml refuses has a recovery of kind `run` that names
+  `compliance-site self environment list`. A script that matched
+  `"kind": "hint"` on these failures must match the new kinds. The
+  `failure/v1` schema already allows them, so its id does not change.
 - What a failure did to the files now ends its error line, such as
   "; nothing was written", and no longer ends its `help:` line.
 - `build` and `fetch` now refuse a config whose source lacks a key its
@@ -26,8 +76,10 @@
   `branch`, a `path` source without `path`, a name that breaks the rules in
   docs/compliance.md, or an incomplete `[source]` that every repository
   replaces with its own. Fix the line the failure names, or delete the
-  unused `[source]`. A config record's path that is absolute or holds `..`
-  is refused at its `path` line in place of its repository's line.
+  unused `[source]`. When the config is a board record
+  (`--config board:<path>`) and a `path` source's path is absolute or
+  contains `..`, the command now reports the error at the `path` line
+  instead of the repository's line.
 - When `fetch` cannot put an old report back after a failed record write,
   the row's message now ends "the old report could not be put back
   (<error>); it remains at <path> and the next fetch will restore it if no
@@ -238,6 +290,8 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.5.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.5.0
+[0.4.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.4.0
 [0.3.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.3.0
 [0.2.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.1
 [0.2.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.2.0
