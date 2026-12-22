@@ -5,6 +5,10 @@
 //! index, move with it.
 
 #![cfg(test)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests read the adoption maps and Cargo.lock"
+)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

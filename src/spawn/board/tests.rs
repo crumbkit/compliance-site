@@ -1,3 +1,8 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests write a fake board script to a temporary directory and time a call against its deadline"
+)]
+
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 

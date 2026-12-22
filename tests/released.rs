@@ -15,6 +15,10 @@
 //! `compliance-site/failure/v1`, are left out: crumbkit versions them.
 
 #![cfg(test)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: the tests read the frozen copies and copy them to a temporary directory"
+)]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

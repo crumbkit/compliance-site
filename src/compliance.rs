@@ -35,7 +35,6 @@ mod state;
 mod tests;
 
 use std::fmt;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use crumbkit::help::FileFormat;
@@ -587,15 +586,7 @@ fn write_file(out: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Complianc
     let failed = |error: std::io::Error| ComplianceError::OutFailed {
         message: format!("{}: {error}", out.join(name).display()),
     };
-    let mut temporary = tempfile::Builder::new()
-        .prefix(".compliance-")
-        .tempfile_in(out)
-        .map_err(failed)?;
-    temporary.write_all(bytes).map_err(failed)?;
-    temporary.as_file().sync_all().map_err(failed)?;
     let path = out.join(name);
-    temporary
-        .persist(&path)
-        .map_err(|error| failed(error.error))?;
+    crate::files::write_whole(out, ".compliance-", &path, bytes).map_err(failed)?;
     Ok(path)
 }
