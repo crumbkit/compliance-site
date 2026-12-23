@@ -55,7 +55,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1",
+    "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.1.0",
     "@crumbkit/compliance-headless": "workspace:*"
   },
   "peerDependencies": {
@@ -65,10 +65,10 @@
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.14",
-    "@types/react": "19.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "7.0.2",
