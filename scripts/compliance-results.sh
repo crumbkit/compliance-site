@@ -28,8 +28,9 @@ jobs="lane contract ui"
 # BASE-21's check is the test that its binding names. EMB-5's check is the
 # test that its binding in ui/typescript-standards.toml names.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
-  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/BASE-5 rust-standards/BASE-21
-  rust-standards/BASE-50 rust-standards/PROC-1 typescript-standards/EMB-5"
+  crumbkit/KIT-7 crumbkit/KIT-8 crumbkit/KIT-PROC-1 crumbkit/KIT-USE-2
+  rust-standards/BASE-5 rust-standards/BASE-21 rust-standards/BASE-50
+  rust-standards/PROC-1 typescript-standards/EMB-5"
 
 # A result_<job> inherited from the environment would count as a repeat of
 # that job or stand in for a job the arguments leave out, so only the

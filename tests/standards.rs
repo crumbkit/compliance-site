@@ -15,14 +15,15 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-/// The crumbkit crates that have a profile at crumbkit 0.6.5. A crumbkit
+/// The crumbkit crates that have a profile at crumbkit 0.6.19. A crumbkit
 /// crate outside this list, such as crumbkit-starmap, has no rules for
 /// compliance-site to adopt.
-const PROFILED_CRATES: [&str; 4] = [
+const PROFILED_CRATES: [&str; 5] = [
     "crumbkit",
     "crumbkit-durable",
     "crumbkit-process",
     "crumbkit-skills",
+    "crumbkit-usage",
 ];
 
 /// The repository's root.
@@ -215,4 +216,38 @@ version = "0.6.5"
         off_version(&locked_versions(missing, &crates), "0.6.5"),
         [("crumbkit-process".to_owned(), "none".to_owned())]
     );
+}
+
+/// Returns the version that each `cargo install cargo-crumbkit --version
+/// <version>` step of the CI workflow `text` installs, in order, whether
+/// the step's `run:` starts its list item or follows a `name:`.
+fn installed_cargo_crumbkit(text: &str) -> Vec<String> {
+    text.lines()
+        .map(|line| line.trim().trim_start_matches("- "))
+        .filter_map(|line| line.strip_prefix("run: cargo install cargo-crumbkit --version "))
+        .filter_map(|rest| rest.split_whitespace().next())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn ci_installs_the_cargo_crumbkit_of_the_adopted_crumbkit_release() {
+    let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+    assert_eq!(
+        installed_cargo_crumbkit(&ci),
+        [adopted_version()],
+        "ci.yml installs cargo-crumbkit once, at crumbkit-standards.toml's standards.version"
+    );
+}
+
+#[test]
+fn the_install_check_reads_each_cargo_crumbkit_install_step() {
+    let ci = [
+        "      - run: cargo install cargo-crumbkit --version 0.6.19 --locked",
+        "      - name: install cargo-crumbkit",
+        "        run: cargo install cargo-crumbkit --version 0.6.5 --locked",
+        "        run: cargo install cargo-nextest --version 0.9.140",
+    ]
+    .join("\n");
+    assert_eq!(installed_cargo_crumbkit(&ci), ["0.6.19", "0.6.5"]);
 }

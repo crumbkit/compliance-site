@@ -1,11 +1,31 @@
-compliance-site has 1 opt-out from the conventions.
+compliance-site has 5 opt-outs from the conventions.
 
 listings/list-pages: compliance-site self environment list
   Reason: crumbkit-starmap mounts the command with its own arguments, and the list holds the few variables starmap.toml declares and those crumbkit reads, so it never needs a page.
   Cost: An agent cannot bound the rows that the command prints, so one run can fill its context.
   Cost: An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal.
 
-compliance-site has 7 declarations.
+examples/run: compliance-site self usage
+  Reason: The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: compliance-site self figures list
+  Reason: The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: compliance-site self runs list
+  Reason: The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: compliance-site self environment list
+  Reason: The text table pads each column to its widest value, and the state directory's path, which the golden file holds as [XDG_STATE_HOME], has a different length on each machine; the --json example pins the same rows.
+  Cost: The example is not run, so help can show an example that fails.
+  Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
+
+compliance-site has 8 declarations.
 
 root-verbs: compliance-site build, compliance-site fetch
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -28,3 +48,6 @@ example-precondition: compliance-site fetch --config compliance.toml --reports r
 
 example-precondition: compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports
   Declares: The example runs only in a test run that provides board.
+
+text-line: compliance-site self runs export
+  Declares: The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row.

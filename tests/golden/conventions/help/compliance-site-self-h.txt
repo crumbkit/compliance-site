@@ -4,6 +4,9 @@ Usage: compliance-site self [OPTIONS] <COMMAND>
 
 Commands:
   environment  Explore the environment variables that compliance-site reads
+  usage        Report the patterns in compliance-site's usage log where callers waste effort
+  figures      Work with the figures of each command in compliance-site's usage log
+  runs         Work with each run in compliance-site's usage log
 
 Options:
   -h, --help  Print help (see more with '--help')

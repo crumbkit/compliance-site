@@ -128,6 +128,14 @@ jobs:
       # Every test, including the binaries that `default-filter` leaves out.
       - name: tests
         run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
+      # The version is the crumbkit release that crumbkit-standards.toml
+      # adopts, which tests/standards.rs keeps equal to the map's
+      # `standards.version`. compliance-site has no agent skill yet, so the
+      # step checks only that the release installs and runs.
+      - name: install cargo-crumbkit
+        run: cargo install cargo-crumbkit --version 0.6.19 --locked
+      - name: cargo-crumbkit
+        run: cargo crumbkit --version
 
   # The page's lane in ui/ (BASE-16 of the TypeScript standards). The
   # `workflows` step is the shared lane's, which checks the same files. The
