@@ -378,10 +378,7 @@ export function checkerWord(checker: Checker | null, long: boolean): string {
  * pattern rule matched, which the pages set as code (artboard 72).
  */
 export type Piece =
-  | string
-  | { readonly mono: string }
-  | { readonly code: string }
-  | { readonly link: string };
+  string | { readonly mono: string } | { readonly code: string } | { readonly link: string };
 
 /** A sentence in pieces, which a page draws with its mono pieces in the mono face. */
 export type Phrase = readonly Piece[];
