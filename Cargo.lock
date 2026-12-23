@@ -171,9 +171,9 @@ dependencies = [
 
 [[package]]
 name = "crumbkit"
-version = "0.6.5"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c958b4d0862cf893c9dbadfb61c333b0b8a37b936b88549fa5bc7b9c0890452"
+checksum = "8a689ec3777755413c86ff045c181a86c4f2faecb193c28cbf22ec64ff38ed95"
 dependencies = [
  "clap",
  "clap_complete",
@@ -210,9 +210,9 @@ dependencies = [
 
 [[package]]
 name = "crumbkit-derive"
-version = "0.6.5"
+version = "0.6.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17aceecd67ef1c9db3152eeea29c9aeaac6b2602dc216d5c51068f2541147c6a"
+checksum = "e80f53f348aeddaa9d6deac06f892253999f648255f94ed79f34719964caacc9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -221,18 +221,18 @@ dependencies = [
 
 [[package]]
 name = "crumbkit-durable"
-version = "0.6.5"
+version = "0.6.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a1ae379a485860f3410afd0b6c251893cb39d93f0d392b9469aa1839a316988"
+checksum = "7852d5f2b022b42d6d19901dba6fbd9918ca7378e5b261dc17428bd2d14f30cb"
 dependencies = [
  "rustix",
 ]
 
 [[package]]
 name = "crumbkit-markdown"
-version = "0.6.5"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df474cc7d8f446301cfa0744ec41fc7b2983bfc14caaf399d5cefcee875648d5"
+checksum = "80cbe0bc1d82dcf1b076fdeaa3a5fe1dd62db1c7a82e9cfb94133ff9213fedd5"
 dependencies = [
  "crumbkit",
  "serde",
@@ -241,9 +241,9 @@ dependencies = [
 
 [[package]]
 name = "crumbkit-process"
-version = "0.6.5"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39c1d907048558f379f98fb6c8cc41dd2c9d029c18022f734f9cefbe3d6a877c"
+checksum = "55f91099441c5c7807cc989d1f39bbaa870770881ae99aab77b6b1045255eb6e"
 dependencies = [
  "process-wrap",
  "rustix",
@@ -265,9 +265,9 @@ dependencies = [
 
 [[package]]
 name = "crumbkit-test"
-version = "0.6.5"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b705b35055bb76c77cdbb356093226b62a75c93c205237d9d8a654d34847ffa1"
+checksum = "7d75209efdb4440ac9b28f45f668718bc3ca1e7ca3bcc0aae50c99f2d3188d71"
 dependencies = [
  "clap",
  "crumbkit",
