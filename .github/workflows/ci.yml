@@ -162,9 +162,10 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: ui
       # The generated zod schemas match the JSON Schema compliance-site publishes
-      # (BASE-21): it writes them again and fails when git shows a change.
+      # (BASE-21): kubb writes nothing and fails when a generated file is
+      # edited, missing or extra.
       - name: schemas
-        run: pnpm run schemas
+        run: pnpm run schemas --check
         working-directory: ui
       - name: lint
         run: pnpm run lint

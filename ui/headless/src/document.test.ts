@@ -95,6 +95,37 @@ describe("parseDocument", () => {
     );
   });
 
+  it("names the whole path of a fault inside a field that may be null", () => {
+    const [row, ...others] = fixture.data.rows;
+    const cell = row?.cells[0];
+    const broken = { ...cell, facts: { ...cell?.facts, files: "README.md" } };
+    const rows = [{ ...row, cells: [broken] }, ...others];
+    expect(() => parseDocument({ ...fixture, data: { ...fixture.data, rows } })).toThrow(
+      /^data\.rows\.0\.cells\.0\.facts\.files: Invalid input: expected array, received string$/,
+    );
+  });
+
+  it("reads an every_hours up to the bound the published schema sets, and refuses a larger one", () => {
+    const every = (hours: number) => ({
+      ...fixture,
+      data: {
+        ...fixture.data,
+        repositories: fixture.data.repositories.map((column, index) =>
+          index === 0 ? { ...column, every_hours: hours } : column,
+        ),
+      },
+    });
+    expect(parseDocument(every(4_294_967_295)).repositories[0]?.every_hours).toBe(4_294_967_295);
+    expect(() => parseDocument(every(4_294_967_296))).toThrow(
+      /^data\.repositories\.0\.every_hours: /,
+    );
+  });
+
+  it("refuses a stale_after_days above the published schema's bound", () => {
+    const wrong = { ...fixture, data: { ...fixture.data, stale_after_days: 4_294_967_296 } };
+    expect(() => parseDocument(wrong)).toThrow(/^data\.stale_after_days: /);
+  });
+
   it("drops a field that the published schema does not name", () => {
     const document = parseDocument({ ...fixture, data: { ...fixture.data, later: 1 } });
     expect(Object.hasOwn(document, "later")).toBe(false);
