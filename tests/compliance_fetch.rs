@@ -1218,6 +1218,10 @@ fn a_build_from_a_config_file_ignores_a_flightdeck_variable_it_does_not_need() {
         .arg(place.reports())
         .arg("--json")
         .env("FLIGHTDECK_PORT", "abc")
+        // The run keeps the rest of the test's environment, so the usage
+        // log is off, or it would write to the home folder's state
+        // directory.
+        .env("COMPLIANCE_SITE_USAGE_LOG", "off")
         .output()
         .unwrap();
     assert_exit(&output, 0);

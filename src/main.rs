@@ -1,9 +1,15 @@
-//! The `compliance-site` binary, which runs the program that the library
-//! holds.
+//! The `compliance-site` binary, which starts compliance-site's usage log
+//! and runs the program that the library holds.
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // The guard writes this run's line to compliance-site's usage log when
+    // `main` returns, after the output is flushed. It starts before parsing,
+    // so a refused command line also leaves a line, and a shell's completion
+    // request writes none. compliance-site handles no signal itself, so
+    // `start` takes them. COMPLIANCE_SITE_USAGE_LOG=off turns the log off.
+    let _log = crumbkit_usage::start();
     // A shell's completion request ends the run here, before any other work.
     // compliance-site parses against `Cli::command()`, so completion offers
     // what parsing accepts.

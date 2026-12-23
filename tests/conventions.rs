@@ -231,17 +231,28 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
 /// The reason that `self environment list` has no `--limit` or `--all`.
 const ENVIRONMENT_LIST: &str = "crumbkit-starmap mounts the command with its own arguments, and the list holds the few variables starmap.toml declares and those crumbkit reads, so it never needs a page.";
 
+/// The reason that the example check skips the examples of `self usage`,
+/// `self figures list` and `self runs list`.
+const DAILY: &str = "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.";
+
+/// The reason that the example check skips the text example of `self
+/// environment list`.
+const STATE_PATH_WIDTH: &str = "The text table pads each column to its widest value, and the state directory's path, which the golden file holds as [XDG_STATE_HOME], has a different length on each machine; the --json example pins the same rows.";
+
 /// compliance-site's opt-outs from crumbkit's conventions, which every
 /// check reads.
-const ALLOW: &[Allow] = &[Allow::new(
-    Rule::ListPages,
-    "self environment list",
-    ENVIRONMENT_LIST,
-)];
+const ALLOW: &[Allow] = &[
+    Allow::new(Rule::ListPages, "self environment list", ENVIRONMENT_LIST),
+    Allow::new(Rule::Examples, "self usage", DAILY),
+    Allow::new(Rule::Examples, "self figures list", DAILY),
+    Allow::new(Rule::Examples, "self runs list", DAILY),
+    Allow::example("self environment list", &[], STATE_PATH_WIDTH),
+];
 
 /// The verbs that crumbkit's `completion` commands add to `list` and
-/// `show`.
-const VERBS: &[&str] = &["install", "check", "print"];
+/// `show`, and the verbs of crumbkit-usage's `self usage` and `self runs
+/// export`, mounted at the paths crumbkit fixes for them.
+const VERBS: &[&str] = &["install", "check", "print", "usage", "export"];
 
 /// The settings of compliance-site's recovery check.
 const RECOVERIES: Recoveries<'_> = Recoveries::lists(EXAMPLES, CODES)

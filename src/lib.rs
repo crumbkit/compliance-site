@@ -29,8 +29,8 @@ use crumbkit::{Call, Code, Failure, Recovery};
 use starmap::Env as _;
 
 use crate::cli::{
-    BuildArgs, CommandsCommand, CompletionCommand, EnvironmentVerb, FetchArgs, Resource,
-    SchemasCommand, SelfCommand,
+    BuildArgs, CommandsCommand, CompletionCommand, EnvironmentVerb, FetchArgs, FiguresCommand,
+    Resource, RunsCommand, SchemasCommand, SelfCommand,
 };
 pub use crate::cli::{Cli, TOOL};
 use crate::environment::Environment;
@@ -137,16 +137,45 @@ where
                 crumbkit::finish(run, crumbkit::schemas::SCHEMAS_SHOW, result)
             }
         },
-        Resource::SelfCommand {
-            command:
-                SelfCommand::Environment {
-                    verb: EnvironmentVerb::List,
-                },
+        Resource::SelfCommand { command } => self_command(run, command, vars),
+    }
+}
+
+/// Runs one of compliance-site's `self` commands: `self environment list`
+/// through crumbkit-starmap, and the commands that read compliance-site's
+/// usage log through crumbkit-usage. Returns the process's exit code.
+fn self_command(
+    mut run: crumbkit::Run,
+    command: SelfCommand,
+    vars: &[(OsString, OsString)],
+) -> ExitCode {
+    match command {
+        SelfCommand::Environment {
+            verb: EnvironmentVerb::List,
         } => {
             let result =
                 crumbkit_starmap::environment(&mut run, <Environment as starmap::Env>::SPEC, vars);
             crumbkit::finish(run, crumbkit_starmap::SELF_ENVIRONMENT_LIST, result)
         }
+        SelfCommand::Usage(args) => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::findings(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_USAGE, result)
+        }
+        SelfCommand::Figures {
+            command: FiguresCommand::List(args),
+        } => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::figures(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_FIGURES_LIST, result)
+        }
+        SelfCommand::Runs {
+            command: RunsCommand::List(args),
+        } => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::runs(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_RUNS_LIST, result)
+        }
+        SelfCommand::Runs {
+            command: RunsCommand::Export(args),
+        } => crumbkit_usage::export(run, &args),
     }
 }
 

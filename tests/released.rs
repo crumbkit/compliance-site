@@ -12,7 +12,8 @@
 //! with a new frozen copy beside the old one.
 //!
 //! The documents that crumbkit mounts in every tool, such as
-//! `compliance-site/failure/v1`, are left out: crumbkit versions them.
+//! `compliance-site/failure/v1`, and those of crumbkit-usage's `self`
+//! commands are left out: crumbkit versions them.
 
 #![cfg(test)]
 #![expect(
@@ -30,7 +31,8 @@ use serde_json::Value;
 /// until it is released.
 const UNFROZEN: &[&str] = &[];
 
-/// The documents that crumbkit mounts in every tool under the tool's name.
+/// The documents that crumbkit, and crumbkit-usage's `self` commands, mount
+/// in every tool under the tool's name.
 const CRUMBKIT_DOCUMENTS: &[&str] = &[
     "compliance-site/failure/v1",
     "compliance-site/commands-list/v1",
@@ -40,6 +42,10 @@ const CRUMBKIT_DOCUMENTS: &[&str] = &[
     "compliance-site/completion-check/v1",
     "compliance-site/completion-print/v1",
     "compliance-site/self-environment-list/v1",
+    "compliance-site/self-usage/v1",
+    "compliance-site/self-figures-list/v1",
+    "compliance-site/self-runs-list/v1",
+    "compliance-site/self-runs-export/v1",
 ];
 
 /// Runs the `schemas` command `verb` with `--json` on `ids`, and returns its

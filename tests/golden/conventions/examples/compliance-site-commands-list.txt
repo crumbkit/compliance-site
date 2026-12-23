@@ -14,3 +14,9 @@ compliance-site schemas show           Print the JSON Schema of each document
 compliance-site self                   Review compliance-site itself
 compliance-site self environment       Explore the environment variables that compliance-site reads
 compliance-site self environment list  List the variables that compliance-site and crumbkit read, with their rules and values
+compliance-site self usage             Report the patterns in compliance-site's usage log where callers waste effort
+compliance-site self figures           Work with the figures of each command in compliance-site's usage log
+compliance-site self figures list      List the figures of each command in compliance-site's usage log
+compliance-site self runs              Work with each run in compliance-site's usage log
+compliance-site self runs list         List each run in compliance-site's usage log, grouped by session
+compliance-site self runs export       Print the records of compliance-site's usage log after a run, oldest first

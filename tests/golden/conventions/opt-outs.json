@@ -10,6 +10,46 @@
         "An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal."
       ],
       "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "compliance-site self usage",
+      "reason": "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "compliance-site self figures list",
+      "reason": "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "compliance-site self runs list",
+      "reason": "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "compliance-site self environment list",
+      "reason": "The text table pads each column to its widest value, and the state directory's path, which the golden file holds as [XDG_STATE_HOME], has a different length on each machine; the --json example pins the same rows.",
+      "costs": [
+        "The example is not run, so help can show an example that fails.",
+        "The example's output is not counted, so the command's output weight is too low when this example prints the most."
+      ],
+      "budget": null
     }
   ],
   "declarations": [
@@ -48,6 +88,11 @@
       "declaration": "example-precondition",
       "applies_to": "compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports",
       "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "compliance-site self runs export",
+      "declares": "The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row."
     }
   ]
 }

@@ -6,13 +6,13 @@
 # Cargo.lock, this table and the index together.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.5", commit = "345875840f1149c9655afd554b6c69e1a499e551" }
+standards = { version = "0.6.18", commit = "a8805469d3b04596084f0478aad01bf0c551c407" }
 
 # Cargo.toml names crumbkit, and crumbkit-test as a dev-dependency, which
-# the crumbkit profile covers, and crumbkit-process. crumbkit-starmap has no
-# profile, and no dependency names crumbkit-durable or crumbkit-skills
-# (KIT-7).
-profiles = ["crumbkit", "crumbkit-process"]
+# the crumbkit profile covers, crumbkit-process and crumbkit-usage.
+# crumbkit-starmap has no profile, and no dependency names crumbkit-durable
+# or crumbkit-skills (KIT-7).
+profiles = ["crumbkit", "crumbkit-process", "crumbkit-usage"]
 
 # One binding for each rule of the adopted profiles, so `trew report` lists
 # each rule with where compliance-site meets it.
@@ -63,10 +63,34 @@ note = "One Suite holds every check's inputs, and each opt-out is an Allow or an
 rule = "KIT-7"
 owners = ["crumbkit-standards.toml", "Cargo.toml"]
 checks = ["tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires Cargo.lock to hold each of them at `standards.version`, in the `lane` job"]
-note = "profiles names crumbkit and crumbkit-process, the crumbkit crates with a profile that Cargo.toml names."
+note = "profiles names crumbkit, crumbkit-process and crumbkit-usage, the crumbkit crates with a profile that Cargo.toml names."
+
+[[binding]]
+rule = "KIT-8"
+owners = ["src/main.rs"]
+checks = ["tests/usage.rs runs the built `compliance-site` with `XDG_STATE_HOME` set to a temporary folder and reads exactly one line from `<folder>/compliance-site/usage.jsonl`, in the `lane` job"]
+note = "compliance-site releases one binary, `compliance-site`, whose main starts crumbkit-usage's log."
 
 [[binding]]
 rule = "KIT-PROC-1"
 owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which hold every entry of crumbkit-process's fragment and also refuse Command::new outside src/spawn.rs"]
 note = "spawn::gh and spawn::board run gh and Board through crumbkit_process::run, and every test that runs the built binary or a script carries #[expect] with a reason."
+
+[[binding]]
+rule = "KIT-USE-1"
+owners = ["src/main.rs"]
+checks = [
+  "review of main.rs",
+  "tests/usage.rs finds a line for a run whose command line compliance-site refuses",
+]
+note = "main.rs calls crumbkit_usage::start before anything else, and so before run_from parses. compliance-site installs no signal handler of its own, so start takes the signals."
+
+[[binding]]
+rule = "KIT-USE-2"
+owners = ["src/cli.rs", "src/lib.rs"]
+checks = [
+  "check_mounts, through crumbkit_test::conventions! in tests/conventions.rs and in tests/usage.rs",
+  "tests/usage.rs runs `compliance-site self usage`, `self figures list`, `self runs list` and `self runs export`, each with `--json --no-input`, and each exits with 0",
+]
+note = "compliance-site mounts crumbkit-usage's four commands under `self`, and `self usage` takes its help leaf from crumbkit_usage::self_usage_leaf!, which names compliance-site's log file and COMPLIANCE_SITE_USAGE_LOG."

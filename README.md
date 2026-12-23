@@ -22,6 +22,33 @@ for every command and option, and `compliance-site schemas list` for every
 document it prints and reads. [docs/compliance.md](docs/compliance.md)
 describes the fetch, the build and the page in full.
 
+## Usage log
+
+Each run of `compliance-site` appends one line to `usage.jsonl` in
+compliance-site's folder of the state directory:
+`$XDG_STATE_HOME/compliance-site/usage.jsonl` when `XDG_STATE_HOME` is set
+to an absolute path, `~/.local/state/compliance-site/usage.jsonl`
+otherwise, and `%LOCALAPPDATA%\compliance-site\usage.jsonl` on Windows. A
+line holds the command, the names of the flags it was given, the exit and
+failure codes, how long the run took, how many bytes it printed, the
+program that ran compliance-site, such as a coding agent,
+compliance-site's version, trace ids, and keyed hashes of the session and
+of the whole argument list. It never holds an argument's value, a path, a
+URL, an error message or a variable's value, so the GitHub token that `gh`
+reads never reaches it. The folder and its files are readable only by
+your account, and nothing uploads them. Past 10 MB, the next run keeps
+the newest 5 MB.
+
+`compliance-site self usage`, `self figures list`, `self runs list` and
+`self runs export` read the log back.
+
+`COMPLIANCE_SITE_USAGE_LOG=off` turns the log off. Any other non-empty
+value turns it off too, except `1`, `on`, `true` and `yes`, which leave it
+on in any letter case, such as `ON` or `Yes`. An empty or unset variable
+leaves it on. With the log off, compliance-site writes no line and creates
+no folder. `CRUMBKIT_USAGE_LOG`, which older releases of other tools
+read, no longer turns the log off.
+
 ## Install
 
 Build it from source with Rust 1.99 or later:

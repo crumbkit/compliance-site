@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- compliance-site keeps a usage log: each run appends one line to
+  `compliance-site/usage.jsonl` in the state directory, such as
+  `~/.local/state/compliance-site/usage.jsonl`. A line holds the command,
+  the names of its flags, the exit code and timings, and never an
+  argument's value, a path or a variable's value. The README says what a
+  line holds.
+- `COMPLIANCE_SITE_USAGE_LOG=off` turns the usage log off, and so does any
+  non-empty value other than `1`, `on`, `true` or `yes`, in any letter
+  case. `CRUMBKIT_USAGE_LOG`, which older releases of other tools read,
+  does not turn it off, so a person who set `CRUMBKIT_USAGE_LOG=off` sets
+  `COMPLIANCE_SITE_USAGE_LOG=off` as well.
+- `compliance-site self usage`, `self figures list`, `self runs list` and
+  `self runs export` read the usage log back.
+- compliance-site takes crumbkit 0.6.18 and adopts its crumbkit-usage
+  profile. crumbkit-standards.toml binds KIT-8, KIT-USE-1 and KIT-USE-2,
+  and rust-standards.toml drops its CLI-7 exception, because
+  compliance-site now keeps the log that CLI-7 asks for.
 - `@crumbkit/ui`'s kubb preset now generates the zod schemas that the page
   and `@crumbkit/compliance-headless` read documents with, and
   compliance-site's own generator is gone. The page looks the same, and the
