@@ -15,7 +15,7 @@
   `COMPLIANCE_SITE_USAGE_LOG=off` as well.
 - `compliance-site self usage`, `self figures list`, `self runs list` and
   `self runs export` read the usage log back.
-- compliance-site takes crumbkit 0.6.18 and adopts its crumbkit-usage
+- compliance-site takes crumbkit 0.6.19 and adopts its crumbkit-usage
   profile. crumbkit-standards.toml binds KIT-8, KIT-USE-1 and KIT-USE-2,
   and rust-standards.toml drops its CLI-7 exception, because
   compliance-site now keeps the log that CLI-7 asks for.

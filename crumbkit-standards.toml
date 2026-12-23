@@ -6,7 +6,7 @@
 # Cargo.lock, this table and the index together.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.18", commit = "a8805469d3b04596084f0478aad01bf0c551c407" }
+standards = { version = "0.6.19", commit = "3782b878127f9233b187ee40e0a506b6d0d46304" }
 
 # Cargo.toml names crumbkit, and crumbkit-test as a dev-dependency, which
 # the crumbkit profile covers, crumbkit-process and crumbkit-usage.
