@@ -2,7 +2,7 @@
 # `compliance` job in .github/workflows/ci.yml uploads after each push to
 # main, and that the `standards` job runs with `--gate` on each pull request
 # and in the merge queue.
-# https://github.com/crumbkit/trew/blob/v0.5.0/docs/standards-toml.md
+# https://github.com/crumbkit/trew/blob/v0.6.0/docs/standards-toml.md
 # describes this file and the indexes.
 #
 # Each `index` is written by trew's scripts/write-index at a later commit of
