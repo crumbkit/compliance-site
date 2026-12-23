@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+- `@crumbkit/ui`'s kubb preset now generates the zod schemas that the page
+  and `@crumbkit/compliance-headless` read documents with, and
+  compliance-site's own generator is gone. The page looks the same, and the
+  size that `build --out site` prints changes with it. A document whose
+  `every_hours` or `stale_after_days` is above 4294967295 no longer parses;
+  `build` never writes one. The headless package's type declarations no longer carry the schema's
+  description of each field.
+
 ## [0.5.0] - 2026-12-22
 
 - A page built from trew's reports draws opted-out and n/a rules in one

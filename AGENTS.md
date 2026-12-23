@@ -14,7 +14,8 @@
   `ui/dist/compliance.html`. Build `target/debug/compliance-site` first,
   because `acceptance` runs it.
 - `ui/headless/src/api/generated/` is written by `pnpm run schemas` from
-  `tests/golden/schemas/`; never edit it by hand.
+  `tests/golden/schemas/`; never edit it by hand. Its two format warnings
+  are harmless.
 - crumbkit-standards.toml binds the rules of crumbkit's standard to
   compliance-site's files. A change to a crumbkit dependency updates it,
   with Cargo.lock and standards/crumbkit.toml.
