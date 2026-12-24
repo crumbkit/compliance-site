@@ -27,8 +27,21 @@
   makes the row stale. Its `[standards] sources` lists the repositories of
   standards that `fetch` may ask GitHub about. Config v1 and v2 files read as
   before.
-- The page draws what it drew before. It does not show the pinned standards
-  or the named rows yet.
+- `build` uses only the entries of `standards.fetch.json` whose source the
+  config names. It reads any other entry as missing, so the newest version
+  of that standard is not known.
+- The page shows the pinned standards. The matrix has a section with one row
+  for each standard and each repository's version of it, with how far it is
+  behind the newest. A standard whose newest version is not known shows
+  commits when two repositories pin one version of it at different commits,
+  and a line above the matrix names it. The By configuration card has a
+  "Standard pins" line, and a repository's own page has a card "Standards it
+  pins".
+- The page shows the rows that the config names itself, among the written
+  rules. A cell opens a panel with each rule's state, sentence and pinned
+  standard, and a count of a concern with a `row` leads to that row.
+- The matrix of eight or more repositories gives the names at least 170 px
+  on a window wider than 900 px, so a rule's name takes fewer lines.
 - The page and `@crumbkit/compliance-headless` take zod's jitless setting
   and the page's browser storage from `@crumbkit/web` 0.1.0, a crumbkit
   package of the browser code its front ends share, and drop their own

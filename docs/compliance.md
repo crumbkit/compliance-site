@@ -308,8 +308,47 @@ sources = ["acme/rust-standards", "acme/typescript-standards"]
   same whatever the reason, also when the record is missing or is not one the
   build reads. A pin whose `version` names no release of its source gives no
   warning.
-- An old pin changes no state and no count. The page does not show the
-  pinned standards yet.
+- `build` uses only the record's entries whose source the config names, by
+  the same two keys as `fetch`. It reads any other entry as missing, so that
+  standard's newest version is not known.
+- An old pin changes no state and no count.
+- The Compliance page's matrix has a section "Standards each repository
+  pins" above the written rules, with one row for each standard:
+  - The line under the standard's name gives its newest version and what an
+    age counts: "newest 0.7.1 · counts releases", or "no releases · newest
+    f301c25 · counts rule changes".
+  - A pin at the newest version is a green chip over "newest". A pin at
+    another commit with no rule change since is green over "same rules". An
+    older pin is grey over a count such as "3 behind".
+  - A chip shows the pinned version for a standard with releases and the
+    short commit for one without. When the newest version is not known, it
+    shows the version, or the commit when the pin has no version. If two
+    pins of that standard anywhere in the document have the same version at
+    different commits, every pin of it shows its commit instead. The matrix,
+    a named row's panel and the repository's card show the same word.
+  - A pin whose newest version is not known is grey over "newest unknown".
+    When the newest version is known and the pin's distance from it is not,
+    the words are "age unknown".
+  - A pin that names no source takes the one source that the document knows
+    for that standard, and so its newest version. It has no distance, so it
+    reads "age unknown". When the document knows two or more sources for the
+    standard, the pin has a row of its own that reads "newest unknown".
+  - A repository whose maps pin two versions of one standard shows both. A
+    dash means that the repository does not adopt the standard, and "not in
+    report" that its report has no list of pins.
+  - A line above the matrix names each standard with a row that reads
+    "newest unknown", with the same words whatever the reason.
+  - A pin has no state, so the section is left out while a tile, a count of
+    a summary card or Show narrows the matrix to a state.
+- The By configuration card of a page with a summary has a "Standard pins"
+  line. It says how many of the repositories that use one standard pin its
+  newest release: the standard with releases that most repositories use, or
+  the most used one when none has releases. It then says how many
+  repositories pin the newest version of every standard they use, unless a
+  pin whose age is not known could change that number.
+- A repository's own page lists its pins in the card "Standards it pins",
+  with each one's newest version and age. A page has none of these parts
+  when no report names a pin.
 
 ## Rules in trial
 
@@ -429,7 +468,17 @@ row = "Wire types and schemas"
   `absent`. The concern's line reads the same rules, so an unbound rule makes
   a repository stale on it.
 - A named row changes no other row and no count. Its rules keep their own
-  rows. The page does not draw named rows yet.
+  rows.
+- The Compliance page draws each named row first among the written rules,
+  after the joined ones, with its rules' names under its title. A failing
+  or stale cell says how many of the row's rules that reach the repository
+  decide it, such as "2 of 3".
+- Pressing a cell opens a panel with each rule that reaches the repository,
+  worst first: its path, its state, its sentence, what the report says of
+  it, and the version of its standard that the repository pins, such as "no
+  check bound · pins rust-standards 0531f36, 8 behind".
+- A count of a concern with a `row` leads to that row in the matrix, also
+  when the only rule behind the count is one that no check is bound to.
 - A row with an empty title, another row's title or no rule, and a rule with
   a path that does not start with `/`, an empty sentence, a path given twice
   in its row, or a path in the trial folder, fail with
