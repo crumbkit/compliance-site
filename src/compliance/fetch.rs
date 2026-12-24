@@ -33,10 +33,10 @@
 //! report. A repository that fails keeps its old files, and the others are
 //! still written.
 //!
-//! After the last report, the fetch asks GitHub about the standards that the
-//! reports pin and writes `<reports>/standards.fetch.json` ([`standards`]).
-//! When no source is a `github-artifact`, gh starts only then, and only when
-//! a report pins a standard that GitHub can be asked about. GitHub not
+//! After the last report, the fetch asks GitHub about the pinned standards
+//! whose source the config names and writes `<reports>/standards.fetch.json`
+//! ([`standards`]). When no source of a report is a `github-artifact`, gh
+//! starts only then, and only when a report pins such a standard. GitHub not
 //! answering fails no row and leaves the exit code as the rows give it.
 //!
 //! Before the first row, the fetch puts back each report that a killed
@@ -44,6 +44,7 @@
 //! in place, then removes the `.fetch-*` temporary files and directories,
 //! which the lock shows belong to no live fetch.
 
+mod fetched;
 pub(crate) mod record;
 pub(crate) mod standards;
 
@@ -56,6 +57,7 @@ use crumbkit::{Code, Document, Problem, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub use self::fetched::Fetched;
 use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use self::standards::StandardsRecord;
 use super::config::{Repository, RepositoryName, Source};
@@ -255,7 +257,8 @@ impl Failed {
 
 /// Fetches each repository's report that `request`'s config names, and
 /// returns one row per repository, failed ones first and the rest in the
-/// config's order.
+/// config's order, with the sources of pinned standards that the config does
+/// not name.
 ///
 /// # Errors
 ///
@@ -270,7 +273,7 @@ impl Failed {
 /// the standards record cannot be written, after the reports are. A
 /// repository that fails is a row and no error, and a standard whose newest
 /// version GitHub does not give is neither.
-pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
+pub fn fetch(request: &FetchRequest) -> Result<Fetched, ComplianceError> {
     let loaded = super::read_config(&request.config, &request.board)?;
     let config = loaded.config;
     let base = loaded.base;
@@ -327,16 +330,19 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     // A stable sort keeps the config's order within the failed rows and
     // within the others.
     rows.sort_by_key(|row| !row.failed());
-    let standards = standards::asked(&request.reports, &config.repositories, &fetched_at, || {
+    let asked = standards::asked(&request.reports, &config, &fetched_at, || {
         gh.or_else(|| started_gh(request.gh.as_ref()).ok())
     });
     // A killed fetch may have left a temporary file of the record.
     recover_and_sweep(&request.reports)
-        .and_then(|()| standards::write(&request.reports, &standards))
+        .and_then(|()| standards::write(&request.reports, &asked.record))
         .map_err(|failed| ComplianceError::StandardsUnwritable {
             message: failed.message,
         })?;
-    Ok(rows)
+    Ok(Fetched {
+        rows,
+        unnamed_sources: asked.unnamed,
+    })
 }
 
 /// Takes the exclusive lock on `<reports>/.fetch.lock`, creating the

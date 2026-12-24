@@ -42,20 +42,13 @@
       "type": "object",
       "properties": {
         "behind": {
-          "description": "How many releases, or commits to `profiles/`, came after the pin; null\nwhen that is not known.",
+          "description": "How many releases, or commits to `profiles/`, came after the pin; null\nwhen that is not known, also for a pin whose version is no release of\nits source.",
           "type": [
             "integer",
             "null"
           ],
           "format": "uint64",
           "minimum": 0
-        },
-        "code": {
-          "description": "`compliance-site::compliance::compare_failed` when GitHub could not\ncompare the pin with the newest commit; null otherwise, also for a pin\nwhose version is no release of its source.",
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "commit": {
           "description": "The commit the report names, as short as the report gives it.",
@@ -77,15 +70,8 @@
       "description": "One repository that publishes a pinned standard.",
       "type": "object",
       "properties": {
-        "code": {
-          "description": "Why `newest` is null: `compliance-site::compliance::no_gh` when gh did\nnot start, or `compliance-site::compliance::gh_failed` when GitHub\nrefused or did not answer. Null otherwise.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "newest": {
-          "description": "Its newest version; null when GitHub did not give it.",
+          "description": "Its newest version; null when that is not known.",
           "anyOf": [
             {
               "$ref": "#/$defs/NewestVersion"

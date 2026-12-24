@@ -42,31 +42,9 @@ pub(crate) struct Inputs {
     pub(crate) rules_branch: Option<String>,
     /// The board path of the config record the build read.
     pub(crate) config: Option<String>,
-    /// The record of the pinned standards' newest versions.
-    pub(crate) standards: StandardsRead,
-}
-
-/// What the build read of `standards.fetch.json`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) enum StandardsRead {
-    /// No fetch wrote one.
-    #[default]
-    Missing,
-    /// The record.
-    Read(StandardsRecord),
-    /// The file is no record that the build reads, for this reason.
-    Invalid(String),
-}
-
-impl From<Result<Option<StandardsRecord>, Unread>> for StandardsRead {
-    fn from(read: Result<Option<StandardsRecord>, Unread>) -> Self {
-        match read {
-            Ok(Some(record)) => Self::Read(record),
-            Err(Unread::Invalid { message, .. }) => Self::Invalid(message),
-            // The record's reader never finds an older report.
-            Ok(None) | Err(Unread::Missing | Unread::Older { .. }) => Self::Missing,
-        }
-    }
+    /// The record of the pinned standards' newest versions; `None` when there
+    /// is none that the build reads.
+    pub(crate) standards: Option<StandardsRecord>,
 }
 
 /// What the build read for one repository: its report, and the fetch
@@ -354,7 +332,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             .collect()
     });
     warnings.extend(unknown_rules(config, reads));
-    let standards = Standards::of(&names, &readable, &inputs.standards);
+    let standards = Standards::of(&names, &readable, inputs.standards.as_ref());
     warnings.extend(standards.warning);
     let mut pins = standards.pins.into_iter();
     let mut counts = StateCounts::default();

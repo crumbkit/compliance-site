@@ -3110,7 +3110,7 @@
       "type": "object",
       "properties": {
         "newest": {
-          "description": "Its newest version; null when that is not known, because the pins name\nno source or no commit, or GitHub did not give it.",
+          "description": "Its newest version; null when that is not known.",
           "anyOf": [
             {
               "$ref": "#/$defs/NewestVersion"

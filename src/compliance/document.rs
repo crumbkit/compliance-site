@@ -68,7 +68,7 @@ use super::state::CellState;
 
 mod build;
 
-pub(crate) use build::{Inputs, Read, StandardsRead, build};
+pub(crate) use build::{Inputs, Read, build};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
@@ -200,8 +200,7 @@ pub struct StandardVersion {
     /// The repository that publishes it, as the pins name it; null when they
     /// name none.
     pub source: Option<String>,
-    /// Its newest version; null when that is not known, because the pins name
-    /// no source or no commit, or GitHub did not give it.
+    /// Its newest version; null when that is not known.
     pub newest: Option<NewestVersion>,
 }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "compliance-site/config/v3",
-  "description": "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the matrix rows the config names itself, the summary's roll-ups and the repositories the page leaves out.",
+  "description": "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the matrix rows the config names itself, the sources of pinned standards that a fetch asks GitHub about, the summary's roll-ups and the repositories the page leaves out.",
   "$ref": "#/$defs/ConfigFileV3",
   "$defs": {
     "Audits": {
@@ -203,6 +203,17 @@
           "format": "uint32",
           "default": null,
           "minimum": 1
+        },
+        "standards": {
+          "description": "The repositories that `compliance-site fetch` asks GitHub about for the\nnewest version of a pinned standard, besides `[imposed] from`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Standards"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "title": {
           "description": "The name of the set of repositories the page covers, such as\n`platform`, which the page's heading and its coverage card use.",
@@ -572,6 +583,21 @@
           "const": "url"
         }
       ]
+    },
+    "Standards": {
+      "description": "The sources of pinned standards, as a person writes them.",
+      "type": "object",
+      "properties": {
+        "sources": {
+          "description": "Each repository, `owner/repo`, whose releases and commits\n`compliance-site fetch` reads when a report pins a standard from it.\nIt also reads `[imposed] from`, and asks GitHub about no other source.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Written": {
       "description": "How the matrix draws written rules.",

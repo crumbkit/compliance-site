@@ -4,8 +4,9 @@
 //! how far each pin is behind it. Each fetch replaces it, and the build reads
 //! it, so the build itself asks GitHub nothing.
 //!
-//! [`asked`] reads the pins from the reports in place after the fetch and
-//! asks GitHub about each source once:
+//! [`asked`] reads the pins from the reports in place after the fetch. It asks
+//! GitHub once about each source that the config names, as `[imposed] from` or
+//! in `[standards] sources`, and sends no request about any other:
 //!
 //! - A source with releases is judged by them. Its newest version is the full
 //!   release that was published last. A pin is the release whose tag is the
@@ -19,9 +20,10 @@
 //!   rules, leaving out merges. The pin's version name plays no part, so
 //!   `draft` and `0.1.0` at one commit are the same pin.
 //!
-//! A pin with no source or no commit asks GitHub nothing. When GitHub refuses
-//! or does not answer, the record says so with a code in place of the answer,
-//! and the fetch goes on and succeeds.
+//! A pin with no source or no commit asks GitHub nothing. When the newest
+//! version of a source is not known, the record holds null in its place and
+//! does not say why, and the fetch goes on and succeeds. The fetch itself
+//! names each source that the config does not.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -30,9 +32,9 @@ use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::super::config::Repository;
+use super::super::config::{Config, Repository};
 use super::super::report::{self, Unread};
-use super::{COMPARE_FAILED, Failed, GH_FAILED, NO_GH, ask, parsed, record, write_file};
+use super::{COMPARE_FAILED, Failed, GH_FAILED, ask, parsed, record, write_file};
 use crate::commit::{Commit, PinCommit};
 use crate::compliance::RepositoryName;
 use crate::spawn::{GhQuery, Program};
@@ -62,12 +64,8 @@ pub struct StandardsRecord {
 pub struct StandardSource {
     /// The repository, `owner/repo`.
     pub source: String,
-    /// Its newest version; null when GitHub did not give it.
+    /// Its newest version; null when that is not known.
     pub newest: Option<NewestVersion>,
-    /// Why `newest` is null: `compliance-site::compliance::no_gh` when gh did
-    /// not start, or `compliance-site::compliance::gh_failed` when GitHub
-    /// refused or did not answer. Null otherwise.
-    pub code: Option<String>,
     /// Each version and commit that a report pins, once each.
     pub pins: Vec<PinRead>,
 }
@@ -100,12 +98,9 @@ pub struct PinRead {
     /// The commit the report names, as short as the report gives it.
     pub commit: String,
     /// How many releases, or commits to `profiles/`, came after the pin; null
-    /// when that is not known.
+    /// when that is not known, also for a pin whose version is no release of
+    /// its source.
     pub behind: Option<u64>,
-    /// `compliance-site::compliance::compare_failed` when GitHub could not
-    /// compare the pin with the newest commit; null otherwise, also for a pin
-    /// whose version is no release of its source.
-    pub code: Option<String>,
 }
 
 /// One pin of a source: its version, if the report names one, and its commit.
@@ -115,28 +110,51 @@ type Pin = (Option<String>, PinCommit);
 /// differ only in case for one repository.
 type Pins = BTreeMap<String, (RepositoryName, BTreeSet<Pin>)>;
 
-/// Returns what GitHub says of each standard that the reports of
-/// `repositories` in `reports` pin. `gh` starts the program, and is called
-/// only when a pin needs it.
+/// What the fetch learned of the pinned standards.
+pub(super) struct Asked {
+    /// The record to write.
+    pub(super) record: StandardsRecord,
+    /// Each source of a pin that the config does not name, by name, about
+    /// which GitHub was asked nothing.
+    pub(super) unnamed: Vec<String>,
+}
+
+/// Returns what GitHub says of each standard that the reports in `reports` of
+/// `config`'s repositories pin, for the sources that `config` names. `gh`
+/// starts the program, and is called only when one of those is pinned.
 pub(super) fn asked(
     reports: &Path,
-    repositories: &[Repository],
+    config: &Config,
     fetched_at: &str,
     gh: impl FnOnce() -> Option<Program>,
-) -> StandardsRecord {
-    let pins = pins_of(reports, repositories);
-    let gh = if pins.is_empty() { None } else { gh() };
-    StandardsRecord {
-        schema: SCHEMA.to_owned(),
-        fetched_at: fetched_at.to_owned(),
-        sources: pins
-            .values()
-            .map(|(source, pins)| match &gh {
-                Some(gh) => source_of(gh, source, pins)
-                    .unwrap_or_else(|failed| unknown(source, pins, &failed)),
-                None => unknown(source, pins, &Failed::new(NO_GH, "gh does not start")),
-            })
-            .collect(),
+) -> Asked {
+    let pins = pins_of(reports, &config.repositories);
+    let unnamed: Vec<String> = pins
+        .values()
+        .filter(|(source, _)| !config.names_source(source))
+        .map(|(source, _)| source.to_string())
+        .collect();
+    let gh = if unnamed.len() == pins.len() {
+        None
+    } else {
+        gh()
+    };
+    let sources = pins
+        .values()
+        .map(|(source, pins)| {
+            gh.as_ref()
+                .filter(|_| config.names_source(source))
+                .and_then(|gh| source_of(gh, source, pins).ok())
+                .unwrap_or_else(|| unknown(source, pins))
+        })
+        .collect();
+    Asked {
+        record: StandardsRecord {
+            schema: SCHEMA.to_owned(),
+            fetched_at: fetched_at.to_owned(),
+            sources,
+        },
+        unnamed,
     }
 }
 
@@ -246,7 +264,6 @@ fn source_of(
                     behind: version
                         .as_deref()
                         .and_then(|version| releases_after(version, &releases)),
-                    code: None,
                 })
                 .collect(),
         ),
@@ -267,24 +284,21 @@ fn source_of(
     Ok(StandardSource {
         source: source.to_string(),
         newest: Some(newest),
-        code: None,
         pins,
     })
 }
 
-/// Returns `source` with its newest version unknown because of `failed`.
-fn unknown(source: &RepositoryName, pins: &BTreeSet<Pin>, failed: &Failed) -> StandardSource {
+/// Returns `source` with its newest version unknown.
+fn unknown(source: &RepositoryName, pins: &BTreeSet<Pin>) -> StandardSource {
     StandardSource {
         source: source.to_string(),
         newest: None,
-        code: Some(failed.code.as_str().to_owned()),
         pins: pins
             .iter()
             .map(|(version, commit)| PinRead {
                 version: version.clone(),
                 commit: commit.to_string(),
                 behind: None,
-                code: None,
             })
             .collect(),
     }
@@ -338,14 +352,10 @@ fn by_commits(
         });
     }
     pins.iter()
-        .map(|(version, commit)| {
-            let behind = counted.get(commit).copied().flatten();
-            PinRead {
-                version: version.clone(),
-                commit: commit.to_string(),
-                behind,
-                code: behind.is_none().then(|| COMPARE_FAILED.as_str().to_owned()),
-            }
+        .map(|(version, commit)| PinRead {
+            version: version.clone(),
+            commit: commit.to_string(),
+            behind: counted.get(commit).copied().flatten(),
         })
         .collect()
 }

@@ -2,18 +2,18 @@
 //! report, joined with what the last fetch learned of the newest versions.
 //!
 //! A pin is looked up in the record by its source, its version and its
-//! commit. When the record is missing or cannot be read, or holds no answer
-//! for a pin that GitHub could be asked about, the pin's `behind` is null and
-//! the document has one warning for all of them. A pin that names no source
-//! or no commit has a null `behind` and no warning, because no fetch can
-//! answer it, and so has a pin whose version is no release of its source.
+//! commit. When the record is missing or cannot be read, or does not say how a
+//! pin with a source and a commit compares with the newest version, the pin's
+//! `behind` is null and the document has one warning for all of them, which is
+//! the same whatever the reason. A pin that names no source or no commit has a
+//! null `behind` and no warning, because no fetch can compare it, and so has a
+//! pin whose version is no release of its source.
 
 use std::collections::BTreeSet;
 
-use super::super::super::fetch::standards::{PinRead, StandardSource};
+use super::super::super::fetch::standards::{NewestBy, StandardSource, StandardsRecord};
 use super::super::super::report::{PinnedStandard, Report};
 use super::super::{BuildWarning, NEWEST_UNKNOWN, StandardPin, StandardVersion};
-use super::StandardsRead;
 
 /// The pinned standards as the document holds them.
 pub(super) struct Standards {
@@ -22,8 +22,8 @@ pub(super) struct Standards {
     pub(super) pins: Vec<Option<Vec<StandardPin>>>,
     /// Each pinned standard with its newest version.
     pub(super) versions: Vec<StandardVersion>,
-    /// The one warning, when a newest version is unknown that a fetch could
-    /// give.
+    /// The one warning, when it is not known how a pin with a source and a
+    /// commit compares with the newest version.
     pub(super) warning: Option<BuildWarning>,
 }
 
@@ -33,7 +33,7 @@ impl Standards {
     pub(super) fn of(
         names: &[String],
         reports: &[Option<&Report>],
-        record: &StandardsRead,
+        record: Option<&StandardsRecord>,
     ) -> Self {
         let mut unanswered = BTreeSet::new();
         let mut asking = Vec::new();
@@ -50,9 +50,7 @@ impl Standards {
                     .map(|pinned| {
                         versions.insert((pinned.standard.clone(), pinned.source.clone()));
                         let answer = answer_of(record, pinned);
-                        if let (None | Some(PinRead { code: Some(_), .. }), Some((source, _))) =
-                            (answer, pinned.askable())
-                        {
+                        if let (None, Some((source, _))) = (answer, pinned.askable()) {
                             unanswered.insert(source.to_string());
                             waits = true;
                         }
@@ -61,7 +59,7 @@ impl Standards {
                             source: pinned.source.clone(),
                             version: pinned.version.clone(),
                             commit: pinned.commit.clone(),
-                            behind: answer.and_then(|pin| pin.behind),
+                            behind: answer.flatten(),
                         }
                     })
                     .collect()
@@ -83,45 +81,38 @@ impl Standards {
                     source,
                 })
                 .collect(),
-            warning: (!unanswered.is_empty()).then(|| warning(&unanswered, asking, record)),
+            warning: (!unanswered.is_empty()).then(|| warning(&unanswered, asking)),
         }
     }
 }
 
 /// Returns what `record` holds of `source`, which GitHub reads in any case of
 /// ASCII letters.
-fn source_in<'a>(record: &'a StandardsRead, source: &str) -> Option<&'a StandardSource> {
-    match record {
-        StandardsRead::Read(record) => record
-            .sources
-            .iter()
-            .find(|read| read.source.eq_ignore_ascii_case(source)),
-        StandardsRead::Missing | StandardsRead::Invalid(_) => None,
-    }
+fn source_in<'a>(record: Option<&'a StandardsRecord>, source: &str) -> Option<&'a StandardSource> {
+    record?
+        .sources
+        .iter()
+        .find(|read| read.source.eq_ignore_ascii_case(source))
 }
 
-/// Returns what `record` holds of `pinned`, or `None` when it holds nothing
-/// of the pin or no newest version of its source.
-fn answer_of<'a>(record: &'a StandardsRead, pinned: &PinnedStandard) -> Option<&'a PinRead> {
+/// Returns how far `record` says `pinned` is behind, where the inner `None`
+/// means that its version is no release of its source, or `None` when the
+/// record does not compare the pin with a newest version. A source without
+/// releases compares commits, so a pin of it with no count was not compared.
+fn answer_of(record: Option<&StandardsRecord>, pinned: &PinnedStandard) -> Option<Option<u64>> {
     let read = source_in(record, pinned.source.as_deref()?)?;
-    read.newest.as_ref()?;
-    read.pins.iter().find(|pin| {
+    let newest = read.newest.as_ref()?;
+    let pin = read.pins.iter().find(|pin| {
         pin.version == pinned.version && Some(pin.commit.as_str()) == pinned.commit.as_deref()
-    })
+    })?;
+    (pin.behind.is_some() || newest.by == NewestBy::Release).then_some(pin.behind)
 }
 
-/// Returns the warning that `record` does not say how the pins of `sources`
-/// in the reports of `repositories` compare with the newest versions.
-fn warning(
-    sources: &BTreeSet<String>,
-    repositories: Vec<String>,
-    record: &StandardsRead,
-) -> BuildWarning {
-    let why = match record {
-        StandardsRead::Missing => "the reports directory holds no standards.fetch.json".to_owned(),
-        StandardsRead::Invalid(message) => format!("{message}, in standards.fetch.json"),
-        StandardsRead::Read(_) => "the last fetch got no answer from GitHub for them".to_owned(),
-    };
+/// Returns the warning that it is not known how the pins of `sources` in the
+/// reports of `repositories` compare with the newest versions. It gives no
+/// reason, so a document says the same of a source that the config does not
+/// name and of one that GitHub refuses.
+fn warning(sources: &BTreeSet<String>, repositories: Vec<String>) -> BuildWarning {
     let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
     BuildWarning {
         code: NEWEST_UNKNOWN.to_owned(),
@@ -129,7 +120,7 @@ fn warning(
         field: None,
         reports: repositories,
         message: format!(
-            "compliance-site cannot tell whether the pinned versions of {} are the newest, because {why}; run compliance-site fetch again",
+            "compliance-site does not know whether the pinned versions of {} are the newest",
             sources.join(", ")
         ),
     }

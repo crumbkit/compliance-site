@@ -1,7 +1,7 @@
 //! The pinned standards through the binary: `compliance-site fetch` asks a
-//! fake `gh` on `PATH` for the newest version of each standard that the
-//! reports pin and writes `standards.fetch.json`, and `compliance-site build`
-//! puts them in the document with no `gh` at all.
+//! fake `gh` on `PATH` for the newest version of each pinned standard whose
+//! source the config names and writes `standards.fetch.json`, and
+//! `compliance-site build` puts them in the document with no `gh` at all.
 //!
 //! Each test says what gh answers, and the fake gh refuses any other
 //! question, so no test reaches the network. The fake gh is a shell script,
@@ -72,10 +72,43 @@ struct Place {
 
 impl Place {
     /// A place with a repository `acme/<name>` for each of `pins`, whose
-    /// report has the list `standards` it gives, or none for `None`.
+    /// report has the list `standards` it gives, or none for `None`. Its v3
+    /// config lists every source that a test asks gh about.
     fn new(pins: &[(&str, Option<Value>)]) -> Self {
+        Self::configured(
+            3,
+            "acme/controls",
+            &[
+                "acme/crumbs",
+                "acme/rust-standards",
+                "acme/gone",
+                "acme/lost",
+            ],
+            pins,
+        )
+    }
+
+    /// The same place with a config of `version` whose `[imposed] from` is
+    /// `from` and whose `[standards] sources` is `sources`, left out when that
+    /// is empty.
+    fn configured(
+        version: u8,
+        from: &str,
+        sources: &[&str],
+        pins: &[(&str, Option<Value>)],
+    ) -> Self {
         let root = tempfile::tempdir().unwrap();
-        let mut config = "schema = \"compliance-site/config/v1\"\ntitle = \"Compliance\"\n\n[imposed]\nname = \"acme\"\nfrom = \"acme/standards\"\n".to_owned();
+        let mut config = format!(
+            "schema = \"compliance-site/config/v{version}\"\ntitle = \"Compliance\"\n\n[imposed]\nname = \"acme\"\nfrom = \"{from}\"\n"
+        );
+        if !sources.is_empty() {
+            write!(config, "\n[standards]\nsources = {sources:?}\n").unwrap();
+        }
+        let kind = if version == 1 {
+            ""
+        } else {
+            "kind = \"library\"\n"
+        };
         let report: Value = serde_json::from_slice(
             &std::fs::read(here("tests/fixtures/trew/report.json")).unwrap(),
         )
@@ -83,7 +116,7 @@ impl Place {
         for (name, standards) in pins {
             write!(
                 config,
-                "\n[[repositories]]\nname = \"acme/{name}\"\nsource = {{ kind = \"path\", path = \"{name}.json\" }}\n"
+                "\n[[repositories]]\nname = \"acme/{name}\"\n{kind}source = {{ kind = \"path\", path = \"{name}.json\" }}\n"
             )
             .unwrap();
             let mut report = report.clone();
@@ -143,6 +176,12 @@ impl Place {
 
     /// Fetches, checks that the fetch succeeds, and returns the record.
     fn fetch(&self, with_gh: bool) -> Value {
+        self.fetched(with_gh).0
+    }
+
+    /// Fetches, checks that the fetch succeeds, and returns the record and
+    /// what the fetch printed on standard error.
+    fn fetched(&self, with_gh: bool) -> (Value, String) {
         let output = self.run(
             &[
                 "fetch",
@@ -155,7 +194,10 @@ impl Place {
         );
         assert!(output.status.success(), "{output:?}");
         let text = std::fs::read_to_string(self.record()).unwrap();
-        serde_json::from_str(&text).unwrap()
+        (
+            serde_json::from_str(&text).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
     }
 
     /// Builds with no gh, checks that the build succeeds, and returns the
@@ -248,10 +290,9 @@ fn a_standard_with_releases_is_judged_by_them_and_asked_about_once() {
         json!([{
             "source": "acme/crumbs",
             "newest": {"by": "release", "name": "1.2.0"},
-            "code": null,
             "pins": [
-                {"version": "1.0.0", "commit": "1234567", "behind": 2, "code": null},
-                {"version": "1.2.0", "commit": "89abcde", "behind": 0, "code": null},
+                {"version": "1.0.0", "commit": "1234567", "behind": 2},
+                {"version": "1.2.0", "commit": "89abcde", "behind": 0},
             ],
         }])
     );
@@ -304,11 +345,10 @@ fn a_standard_without_releases_counts_the_commits_to_profiles_that_are_no_merge(
         json!([{
             "source": source,
             "newest": {"by": "commit", "name": HEAD},
-            "code": null,
             "pins": [
-                {"version": "0.1.0", "commit": "1234567", "behind": 3, "code": null},
-                {"version": "draft", "commit": "1234567", "behind": 3, "code": null},
-                {"version": "draft", "commit": "fffffff", "behind": 0, "code": null},
+                {"version": "0.1.0", "commit": "1234567", "behind": 3},
+                {"version": "draft", "commit": "1234567", "behind": 3},
+                {"version": "draft", "commit": "fffffff", "behind": 0},
             ],
         }])
     );
@@ -359,10 +399,6 @@ fn a_comparison_that_fails_or_lacks_a_page_never_says_how_far_a_pin_is_behind() 
     let record = place.fetch(true);
     for pin in record["sources"][0]["pins"].as_array().unwrap() {
         assert_eq!(pin["behind"], Value::Null, "{pin}");
-        assert_eq!(
-            pin["code"], "compliance-site::compliance::compare_failed",
-            "{pin}"
-        );
     }
 
     let document = place.build();
@@ -400,10 +436,6 @@ fn a_source_that_answers_404_leaves_its_newest_unknown_with_one_warning() {
     assert_eq!(sources[0]["newest"]["name"], "1.0.0");
     for source in &sources[1..] {
         assert_eq!(source["newest"], Value::Null, "{source}");
-        assert_eq!(
-            source["code"], "compliance-site::compliance::gh_failed",
-            "{source}"
-        );
     }
 
     let document = place.build();
@@ -433,21 +465,16 @@ fn an_answer_that_is_no_list_of_releases_leaves_the_newest_unknown() {
     place.answer(&releases("acme/crumbs"), 0, "<html>\n");
     let record = place.fetch(true);
     assert_eq!(record["sources"][0]["newest"], Value::Null);
-    assert_ne!(record["sources"][0]["code"], Value::Null);
 }
 
 #[test]
-fn a_fetch_of_files_alone_succeeds_without_gh_and_names_why_the_newest_is_unknown() {
+fn a_fetch_of_files_alone_succeeds_without_gh_and_leaves_the_newest_unknown() {
     let place = Place::new(&[(
         "app",
         Some(json!([pin("crumbs", "acme/crumbs", "1.0.0", "1234567")])),
     )]);
     let record = place.fetch(false);
     assert_eq!(record["sources"][0]["newest"], Value::Null);
-    assert_eq!(
-        record["sources"][0]["code"],
-        "compliance-site::compliance::no_gh"
-    );
 }
 
 #[test]
@@ -499,4 +526,145 @@ fn a_missing_record_leaves_the_newest_unknown_and_the_next_fetch_replaces_an_old
     let record = place.fetch(true);
     assert_eq!(record["sources"][0]["newest"]["name"], "1.0.0");
     assert_eq!(place.build().get("warnings"), None);
+}
+
+/// The one repository `acme/app`, which pins `acme/crumbs` 1.0.0.
+fn one_pin() -> [(&'static str, Option<Value>); 1] {
+    [(
+        "app",
+        Some(json!([pin("crumbs", "acme/crumbs", "1.0.0", "1234567")])),
+    )]
+}
+
+#[test]
+fn a_source_the_config_does_not_name_causes_no_gh_call_and_is_named_once() {
+    // `acme/app` is one of `[[repositories]]`, which names no source.
+    let own = pin("app", "acme/app", "1.0.0", "1234567");
+    let place = Place::configured(
+        3,
+        "acme/controls",
+        &["acme/other"],
+        &[
+            (
+                "app",
+                Some(json!([
+                    pin("crumbs", "acme/crumbs", "1.0.0", "1234567"),
+                    own
+                ])),
+            ),
+            (
+                "api",
+                Some(json!([pin("crumbs", "Acme/Crumbs", "1.0.0", "1234567")])),
+            ),
+        ],
+    );
+    let (record, printed) = place.fetched(true);
+    assert!(
+        !place.root.path().join("gh.log").exists(),
+        "gh is not started"
+    );
+    let pins = json!([{"version": "1.0.0", "commit": "1234567", "behind": null}]);
+    assert_eq!(
+        record["sources"],
+        json!([
+            {"source": "acme/app", "newest": null, "pins": pins},
+            {"source": "acme/crumbs", "newest": null, "pins": pins},
+        ])
+    );
+    assert_eq!(
+        printed,
+        "note: the fetch asked GitHub nothing about these sources of pinned standards, because the config does not name them: acme/app, acme/crumbs. A compliance-site/config/v3 file names a source in [standards] sources.\n"
+    );
+
+    let document = place.build();
+    assert_eq!(behind(&document, 0), vec![(json!("1.0.0"), Value::Null); 2]);
+    for standard in document["standards"].as_array().unwrap() {
+        assert_eq!(standard["newest"], Value::Null, "{standard}");
+    }
+}
+
+#[test]
+fn a_named_source_is_asked_beside_one_that_is_not() {
+    let mut place = Place::configured(
+        3,
+        "acme/controls",
+        &["ACME/crumbs"],
+        &[(
+            "app",
+            Some(json!([
+                pin("crumbs", "acme/Crumbs", "1.0.0", "1234567"),
+                pin("else", "acme/else", "1.0.0", "1234567"),
+            ])),
+        )],
+    );
+    place.answer(&releases("acme/Crumbs"), 0, &release("v1.0.0", 2, false));
+    let (record, printed) = place.fetched(true);
+    assert_eq!(place.questions(), [releases("acme/Crumbs")]);
+    assert_eq!(record["sources"][0]["newest"]["name"], "1.0.0");
+    assert_eq!(record["sources"][1]["newest"], Value::Null);
+    assert!(printed.contains("name them: acme/else. "), "{printed}");
+}
+
+#[test]
+fn the_imposed_sets_repository_is_asked_under_each_config_version() {
+    for version in [1, 2, 3] {
+        let mut place = Place::configured(version, "Acme/crumbs", &[], &one_pin());
+        place.answer(&releases("acme/crumbs"), 0, &release("v1.0.0", 2, false));
+        let (record, printed) = place.fetched(true);
+        assert_eq!(
+            place.questions(),
+            [releases("acme/crumbs")],
+            "config v{version}"
+        );
+        assert_eq!(record["sources"][0]["newest"]["name"], "1.0.0");
+        assert_eq!(printed, "", "config v{version}");
+    }
+}
+
+#[test]
+fn the_document_is_the_same_for_a_404_a_refusal_no_gh_and_a_source_not_named() {
+    let answered = |code: &str| {
+        let mut place = Place::new(&one_pin());
+        place.answer(&releases("acme/crumbs"), 1, code);
+        let record = place.fetch(true);
+        assert_eq!(place.questions(), [releases("acme/crumbs")]);
+        (record["sources"].clone(), place.build())
+    };
+    let unnamed = Place::configured(3, "acme/controls", &[], &one_pin());
+    let without_gh = Place::new(&one_pin());
+    let expected = (unnamed.fetch(true)["sources"].clone(), unnamed.build());
+    assert_eq!(answered(NOT_FOUND), expected);
+    assert_eq!(answered("gh: Forbidden (HTTP 403)\n"), expected);
+    assert_eq!(
+        (
+            without_gh.fetch(false)["sources"].clone(),
+            without_gh.build()
+        ),
+        expected
+    );
+    // A build with no record says the same as one that learned nothing.
+    std::fs::remove_file(unnamed.record()).unwrap();
+    assert_eq!(unnamed.build(), expected.1);
+}
+
+#[test]
+fn the_note_leaves_the_printed_rows_as_they_are_with_json() {
+    let place = Place::configured(3, "acme/controls", &[], &one_pin());
+    let output = place.run(
+        &[
+            "fetch",
+            "--config",
+            "compliance.toml",
+            "--reports",
+            "reports",
+            "--json",
+        ],
+        true,
+    );
+    let printed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let keys: Vec<&String> = printed.as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["data", "schema"]);
+    assert_eq!(printed["schema"], "compliance-site/fetched/v1");
+    let note = String::from_utf8(output.stderr).unwrap();
+    assert!(note.starts_with("note: "), "{note}");
 }

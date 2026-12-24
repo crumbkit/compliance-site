@@ -76,7 +76,7 @@
 - After the reports, it writes `<DIR>/standards.fetch.json`, a
   `compliance-site/standards/v1` record of the pinned standards' newest
   versions, over the one of an earlier fetch. "Pinned standards" below says
-  what it asks GitHub.
+  which sources it asks GitHub about, and what it asks.
 - A source may set `every_hours`, how often its controls job runs. The
   pages use it in sentences such as "Its controls job runs daily".
 - The build reads each record beside its report:
@@ -254,8 +254,27 @@
 - Each repository's column holds that list in `standards`, with every
   entry. It is null when the report has no list, as from trew 0.8.0 or
   earlier and from Board, and empty when the repository adopts no standard.
+- A report names the sources of its own pins, and `fetch` asks GitHub only
+  about a source that the config names too, in either letter case:
+  - `[imposed] from`, in a config of any version; or
+  - an entry of `[standards] sources`, which a `compliance-site/config/v3`
+    file may hold. Each entry is an `owner/repo`. An entry of another form,
+    or one that repeats an earlier entry, fails with
+    `compliance-site::compliance::config_invalid` at its line.
+
+```toml
+[standards]
+sources = ["acme/rust-standards", "acme/typescript-standards"]
+```
+
+- An entry of `[[repositories]]` does not name its repository as the source of
+  a standard.
+- `fetch` sends no request about a source that the config does not name. It
+  names those sources in one `note:` line on standard error, with `--json`
+  too, so an operator can add them to `[standards] sources`. The printed rows
+  and the exit code stay the same.
 - `fetch` reads the pins of every report in its directory, and asks GitHub
-  through `gh` once for each source:
+  through `gh` once for each source that the config names:
   - A source with releases is judged by them. The newest version is the
     full release that was published last, and a pin is behind by the number
     of full releases published after the release that its `version` names,
@@ -269,21 +288,26 @@
     merges. The version's name plays no part, so `draft` and `0.1.0` at one
     commit are the same pin.
   - A pin with no source or no commit asks GitHub nothing.
-- When GitHub refuses, answers 404 or does not answer, the record says so
-  with `gh_failed` or `compare_failed` in the `code` of the source or the
-  pin, and the fetch still succeeds. A fetch whose sources are all paths
-  starts `gh` only when a report pins a standard that GitHub can be asked
-  about, and records `no_gh` when it does not start. A record that cannot be
-  written fails the fetch with `compliance-site::compliance::write_failed`
+- The record keeps every pin. When the newest version of a source, or how far
+  a pin is behind it, is not known, the record holds null there and gives no
+  reason. It is the same for a source that the config does not name, for one
+  that GitHub refuses or answers 404 about, and when `gh` does not start, and
+  the fetch still succeeds.
+- A fetch whose repositories' sources are all paths starts `gh` only when a
+  report pins a standard whose source the config names. A record that cannot
+  be written fails the fetch with `compliance-site::compliance::write_failed`
   after the reports are written.
 - `build` reads the record and asks GitHub nothing. The document lists each
   pinned standard in `standards` with its `newest` version, which says
   whether it is a `release` or a `commit`, and each pin has `behind`, which
   is 0 for the newest version. Both are null when they are not known.
-- When the record is missing or is not one the build reads, or GitHub did
-  not answer for a source or a pin, the build succeeds and the document has
-  one `compliance-site::compliance::newest_unknown` entry in `warnings`,
-  which names the sources and the repositories that pin them.
+- When it is not known how a pin with a source and a commit compares with the
+  newest version, the build succeeds and the document has one
+  `compliance-site::compliance::newest_unknown` entry in `warnings`, which
+  names the sources and the repositories that pin them. Its wording is the
+  same whatever the reason, also when the record is missing or is not one the
+  build reads. A pin whose `version` names no release of its source gives no
+  warning.
 - An old pin changes no state and no count. The page does not show the
   pinned standards yet.
 
@@ -375,8 +399,9 @@
 - A `compliance-site/config/v3` file holds every key of config v2 and may
   add rows to `[matrix]`. A `[[matrix.row]]` has a `title` and `rules`, each
   with the rule's full `path` and one `sentence` that says what it asks for.
-  A row can hold rules of several standards and groups. Config v1 and v2
-  files still read as before.
+  A row can hold rules of several standards and groups. It may also list
+  `[standards] sources`, which "Pinned standards" above describes. Config v1
+  and v2 files still read as before.
 - A line of `[[rollup.concern]]` may name a row's title as its `row`, in
   place of `groups`, `adoption` or `not_measured`, and then counts the rules
   of that row.

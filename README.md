@@ -13,13 +13,13 @@ as a workflow artifact.
 - `compliance-site fetch --config <FILE> --reports <DIR>` downloads each
   repository's newest rules report, from a GitHub Actions artifact through
   `gh` or from a path, and asks GitHub for the newest version of each
-  standard that the reports pin.
+  pinned standard whose source the config names.
 - `compliance-site build --config <FILE> --reports <DIR> --out <SITE>`
   writes `<SITE>/compliance.json` and `<SITE>/compliance.html`.
 
 `--config` takes a `compliance-site/config/v3` TOML file, which can name
-rows of the matrix and gives the page its roll-ups, a
-`compliance-site/config/v2` one with the roll-ups alone, a
+rows of the matrix, lists the sources of pinned standards and gives the page
+its roll-ups, a `compliance-site/config/v2` one with the roll-ups alone, a
 `compliance-site/config/v1` one, or `board:<path>` for a record in a board.
 Run `compliance-site commands list` for every command and option, and
 `compliance-site schemas list` for every document it prints and reads. [docs/compliance.md](docs/compliance.md)

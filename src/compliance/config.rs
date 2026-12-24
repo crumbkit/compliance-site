@@ -3,7 +3,8 @@
 //! be before it reads stale. `compliance-site/config/v2` adds each
 //! repository's kind, the roll-ups of the page's summary and the repositories
 //! the page leaves out, and `compliance-site/config/v3` adds the matrix rows
-//! that the config names itself ([`rows`]). A v2 file still reads, and so does a
+//! that the config names itself ([`rows`]) and the sources of pinned standards
+//! ([`sources`]). A v2 file still reads, and so does a
 //! `compliance-site/config/v1` file, whose page has no summary.
 //!
 //! [`Config::parse`] reads the text into the typed config, or returns a
@@ -27,9 +28,11 @@ mod lenient;
 pub(super) mod rollup;
 pub(super) mod rows;
 pub(super) mod source;
+mod sources;
 
 use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpFileV3, RollUpPlan};
 use self::rows::{NamedRow, RowFile};
+use self::sources::StandardsFile;
 
 /// The id of a config with no roll-ups.
 pub(crate) const SCHEMA_V1: &str = "compliance-site/config/v1";
@@ -241,10 +244,14 @@ pub(crate) struct ConfigFileV3 {
     #[serde(default)]
     #[schemars(with = "Vec<LeftOutFile>")]
     left_out: Vec<Spanned<LeftOutFile>>,
+    /// The repositories that `compliance-site fetch` asks GitHub about for the
+    /// newest version of a pinned standard, besides `[imposed] from`.
+    #[serde(default)]
+    standards: Option<StandardsFile>,
 }
 
 impl From<ConfigFileV2> for ConfigFileV3 {
-    /// The same config with no row of its own.
+    /// The same config with no row and no source of its own.
     fn from(file: ConfigFileV2) -> Self {
         Self {
             _schema: file._schema,
@@ -262,6 +269,7 @@ impl From<ConfigFileV2> for ConfigFileV3 {
             }),
             rollup: file.rollup.into(),
             left_out: file.left_out,
+            standards: None,
         }
     }
 }
@@ -521,6 +529,8 @@ pub(crate) struct Config {
     /// The summary's roll-ups and the left-out repositories; `None` for a v1
     /// config, whose page has no summary.
     pub(crate) rollups: Option<RollUpPlan>,
+    /// The repositories in `[standards] sources`, in the config's order.
+    pub(crate) standard_sources: Vec<RepositoryName>,
 }
 
 /// The imposed rule set that drift is measured against.
@@ -725,8 +735,8 @@ impl Config {
     /// name is not `owner/repo`, a repository is named twice, one repository's report is another's fetch record, as for
     /// `owner/app` and `owner/app.fetch`, `[imposed] trial` is not under
     /// `[imposed] root`, or a v2 or v3 config gives a repository no kind or
-    /// breaks a rule of [`rollup::plan`], of [`rollup::private_of`] or of
-    /// [`rows::read`].
+    /// breaks a rule of [`rollup::plan`], of [`rollup::private_of`], of
+    /// [`rows::read`] or of [`sources::read`].
     #[cfg(test)]
     pub(crate) fn parse(text: &str) -> Result<Self, ConfigProblem> {
         Self::parse_from(text, Origin::File)
@@ -891,6 +901,7 @@ impl Config {
             repositories,
             matrix,
             rollups,
+            standard_sources: sources::read(text, file.standards)?,
         })
     }
 }

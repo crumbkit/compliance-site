@@ -5,9 +5,7 @@
 use serde_json::{Value, json};
 
 use super::super::config::Config;
-use super::super::document::{
-    self, BuildWarning, Inputs, NEWEST_UNKNOWN, RULE_UNKNOWN, Read, StandardsRead,
-};
+use super::super::document::{self, BuildWarning, Inputs, NEWEST_UNKNOWN, RULE_UNKNOWN, Read};
 use super::super::rollup::{LineMeasure, LineState};
 use super::rollup::{CONFIG, PINS, RUST, clean, report};
 use super::{at_days, at_hours, missing, read};
@@ -40,14 +38,12 @@ fn pin(standard: &str, source: Value, version: Value, commit: Value) -> Value {
 /// `sources`.
 fn with_sources(sources: Value) -> Inputs {
     Inputs {
-        standards: StandardsRead::Read(
-            serde_json::from_value(json!({
-                "schema": "compliance-site/standards/v1",
-                "fetched_at": "2026-12-24T10:00:00Z",
-                "sources": sources,
-            }))
-            .unwrap(),
-        ),
+        standards: serde_json::from_value(json!({
+            "schema": "compliance-site/standards/v1",
+            "fetched_at": "2026-12-24T10:00:00Z",
+            "sources": sources,
+        }))
+        .unwrap(),
         ..at_hours(1)
     }
 }
@@ -110,14 +106,12 @@ fn a_pin_shows_its_newest_version_and_how_far_it_is_behind() {
             {
                 "source": "acme/crumbs",
                 "newest": {"by": "release", "name": "0.6.19"},
-                "code": null,
-                "pins": [{"version": "0.6.12", "commit": "1234567", "behind": 7, "code": null}],
+                "pins": [{"version": "0.6.12", "commit": "1234567", "behind": 7}],
             },
             {
                 "source": "acme/rust-standards",
                 "newest": {"by": "commit", "name": "f".repeat(40)},
-                "code": null,
-                "pins": [{"version": "draft", "commit": "89abcde", "behind": 0, "code": null}],
+                "pins": [{"version": "draft", "commit": "89abcde", "behind": 0}],
             },
         ])),
     ));
@@ -213,29 +207,9 @@ fn a_missing_record_leaves_every_newest_unknown_with_one_warning() {
     assert_eq!(warning.code, NEWEST_UNKNOWN);
     assert_eq!((&warning.rule, &warning.field), (&None, &None));
     assert_eq!(warning.reports, ["owner/app", "owner/api"]);
-    assert!(
-        warning.message.contains(
-            "acme/a, acme/b are the newest, because the reports directory holds no standards.fetch.json"
-        ),
-        "{}",
-        warning.message
-    );
-}
-
-#[test]
-fn an_unreadable_record_leaves_every_newest_unknown_and_says_why() {
-    let inputs = Inputs {
-        standards: StandardsRead::Invalid("the standards record is no JSON".to_owned()),
-        ..at_hours(1)
-    };
-    let document = built(two_pinned(), &inputs);
-    let warning = only_warning(&document);
-    assert!(
-        warning
-            .message
-            .contains("because the standards record is no JSON, in standards.fetch.json"),
-        "{}",
-        warning.message
+    assert_eq!(
+        warning.message,
+        "compliance-site does not know whether the pinned versions of acme/a, acme/b are the newest"
     );
 }
 
@@ -247,17 +221,15 @@ fn a_source_github_did_not_answer_and_a_comparison_that_failed_share_one_warning
             {
                 "source": "acme/a",
                 "newest": {"by": "commit", "name": "f".repeat(40)},
-                "code": null,
                 "pins": [
-                    {"version": "0.1.0", "commit": "89abcde", "behind": null, "code": "compliance-site::compliance::compare_failed"},
-                    {"version": "0.2.0", "commit": "1234567", "behind": 3, "code": null},
+                    {"version": "0.1.0", "commit": "89abcde", "behind": null},
+                    {"version": "0.2.0", "commit": "1234567", "behind": 3},
                 ],
             },
             {
                 "source": "acme/b",
                 "newest": null,
-                "code": "compliance-site::compliance::gh_failed",
-                "pins": [{"version": "0.1.0", "commit": "89abcde", "behind": null, "code": null}],
+                "pins": [{"version": "0.1.0", "commit": "89abcde", "behind": null}],
             },
         ])),
     );
@@ -293,8 +265,7 @@ fn a_pin_whose_version_is_no_release_has_an_unknown_count_and_no_warning() {
         &with_sources(json!([{
             "source": "acme/a",
             "newest": {"by": "release", "name": "1.0.0"},
-            "code": null,
-            "pins": [{"version": "draft", "commit": "89abcde", "behind": null, "code": null}],
+            "pins": [{"version": "draft", "commit": "89abcde", "behind": null}],
         }])),
     );
     assert_eq!(document.warnings, []);
@@ -318,8 +289,7 @@ fn an_old_pin_changes_no_state_and_no_count() {
         &with_sources(json!([{
             "source": "acme/a",
             "newest": {"by": "release", "name": "9.0.0"},
-            "code": null,
-            "pins": [{"version": "0.1.0", "commit": "89abcde", "behind": 90, "code": null}],
+            "pins": [{"version": "0.1.0", "commit": "89abcde", "behind": 90}],
         }])),
     );
     let plain = built(

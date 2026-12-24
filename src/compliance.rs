@@ -54,7 +54,7 @@ pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::standards::{
     NewestBy, NewestVersion, PinRead, StandardSource, StandardsRecord,
 };
-pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
+pub use self::fetch::{FetchRequest, FetchRow, FetchState, Fetched, fetch};
 pub use self::groups::{Group, GroupCell, GroupState};
 pub use self::joined::{JoinedBy, JoinedCell, JoinedRow, NamedMatrixRow, NamedMatrixRule};
 pub use self::report::{
@@ -119,7 +119,7 @@ pub(crate) const COMPLIANCE_CONFIG_V3: FileFormat = FileFormat::new(
         "compliance-site",
         "config",
         3,
-        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the matrix rows the config names itself, the summary's roll-ups and the repositories the page leaves out.",
+        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the matrix rows the config names itself, the sources of pinned standards that a fetch asks GitHub about, the summary's roll-ups and the repositories the page leaves out.",
     ),
 );
 
@@ -463,7 +463,8 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
         config: loaded.record,
-        standards: document::StandardsRead::from(fetch::standards::read(&request.reports)),
+        // A record that cannot be read says as little as a missing one.
+        standards: fetch::standards::read(&request.reports).ok().flatten(),
     };
     Ok(document::build(&config, &reads, &inputs))
 }
