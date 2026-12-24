@@ -21,6 +21,7 @@ pub mod spawn;
 mod tests;
 
 use std::ffi::OsString;
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -214,7 +215,8 @@ fn build(
 }
 
 /// Runs `compliance-site fetch` with the gh found on the `PATH` of `vars`,
-/// and prints a line per repository.
+/// and prints a line per repository. A note on standard error names each
+/// source of a pinned standard that the config does not.
 fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]) -> ExitCode {
     let environment = match Environment::from_vars(vars.iter().cloned()) {
         Ok(environment) => environment,
@@ -234,7 +236,27 @@ fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]
         fetched_at: clock::now(),
     };
     let result = compliance::fetch(&request);
-    crumbkit::finish(run, compliance::fetch::COMPLIANCE_FETCH, result)
+    let note = result.as_ref().ok().and_then(compliance::Fetched::note);
+    let exit = crumbkit::finish(
+        run,
+        compliance::fetch::COMPLIANCE_FETCH,
+        result.map(|fetched| fetched.rows),
+    );
+    if let Some(note) = note {
+        print_note(&note);
+    }
+    exit
+}
+
+/// Prints `note` as one line on standard error, for text output and `--json`
+/// alike. A note that cannot be written changes no exit code.
+fn print_note(note: &str) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CLI-1: crumbkit prints a note only beside a listing, a batch or prose, whose documents hold fields that compliance-site/fetched/v1 does not"
+    )]
+    let mut standard_error = std::io::stderr();
+    let _ = writeln!(standard_error, "{note}");
 }
 
 /// Returns the Board that reads a config record: the one that

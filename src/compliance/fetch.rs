@@ -33,12 +33,21 @@
 //! report. A repository that fails keeps its old files, and the others are
 //! still written.
 //!
+//! After the last report, the fetch asks GitHub about the pinned standards
+//! whose source the config names and writes `<reports>/standards.fetch.json`
+//! ([`standards`]). When no source of a report is a `github-artifact`, gh
+//! starts only then, and only when a report pins such a standard. GitHub not
+//! answering fails no row and leaves the exit code as the rows give it.
+//!
 //! Before the first row, the fetch puts back each report that a killed
 //! fetch left parked in a configured owner's directory where no report is
 //! in place, then removes the `.fetch-*` temporary files and directories,
 //! which the lock shows belong to no live fetch.
 
+mod fetched;
+mod gh;
 pub(crate) mod record;
+pub(crate) mod standards;
 
 use std::collections::BTreeMap;
 use std::io::Read as _;
@@ -49,6 +58,8 @@ use crumbkit::{Code, Document, Problem, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub use self::fetched::Fetched;
+use self::gh::started_gh;
 use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use super::config::{Repository, RepositoryName, Source};
 use super::{BoardAccess, ComplianceError, ConfigSource};
@@ -236,7 +247,8 @@ impl Failed {
 
 /// Fetches each repository's report that `request`'s config names, and
 /// returns one row per repository, failed ones first and the rest in the
-/// config's order.
+/// config's order, with the sources of pinned standards that the config does
+/// not name.
 ///
 /// # Errors
 ///
@@ -247,8 +259,11 @@ impl Failed {
 /// source is a GitHub artifact and gh does not start,
 /// [`ComplianceError::FetchLockUnwritable`] when the lock cannot be opened
 /// and [`ComplianceError::FetchBusy`] when another fetch holds it, before
-/// anything is written. A repository that fails is a row and no error.
-pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
+/// anything is written. Returns [`ComplianceError::StandardsUnwritable`] when
+/// the standards record cannot be written, after the reports are. A
+/// repository that fails is a row and no error, and a standard whose newest
+/// version GitHub does not give is neither.
+pub fn fetch(request: &FetchRequest) -> Result<Fetched, ComplianceError> {
     let loaded = super::read_config(&request.config, &request.board)?;
     let config = loaded.config;
     let base = loaded.base;
@@ -305,7 +320,13 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     // A stable sort keeps the config's order within the failed rows and
     // within the others.
     rows.sort_by_key(|row| !row.failed());
-    Ok(rows)
+    let unnamed_sources = standards::learned(&request.reports, &config, &fetched_at, || {
+        gh.or_else(|| started_gh(request.gh.as_ref()).ok())
+    })?;
+    Ok(Fetched {
+        rows,
+        unnamed_sources,
+    })
 }
 
 /// Takes the exclusive lock on `<reports>/.fetch.lock`, creating the
@@ -386,31 +407,6 @@ fn restore_parked(owner_dir: &Path, parked: &Path) -> Result<(), Failed> {
         files::rename(&entry.path(), &report).map_err(|error| write_failed(&report, &error))?;
     }
     Ok(())
-}
-
-/// Returns `program` once `gh --version` shows that it starts.
-///
-/// # Errors
-///
-/// Returns [`ComplianceError::NoGh`] when there is no program, it cannot
-/// start, or it exits with a code other than 0.
-fn started_gh(program: Option<&Program>) -> Result<Program, ComplianceError> {
-    let no_gh = |message: String| ComplianceError::NoGh { message };
-    let program = program
-        .map(|program| crate::spawn::gh(program.clone()))
-        .ok_or_else(|| no_gh("PATH holds a relative directory, so gh cannot be found the same way from every directory".to_owned()))?;
-    match run_gh(&program, &GhQuery::Version) {
-        Ok(finished) if finished.exit() == Exit::Code(0) => Ok(program),
-        Ok(finished) => Err(no_gh(format!(
-            "gh --version ended with {:?}: {}",
-            finished.exit(),
-            last_line(finished.stderr())
-        ))),
-        Err(error) => Err(no_gh(format!(
-            "{error}: {}",
-            std::error::Error::source(&error).map_or_else(String::new, ToString::to_string)
-        ))),
-    }
 }
 
 /// Fetches one repository's report into `reports`, from a path under `base`

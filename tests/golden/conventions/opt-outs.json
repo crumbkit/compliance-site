@@ -62,7 +62,7 @@
     {
       "declaration": "document-name",
       "applies_to": "compliance-site build",
-      "declares": "The command prints compliance-site/compliance/v3, where its path gives the name build."
+      "declares": "The command prints compliance-site/compliance/v4, where its path gives the name build."
     },
     {
       "declaration": "example-precondition",

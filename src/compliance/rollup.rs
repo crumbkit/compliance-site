@@ -14,6 +14,9 @@
 //! older than its newest one held a rule of the language, because without a
 //! report nothing says which languages it uses.
 //!
+//! A concern that counts a `[[matrix.row]]` reads the row's rules as the row
+//! does, so a rule with no check bound makes a repository stale on it.
+//!
 //! The adoption line judges the report itself: a current report that does
 //! not differ from the imposed set is compliant, an old one and one that
 //! read another commit of the set are stale, and one with any other
@@ -31,7 +34,7 @@ pub use super::config::rollup::{Kind, LeftOut};
 use super::config::rollup::{Measure, PlanLine, RollUpPlan};
 use super::config::{ConfigProblem, ProblemKind, Repository};
 use super::document::{ReportState, RepositoryColumn, Row, Section};
-use super::joined;
+use super::joined::{self, NamedMatrixRow};
 use super::report::{Report, RuleSource};
 use super::state::CellState;
 
@@ -60,6 +63,10 @@ pub struct RollUpLine {
     /// The paths of the groups whose rules and suites the line counts; empty
     /// unless `measure` is `groups`.
     pub groups: Vec<String>,
+    /// The title of the row in `named_rows` whose rules the line counts;
+    /// absent unless `measure` is `row`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<String>,
     /// Why nothing measures the line, from the config; null unless `measure`
     /// is `nothing`.
     pub reason: Option<String>,
@@ -77,6 +84,8 @@ pub enum LineMeasure {
     /// Each repository's report: whether it is current and does not differ
     /// from the imposed set.
     Adoption,
+    /// The rules of the line's `row`.
+    Row,
     /// Nothing, for the line's `reason`.
     Nothing,
 }
@@ -251,13 +260,14 @@ impl Place<'_> {
 /// Returns the roll-ups `plan` asks for over `rows`. `configured`, `columns`
 /// and `superseded` describe the repositories in the same order as each
 /// row's cells; `superseded` says which hold a report older than their
-/// newest run.
+/// newest run. `named` are the rows that a concern may count.
 pub(crate) fn roll_up(
     plan: &RollUpPlan,
     configured: &[Repository],
     columns: &[RepositoryColumn],
     superseded: &[bool],
     rows: &[Row],
+    named: &[NamedMatrixRow],
 ) -> RollUps {
     let places: Vec<Place<'_>> = configured
         .iter()
@@ -289,7 +299,7 @@ pub(crate) fn roll_up(
     let line = |line: &PlanLine, unread: &dyn Fn(&Place<'_>) -> Option<LineState>| {
         let groups: Vec<String> = match &line.measure {
             Measure::Groups(groups) => groups.iter().map(|group| group.id.clone()).collect(),
-            Measure::Adoption | Measure::Nothing(_) => Vec::new(),
+            Measure::Adoption | Measure::Row(_) | Measure::Nothing(_) => Vec::new(),
         };
         let (measure, reason, cells) = match &line.measure {
             Measure::Groups(_) => {
@@ -308,6 +318,18 @@ pub(crate) fn roll_up(
                 None,
                 cells(&|place| place.adoption(&trial)),
             ),
+            Measure::Row(title) => {
+                let rules = named
+                    .iter()
+                    .find(|row| row.title == *title)
+                    .map_or(&[][..], |row| row.rules.as_slice());
+                let cells = cells(&|place| {
+                    unread(place).unwrap_or_else(|| {
+                        LineState::of_cells(joined::in_column(rules, place.index))
+                    })
+                });
+                (LineMeasure::Row, None, cells)
+            }
             Measure::Nothing(reason) => (LineMeasure::Nothing, Some(reason.clone()), Vec::new()),
         };
         RollUpLine {
@@ -315,6 +337,10 @@ pub(crate) fn roll_up(
             detail: line.detail.clone(),
             measure,
             groups,
+            row: match &line.measure {
+                Measure::Row(title) => Some(title.clone()),
+                Measure::Groups(_) | Measure::Adoption | Measure::Nothing(_) => None,
+            },
             reason,
             cells,
         }

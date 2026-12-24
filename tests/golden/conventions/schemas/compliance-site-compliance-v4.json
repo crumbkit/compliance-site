@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "compliance-site/compliance/v3",
-  "description": "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the summary's roll-ups by language, kind and configuration, and where each repository differs from the imposed rule set.",
+  "title": "compliance-site/compliance/v4",
+  "description": "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the rows the config names, the summary's roll-ups by language, kind and configuration, the standards each repository pins with their newest versions, and where each repository differs from the imposed rule set.",
   "type": "object",
   "properties": {
     "data": {
@@ -622,7 +622,7 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "compliance-site/compliance/v3"
+      "const": "compliance-site/compliance/v4"
     }
   },
   "required": [
@@ -738,31 +738,37 @@
       ]
     },
     "BuildWarning": {
-      "description": "Two reports that give one rule different values of one field.",
+      "description": "Something that the build could not settle from what it read.",
       "type": "object",
       "properties": {
         "code": {
-          "description": "`compliance-site::compliance::reports_disagree`.",
+          "description": "`compliance-site::compliance::reports_disagree` when two reports give\none rule different values of one field,\n`compliance-site::compliance::rule_unknown` when no report holds a rule\nof a named row, or `compliance-site::compliance::newest_unknown` when\nthe newest version of a pinned standard, or how far a pin is behind it,\nis not known.",
           "type": "string"
         },
         "field": {
-          "description": "The field the reports disagree on: `targets`, `judged_by` or\n`owed_by`.",
-          "type": "string"
+          "description": "The field the reports disagree on: `targets`, `judged_by` or\n`owed_by`; null for any other warning.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "message": {
           "description": "What happened, for people.",
           "type": "string"
         },
         "reports": {
-          "description": "The repositories whose reports disagree: first the one that decides,\nfirst by name, then the other.",
+          "description": "The repositories whose reports disagree: first the one that decides,\nfirst by name, then the other. For `newest_unknown`, those that pin\nsuch a standard, in the config's order; empty for `rule_unknown`.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "rule": {
-          "description": "The rule's path.",
-          "type": "string"
+          "description": "The rule's path; null for `newest_unknown`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -1002,6 +1008,13 @@
           "format": "uint64",
           "minimum": 0
         },
+        "named_rows": {
+          "description": "Each row that the config names in `[[matrix.row]]`, in its order;\nabsent when it names none. No count holds them, and the rules that a\nreport binds keep their own rows in `rows`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NamedMatrixRow"
+          }
+        },
         "next_build_at": {
           "description": "When the next build runs, from the config's `[build] every_hours`;\nnull when the config names no interval.",
           "type": [
@@ -1055,6 +1068,13 @@
           "format": "uint32",
           "minimum": 0
         },
+        "standards": {
+          "description": "Each standard that a repository pins, by name and then source, with\nits newest version.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StandardVersion"
+          }
+        },
         "title": {
           "description": "The pages' title, from the config.",
           "type": "string"
@@ -1071,7 +1091,7 @@
           ]
         },
         "warnings": {
-          "description": "Each place where two reports disagree about a rule, in the order the\nbuild met them; absent when there is none. A warning leaves the exit\ncode at 0.",
+          "description": "Each place where two reports disagree about a rule, in the order the\nbuild met them, then each rule of a named row that no report holds,\nthen at most one warning that the newest version of a standard is not\nknown; absent when there is none. A warning leaves the exit code at 0.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/BuildWarning"
@@ -1089,7 +1109,8 @@
         "reports",
         "repositories",
         "rows",
-        "groups"
+        "groups",
+        "standards"
       ]
     },
     "DeclaredBy": {
@@ -1680,6 +1701,11 @@
           "const": "adoption"
         },
         {
+          "description": "The rules of the line's `row`.",
+          "type": "string",
+          "const": "row"
+        },
+        {
           "description": "Nothing, for the line's `reason`.",
           "type": "string",
           "const": "nothing"
@@ -1732,6 +1758,94 @@
           "description": "A flag.",
           "type": "boolean"
         }
+      ]
+    },
+    "NamedMatrixRow": {
+      "description": "A row of the matrix that the config names in `[[matrix.row]]`, over rules\nit picks by path.",
+      "type": "object",
+      "properties": {
+        "rules": {
+          "description": "The rules the row stands for, in the config's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NamedMatrixRule"
+          }
+        },
+        "states": {
+          "description": "The row's state in each repository, in the order of the document's\n`repositories`: the worst state of its rules there, where\n`not_reported` counts as `stale` and `not_applicable` as `absent`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CellState"
+          }
+        },
+        "title": {
+          "description": "The row's title, from the config.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "rules",
+        "states"
+      ]
+    },
+    "NamedMatrixRule": {
+      "description": "One rule of a [`NamedMatrixRow`].",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The rule's path.",
+          "type": "string"
+        },
+        "sentence": {
+          "description": "What the rule asks for, as the config's one sentence.",
+          "type": "string"
+        },
+        "states": {
+          "description": "The rule's state in each repository, in the order of the document's\n`repositories`; `not_reported` when the repository adopts the rule and\nno check is bound to it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CellState"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "sentence",
+        "states"
+      ]
+    },
+    "NewestBy": {
+      "description": "What a standard's versions are told by.",
+      "oneOf": [
+        {
+          "description": "Its published releases.",
+          "type": "string",
+          "const": "release"
+        },
+        {
+          "description": "The commits on its branch main, because it has no full release.",
+          "type": "string",
+          "const": "commit"
+        }
+      ]
+    },
+    "NewestVersion": {
+      "description": "The newest version of a standard.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "Whether `name` is a release or a commit.",
+          "$ref": "#/$defs/NewestBy"
+        },
+        "name": {
+          "description": "The release's version, such as `0.6.19` for the tag `v0.6.19`, or the\nfull commit.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "name"
       ]
     },
     "Omitted": {
@@ -2201,6 +2315,16 @@
             }
           ]
         },
+        "standards": {
+          "description": "Each standard the repository pins, by name; a standard is there twice\nwhen two of its maps differ. Empty when the repository adopts none, and\nnull when the report does not say, as from trew 0.8 or earlier, or\nthere is no readable report. No state or count depends on them.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StandardPin"
+          }
+        },
         "uncommitted": {
           "description": "Whether a tracked file differed from the commit; null without a\nreadable report.",
           "type": [
@@ -2229,7 +2353,8 @@
         "drift",
         "refused",
         "counts",
-        "not_reported"
+        "not_reported",
+        "standards"
       ]
     },
     "ResultCounts": {
@@ -2404,6 +2529,13 @@
         },
         "reason": {
           "description": "Why nothing measures the line, from the config; null unless `measure`\nis `nothing`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "description": "The title of the row in `named_rows` whose rules the line counts;\nabsent unless `measure` is `row`.",
           "type": [
             "string",
             "null"
@@ -2924,6 +3056,86 @@
         "run_id",
         "run_number",
         "commit"
+      ]
+    },
+    "StandardPin": {
+      "description": "The version of a standard that a repository's adoption map names.",
+      "type": "object",
+      "properties": {
+        "behind": {
+          "description": "How many releases, or commits to `profiles/` for a standard without\nreleases, came after the pin; 0 for the newest version, and null when\nthat is not known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "commit": {
+          "description": "The commit the map or its index names, which may be short; null when\nneither names one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "The repository that publishes it; null when the report names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "standard": {
+          "description": "The standard, such as `rust-standards`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version the map names, such as `0.1.0` or `draft`; null when it\nnames none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "standard",
+        "source",
+        "version",
+        "commit",
+        "behind"
+      ]
+    },
+    "StandardVersion": {
+      "description": "One standard that a repository pins, and its newest version.",
+      "type": "object",
+      "properties": {
+        "newest": {
+          "description": "Its newest version; null when that is not known.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewestVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "description": "The repository that publishes it, as the pins name it; null when they\nname none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "standard": {
+          "description": "The standard, such as `rust-standards`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "standard",
+        "source",
+        "newest"
       ]
     },
     "StateCounts": {

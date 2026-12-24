@@ -6,7 +6,8 @@
 //!
 //! [`build`] reads the config, then the report of each repository at
 //! `<reports>/<owner>/<repo>.json` and the fetch record beside it, when
-//! there is one, and returns the `compliance-site/compliance/v3` document. A
+//! there is one, and the record of the pinned standards' newest versions, and
+//! returns the `compliance-site/compliance/v4` document. A
 //! missing or invalid report gives its column a code, and the other columns
 //! still render. With `--out`,
 //! [`write_out`] writes the document to `<out>/compliance.json` through a
@@ -24,6 +25,7 @@ mod config;
 mod document;
 mod drift;
 pub mod fetch;
+mod formats;
 mod groups;
 mod joined;
 mod report;
@@ -37,22 +39,27 @@ mod tests;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crumbkit::help::FileFormat;
-use crumbkit::{Code, Document, Failure, Program, Prose, Recovery, Then};
+use crumbkit::{Code, Failure, Program, Recovery, Then};
 
 pub(crate) use self::config::RepositoryName;
 pub use self::config::source::{BoardAccess, ConfigSource};
 use self::config::source::{problem_error, read_config};
 pub use self::document::{
-    BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NO_REPORT,
-    REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section, SiteFiles,
-    StateCounts,
+    BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NEWEST_UNKNOWN,
+    NO_REPORT, REPORTS_DISAGREE, RULE_UNKNOWN, ReportCounts, ReportState, RepositoryColumn, Row,
+    Section, SiteFiles, StandardPin, StandardVersion, StateCounts,
 };
 pub use self::drift::Drift;
 pub use self::fetch::record::{FetchRecord, FetchedRun};
-pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
+pub use self::fetch::standards::{
+    NewestBy, NewestVersion, PinRead, StandardSource, StandardsRecord,
+};
+pub use self::fetch::{FetchRequest, FetchRow, FetchState, Fetched, fetch};
+pub(crate) use self::formats::{
+    COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, COMPLIANCE_CONFIG_V3,
+};
 pub use self::groups::{Group, GroupCell, GroupState};
-pub use self::joined::{JoinedBy, JoinedCell, JoinedRow};
+pub use self::joined::{JoinedBy, JoinedCell, JoinedRow, NamedMatrixRow, NamedMatrixRule};
 pub use self::report::{
     BrokenLink, Differs, FailedCase, FileOver, Finding, Lack, LevelOver, MeasureValue, Omitted,
     OwedBy, Pin, Refused, ResultCounts, RuleFacts, RuleResult, RuleSource, SourceRun, SuiteRun,
@@ -99,36 +106,6 @@ pub const BOARD_CONFIG_PREFIX: &str = "board:";
 
 /// The name of the document that `--out` writes.
 pub const OUT_FILE: &str = "compliance.json";
-
-/// The document that `compliance-site build` prints.
-pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Document::new(
-    "compliance-site",
-    "compliance",
-    3,
-    "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the summary's roll-ups by language, kind and configuration, and where each repository differs from the imposed rule set.",
-);
-
-/// The config file with a summary, which `compliance-site build --config`
-/// reads.
-pub(crate) const COMPLIANCE_CONFIG_V2: FileFormat = FileFormat::new(
-    Document::<config::ConfigFileV2>::new(
-        "compliance-site",
-        "config",
-        2,
-        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the summary's roll-ups and the repositories the page leaves out.",
-    ),
-);
-
-/// The config file with no summary, which `compliance-site build --config`
-/// still reads.
-pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
-    Document::<config::ConfigFile>::new(
-        "compliance-site",
-        "config",
-        1,
-        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.",
-    ),
-);
 
 /// What `compliance-site build` is given.
 #[derive(Clone, Debug)]
@@ -301,6 +278,16 @@ pub enum ComplianceError {
         /// What failed.
         message: String,
     },
+    /// The fetch cannot write the standards record. The reports it fetched
+    /// are in place, and the record of an earlier fetch is as it was.
+    #[failure(
+        code = fetch::WRITE_FAILED,
+        recovery = Recovery::after("make the reports directory writable", Then::Retry),
+    )]
+    StandardsUnwritable {
+        /// What failed.
+        message: String,
+    },
 }
 
 /// The end of each error line whose failure wrote no file.
@@ -369,6 +356,10 @@ impl fmt::Display for ComplianceError {
                 "the fetch cannot open its lock {}: {message}{NOTHING_WRITTEN}",
                 lock.display()
             ),
+            Self::StandardsUnwritable { message } => write!(
+                f,
+                "the fetch cannot write the standards record: {message}; the reports are written, and an earlier record is unchanged"
+            ),
             Self::NoConfig { message, .. } => write!(f, "{message}{NOTHING_WRITTEN}"),
             Self::NoBoard { message } => {
                 write!(f, "Board does not start: {message}{NOTHING_WRITTEN}")
@@ -434,6 +425,8 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
         config: loaded.record,
+        // A record that cannot be read says as little as a missing one.
+        standards: fetch::standards::read(&request.reports).ok().flatten(),
     };
     Ok(document::build(&config, &reads, &inputs))
 }

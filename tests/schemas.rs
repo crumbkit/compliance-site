@@ -22,11 +22,13 @@ use serde_json::Value;
 
 /// The documents whose schemas have a golden copy, by their ids.
 const IDS: &[&str] = &[
-    "compliance-site/compliance/v3",
+    "compliance-site/compliance/v4",
     "compliance-site/config/v1",
     "compliance-site/config/v2",
+    "compliance-site/config/v3",
     "compliance-site/fetch/v1",
     "compliance-site/fetched/v1",
+    "compliance-site/standards/v1",
 ];
 
 /// Returns the JSON Schema that `compliance-site schemas show` prints for

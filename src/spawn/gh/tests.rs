@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use super::{ArtifactName, BranchName, GH_DOWNLOAD_LIMIT, GH_TIME_LIMIT, GhQuery, WorkflowName};
-use crate::commit::Commit;
+use crate::commit::{Commit, PinCommit};
 use crate::compliance::RepositoryName;
 
 /// The names every query of the tests uses.
@@ -11,6 +11,7 @@ struct Names {
     artifact: ArtifactName,
     branch: BranchName,
     commit: Commit,
+    pin: PinCommit,
 }
 
 impl Names {
@@ -21,6 +22,7 @@ impl Names {
             artifact: ArtifactName::new("rules-report").unwrap(),
             branch: BranchName::new("release/1.0").unwrap(),
             commit: Commit::new(&"a".repeat(40)).unwrap(),
+            pin: PinCommit::new("d721385").unwrap(),
         }
     }
 
@@ -97,12 +99,67 @@ impl Names {
                 ],
                 GH_TIME_LIMIT,
             ),
+            (
+                GhQuery::Releases {
+                    repository: &self.repository,
+                },
+                words(&[
+                    "api",
+                    "--paginate",
+                    "repos/owner/app/releases?per_page=100",
+                    "--jq",
+                    ".[] | select(.draft | not) | {tag_name, published_at, prerelease}",
+                ]),
+                GH_TIME_LIMIT,
+            ),
+            (
+                GhQuery::MainCommit {
+                    repository: &self.repository,
+                },
+                words(&["api", "repos/owner/app/commits/main", "--jq", ".sha"]),
+                GH_TIME_LIMIT,
+            ),
+            (
+                GhQuery::ProfileCommits {
+                    repository: &self.repository,
+                    head: &self.commit,
+                },
+                vec![
+                    "api".to_owned(),
+                    "--paginate".to_owned(),
+                    format!(
+                        "repos/owner/app/commits?sha={}&path=profiles&per_page=100",
+                        "a".repeat(40)
+                    ),
+                    "--jq".to_owned(),
+                    ".[] | select((.parents | length) < 2) | .sha".to_owned(),
+                ],
+                GH_TIME_LIMIT,
+            ),
+            (
+                GhQuery::CommitsAfter {
+                    repository: &self.repository,
+                    base: &self.pin,
+                    head: &self.commit,
+                },
+                vec![
+                    "api".to_owned(),
+                    "--paginate".to_owned(),
+                    format!(
+                        "repos/owner/app/compare/d721385...{}?per_page=100",
+                        "a".repeat(40)
+                    ),
+                    "--jq".to_owned(),
+                    "{status, total_commits, commits: [.commits[].sha]}".to_owned(),
+                ],
+                GH_TIME_LIMIT,
+            ),
         ]
     }
 }
 
 #[test]
-fn every_query_gives_gh_the_words_it_gave_before_the_names_were_typed() {
+fn every_query_gives_gh_its_own_words() {
     let names = Names::new();
     for (query, expected, _) in names.queries() {
         let words: Vec<String> = query

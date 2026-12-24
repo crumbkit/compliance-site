@@ -9,6 +9,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import { unreportedCount } from "./compliance.ts";
 import type { CellState, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import type { MatrixRow } from "./matrix.ts";
+import { countsRow } from "./named.ts";
 import { andList, declares, mono, type Phrase, phrase, reportWord, shortName } from "./words.ts";
 
 /** The document's roll-ups. */
@@ -604,9 +605,7 @@ function chosenLine(
   const line = lines.find((each) => each.name === choice.line);
   if (line === undefined || line.measure === "nothing") return null;
   const whole = line.measure === "adoption";
-  const counts = (row: Row) =>
-    (row.source === "imposed" || row.section === "suite") &&
-    row.groups.some((group) => line.groups.includes(group));
+  const counts = (row: Row) => countsRow(document, line, row);
   return {
     name: line.name,
     columns: inState(line.cells),

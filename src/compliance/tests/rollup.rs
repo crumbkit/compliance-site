@@ -13,7 +13,7 @@ use crate::compliance::{ComplianceDocument, Kind};
 
 /// A v2 config of four repositories, whose lines are a language, Rust, a
 /// language that nothing measures, the adoption concern and Pins.
-const CONFIG: &str = r#"schema = "compliance-site/config/v2"
+pub(super) const CONFIG: &str = r#"schema = "compliance-site/config/v2"
 title = "platform"
 
 [source]
@@ -66,14 +66,14 @@ reason = "It is archived."
 "#;
 
 /// The group of the Rust line.
-const RUST: &str = "/rules/groups/rust";
+pub(super) const RUST: &str = "/rules/groups/rust";
 
 /// The group of the Pins line.
-const PINS: &str = "/rules/groups/pins";
+pub(super) const PINS: &str = "/rules/groups/pins";
 
 /// owner/app's report as trew writes it, with only `rules`, each an imposed written rule by its
 /// id, its result and its group, with no suite and no drift.
-fn report(rules: &[(&str, &str, &str)]) -> Value {
+pub(super) fn report(rules: &[(&str, &str, &str)]) -> Value {
     let mut report = value(APP);
     let template = report["rules"]
         .as_array()
@@ -107,7 +107,7 @@ fn report(rules: &[(&str, &str, &str)]) -> Value {
 }
 
 /// A report whose one Rust rule and one pin are both met.
-fn clean() -> Value {
+pub(super) fn clean() -> Value {
     report(&[
         ("/rules/rust/a", "within", RUST),
         ("/rules/pins/a", "within", PINS),

@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+- `fetch` asks GitHub, through `gh`, for the newest version of each standard
+  that a trew 0.9.0 report pins and whose source the config names, as
+  `[imposed] from` or in the `[standards] sources` of a config v3, and how
+  far each pin is behind it: by releases for a standard that has them, and
+  otherwise by the commits to `profiles/` on `main`. It writes the answers to
+  `standards.fetch.json` in the reports directory, a
+  `compliance-site/standards/v1` record. When GitHub does not answer, the
+  fetch still succeeds. `fetch` sends no request about any other source, and
+  names each one in a note on standard error.
+- `build` writes `compliance-site/compliance/v4` in place of v3. Each
+  repository gains `standards`, its pins, which is null when its report does
+  not say, and the document gains `standards`, each pinned standard's newest
+  version. An old pin changes no state and no count. A `warnings` entry's
+  `rule` and `field` may now be null, and two codes are new:
+  `newest_unknown`, when the newest version of a pinned standard is not
+  known, and `rule_unknown`, when no report holds a rule that a row names.
+  `@crumbkit/compliance-headless` reads v4 and no longer reads v3.
+- `build` and `fetch` read `compliance-site/config/v3`. A v3 file may name
+  rows of the matrix in `[[matrix.row]]`, each a title and rules by path with
+  one sentence each, and a `[[rollup.concern]]` line may count such a row
+  with `row`. The document lists the rows in `named_rows`, where a rule that
+  a repository adopts and no check is bound to reads as not reported and
+  makes the row stale. Its `[standards] sources` lists the repositories of
+  standards that `fetch` may ask GitHub about. Config v1 and v2 files read as
+  before.
+- The page draws what it drew before. It does not show the pinned standards
+  or the named rows yet.
 - The page and `@crumbkit/compliance-headless` take zod's jitless setting
   and the page's browser storage from `@crumbkit/web` 0.1.0, a crumbkit
   package of the browser code its front ends share, and drop their own

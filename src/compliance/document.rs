@@ -1,4 +1,4 @@
-//! The `compliance-site/compliance/v3` document: one column per repository, one
+//! The `compliance-site/compliance/v4` document: one column per repository, one
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
@@ -38,9 +38,10 @@
 //! reports give a rule different ones the row holds none, and the pages name
 //! it by its standard and id.
 //!
-//! A v2 config adds `rollups` ([`super::rollup`]), `left_out`,
+//! A v2 or v3 config adds `rollups` ([`super::rollup`]), `left_out`,
 //! `left_out_private`, and each column's `kind` and `source`. A document
-//! built from a v1 config holds none of them.
+//! built from a v1 config holds none of them. A v3 config also adds
+//! `named_rows`, the rows it names in `[[matrix.row]]`.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -52,7 +53,7 @@ use serde::Serialize;
 use super::drift::Drift;
 use super::fetch::record::FetchedRun;
 use super::groups::Group;
-use super::joined::JoinedRow;
+use super::joined::{JoinedRow, NamedMatrixRow};
 use super::report::{
     DeclaredBy, OwedBy, Refused, RuleFacts, RuleResult, RuleSource, SourceRun, SuiteRun, Target,
 };
@@ -60,18 +61,18 @@ use super::rollup::{Kind, LeftOut, ReportSource, RollUps};
 use super::state::CellState;
 
 mod build;
+mod standards;
+mod warning;
 
 pub(crate) use build::{Inputs, Read, build};
+pub use standards::{StandardPin, StandardVersion};
+pub use warning::{BuildWarning, NEWEST_UNKNOWN, REPORTS_DISAGREE, RULE_UNKNOWN};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
 
 /// The code of a column whose report file is not a report the build reads.
 pub const INVALID_REPORT: &str = "compliance-site::compliance::invalid_report";
-
-/// The code of a warning that two reports give one rule different
-/// `targets`, `judged_by` or `owed_by`.
-pub const REPORTS_DISAGREE: &str = "compliance-site::compliance::reports_disagree";
 
 /// The seconds in a day.
 const DAY_S: u64 = 24 * 60 * 60;
@@ -122,6 +123,14 @@ pub struct ComplianceDocument {
     /// members keep their own rows in `rows`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joined: Vec<JoinedRow>,
+    /// Each row that the config names in `[[matrix.row]]`, in its order;
+    /// absent when it names none. No count holds them, and the rules that a
+    /// report binds keep their own rows in `rows`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub named_rows: Vec<NamedMatrixRow>,
+    /// Each standard that a repository pins, by name and then source, with
+    /// its newest version.
+    pub standards: Vec<StandardVersion>,
     /// The summary's roll-ups by language, kind and configuration concern;
     /// absent for a v1 config, whose page has no summary.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -136,31 +145,15 @@ pub struct ComplianceDocument {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub left_out_private: Option<u64>,
     /// Each place where two reports disagree about a rule, in the order the
-    /// build met them; absent when there is none. A warning leaves the exit
-    /// code at 0.
+    /// build met them, then each rule of a named row that no report holds,
+    /// then at most one warning that the newest version of a standard is not
+    /// known; absent when there is none. A warning leaves the exit code at 0.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<BuildWarning>,
     /// The files that `--out` wrote, which only the printed document holds;
     /// absent without `--out` and in `compliance.json`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site: Option<SiteFiles>,
-}
-
-/// Two reports that give one rule different values of one field.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct BuildWarning {
-    /// `compliance-site::compliance::reports_disagree`.
-    pub code: String,
-    /// The rule's path.
-    pub rule: String,
-    /// The field the reports disagree on: `targets`, `judged_by` or
-    /// `owed_by`.
-    pub field: String,
-    /// The repositories whose reports disagree: first the one that decides,
-    /// first by name, then the other.
-    pub reports: Vec<String>,
-    /// What happened, for people.
-    pub message: String,
 }
 
 /// The files that `--out` wrote, as the printed document names them.
@@ -349,6 +342,11 @@ pub struct RepositoryColumn {
     /// measures, binds or declares it, by path. No count holds them. Empty
     /// for a `rules/report/v3` report.
     pub not_reported: Vec<String>,
+    /// Each standard the repository pins, by name; a standard is there twice
+    /// when two of its maps differ. Empty when the repository adopts none, and
+    /// null when the report does not say, as from trew 0.8 or earlier, or
+    /// there is no readable report. No state or count depends on them.
+    pub standards: Option<Vec<StandardPin>>,
     /// The newest finished run of the repository's workflow on its branch,
     /// from the fetch record; absent without one, or when the workflow has
     /// no run.

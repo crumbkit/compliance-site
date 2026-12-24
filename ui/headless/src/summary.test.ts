@@ -290,6 +290,31 @@ describe("the rows that a count of the summary stands for", () => {
     expect(kept?.text).toBe("the 1 CI and tests row where rules is stale, with that repository.");
   });
 
+  it("keeps the rules of the named row that a concern counts, and no other row of the matrix", () => {
+    const document = sample((data) => {
+      data.named_rows = [
+        {
+          title: "Clocks",
+          rules: [{ id: "/rules/rust/clock", sentence: "One clock.", states: [] }],
+          states: [],
+        },
+      ];
+      const line = data.rollups?.concerns.find((each) => each.name === "CI and tests");
+      if (line === undefined) throw new Error("the sample has no such concern");
+      line.measure = "row";
+      line.row = "Clocks";
+      line.groups = [];
+    });
+    const kept = keptBy({ by: "concern", line: "CI and tests", state: "stale" }, document);
+    expect(kept?.columns).toEqual([5]);
+    expect(kept?.rows).toEqual([]);
+    const cell = document.rollups?.concerns.find((each) => each.name === "CI and tests")?.cells[2];
+    if (cell === undefined) throw new Error("the concern has no cell for ferry");
+    cell.state = "stale";
+    const ferry = keptBy({ by: "concern", line: "CI and tests", state: "stale" }, document);
+    expect(ferry?.rows).toEqual(["/rules/rust/clock"]);
+  });
+
   it("keeps each row of a repository without a report on the line of its kind", () => {
     const kept = keptBy({ by: "kind", line: "library", state: "failing" });
     expect(kept?.columns).toEqual([4]);

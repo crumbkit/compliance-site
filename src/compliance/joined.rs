@@ -16,6 +16,12 @@
 //! are not `one_row` draws in both groups' rows; a written group's row
 //! holds no suite.
 //!
+//! A row of the config's `[[matrix.row]]` is a [`NamedMatrixRow`]: rules the
+//! config picks by path, from any group. It reads each rule's state from the
+//! reports and not from the rows, because a rule that no report binds draws no
+//! row, and in a named row such a rule is stale: no check is bound to it. The
+//! members keep their own rows, and no count holds a named row.
+//!
 //! [`check`] refuses a config whose `one_row` names a group that no report
 //! carries, or two groups that share a rule or a suite, before anything is
 //! built.
@@ -50,6 +56,33 @@ pub struct JoinedRow {
     /// The row's cell in each repository, in the order of the document's
     /// `repositories`.
     pub cells: Vec<JoinedCell>,
+}
+
+/// A row of the matrix that the config names in `[[matrix.row]]`, over rules
+/// it picks by path.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct NamedMatrixRow {
+    /// The row's title, from the config.
+    pub title: String,
+    /// The rules the row stands for, in the config's order.
+    pub rules: Vec<NamedMatrixRule>,
+    /// The row's state in each repository, in the order of the document's
+    /// `repositories`: the worst state of its rules there, where
+    /// `not_reported` counts as `stale` and `not_applicable` as `absent`.
+    pub states: Vec<CellState>,
+}
+
+/// One rule of a [`NamedMatrixRow`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct NamedMatrixRule {
+    /// The rule's path.
+    pub id: String,
+    /// What the rule asks for, as the config's one sentence.
+    pub sentence: String,
+    /// The rule's state in each repository, in the order of the document's
+    /// `repositories`; `not_reported` when the repository adopts the rule and
+    /// no check is bound to it.
+    pub states: Vec<CellState>,
 }
 
 /// How a joined row joined.
@@ -243,6 +276,57 @@ pub(crate) fn join(
         }
     }
     joined
+}
+
+/// Returns the rows that the config names. `state_of` gives the state of a
+/// rule, by its path, in each of the repositories' columns.
+pub(crate) fn named(
+    matrix: &Matrix,
+    state_of: impl Fn(&str) -> Vec<CellState>,
+) -> Vec<NamedMatrixRow> {
+    matrix
+        .rows
+        .iter()
+        .map(|row| {
+            let rules: Vec<NamedMatrixRule> = row
+                .rules
+                .iter()
+                .map(|rule| NamedMatrixRule {
+                    id: rule.path.clone(),
+                    sentence: rule.sentence.clone(),
+                    states: state_of(&rule.path),
+                })
+                .collect();
+            let columns = rules.first().map_or(0, |rule| rule.states.len());
+            let states = (0..columns)
+                .map(|column| state::worst(in_column(&rules, column).map(in_named_row)))
+                .collect();
+            NamedMatrixRow {
+                title: row.title.clone(),
+                rules,
+                states,
+            }
+        })
+        .collect()
+}
+
+/// Returns the state of each of `rules` in the repository at `column`.
+pub(crate) fn in_column(
+    rules: &[NamedMatrixRule],
+    column: usize,
+) -> impl Iterator<Item = CellState> {
+    rules
+        .iter()
+        .filter_map(move |rule| rule.states.get(column).copied())
+}
+
+/// Returns what a rule that reads `state` gives its named row.
+const fn in_named_row(state: CellState) -> CellState {
+    match state {
+        CellState::NotReported => CellState::Stale,
+        CellState::NotApplicable => CellState::Absent,
+        other => other,
+    }
 }
 
 /// Returns the joined row of `group` over `members`, sorted by path as

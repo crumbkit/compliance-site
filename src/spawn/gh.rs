@@ -1,7 +1,7 @@
 //! The operation that reads GitHub for `compliance-site fetch`: it
-//! runs `gh api` to list a workflow's runs and a run's artifacts and to
-//! compare two commits, and `gh run download` to fetch one artifact. It
-//! states the five items of PROC-2:
+//! runs `gh api` to list a workflow's runs and a run's artifacts, to compare
+//! two commits and to read a standard's releases and commits, and `gh run
+//! download` to fetch one artifact. It states the five items of PROC-2:
 //!
 //! - Program: `gh` found on the `PATH` that flightdeck inherited. The person
 //!   who installed gh is trusted to supply its bytes.
@@ -10,7 +10,9 @@
 //!   read: a [`RepositoryName`] and a [`WorkflowName`], [`ArtifactName`]
 //!   and [`BranchName`] from the config, a run's id as a `u64` from gh's
 //!   JSON, a [`Commit`] of 40 or 64 lowercase hex digits from the
-//!   downloaded report, and the temporary directory the fetch made. Each
+//!   downloaded report or from gh, the [`RepositoryName`] and the
+//!   [`PinCommit`] of 7 to 64 lowercase hex digits of a standard that a
+//!   report pins, and the temporary directory the fetch made. Each
 //!   value that a person wrote reaches gh inside one word that starts with a
 //!   flag or a path, such as `--name=<artifact>`, `branch=<branch>` after
 //!   `-f`, or `repos/<owner>/<repo>/…`, so none can be read as a flag.
@@ -41,7 +43,7 @@ use std::time::Duration;
 use crumbkit_process::{Capture, Outcome, OverLimit, RunOptions};
 
 use super::{Exit, Finished, Program, STDERR_LIMIT, STDOUT_LIMIT, SpawnError, Stdout};
-use crate::commit::Commit;
+use crate::commit::{Commit, PinCommit};
 use crate::compliance::RepositoryName;
 
 /// The time limit of each query of GitHub's API.
@@ -58,6 +60,17 @@ pub const GH_DOWNLOAD_LIMIT: Duration = Duration::from_secs(300);
 /// How many of a workflow's newest runs the fetch lists to find the newest
 /// one that holds the artifact.
 pub const RUNS_LISTED: u32 = 10;
+
+/// How gh prints each published release of a page: one JSON object a line,
+/// with no draft, which only a person who may write to the repository sees.
+const RELEASES_JQ: &str = ".[] | select(.draft | not) | {tag_name, published_at, prerelease}";
+
+/// How gh prints each commit of a page that is not a merge.
+const PROFILE_COMMITS_JQ: &str = ".[] | select((.parents | length) < 2) | .sha";
+
+/// How gh prints a page of a comparison: one JSON object, with the number of
+/// commits on all its pages.
+const COMMITS_AFTER_JQ: &str = "{status, total_commits, commits: [.commits[].sha]}";
 
 /// A workflow's file name, such as `ci.yml`: 1 to 255 letters, digits,
 /// dots, dashes and underscores that does not start with a dash.
@@ -175,6 +188,32 @@ pub(crate) enum GhQuery<'a> {
         /// The branch, such as `main`.
         branch: &'a BranchName,
     },
+    /// Every published release of `repository`, prereleases with them.
+    Releases {
+        /// The repository that publishes a standard.
+        repository: &'a RepositoryName,
+    },
+    /// The newest commit on `repository`'s branch main.
+    MainCommit {
+        /// The repository that publishes a standard.
+        repository: &'a RepositoryName,
+    },
+    /// Every commit up to `head` that touches `profiles/`, but no merge.
+    ProfileCommits {
+        /// The repository that publishes a standard.
+        repository: &'a RepositoryName,
+        /// The newest commit on main, from gh.
+        head: &'a Commit,
+    },
+    /// Every commit that `head` holds and `base` does not, merges with them.
+    CommitsAfter {
+        /// The repository that publishes a standard.
+        repository: &'a RepositoryName,
+        /// The pinned commit, from a report.
+        base: &'a PinCommit,
+        /// The newest commit on main, from gh.
+        head: &'a Commit,
+    },
 }
 
 impl GhQuery<'_> {
@@ -244,6 +283,28 @@ impl GhQuery<'_> {
                 "--jq".to_owned(),
                 ".ahead_by".to_owned(),
             ],
+            Self::Releases { repository } => every_page(
+                format!("repos/{repository}/releases?per_page=100"),
+                RELEASES_JQ,
+            ),
+            Self::MainCommit { repository } => vec![
+                "api".to_owned(),
+                format!("repos/{repository}/commits/main"),
+                "--jq".to_owned(),
+                ".sha".to_owned(),
+            ],
+            Self::ProfileCommits { repository, head } => every_page(
+                format!("repos/{repository}/commits?sha={head}&path=profiles&per_page=100"),
+                PROFILE_COMMITS_JQ,
+            ),
+            Self::CommitsAfter {
+                repository,
+                base,
+                head,
+            } => every_page(
+                format!("repos/{repository}/compare/{base}...{head}?per_page=100"),
+                COMMITS_AFTER_JQ,
+            ),
         };
         words.into_iter().map(OsString::from).collect()
     }
@@ -252,11 +313,28 @@ impl GhQuery<'_> {
     const fn limit(&self) -> Duration {
         match self {
             Self::Download { .. } => GH_DOWNLOAD_LIMIT,
-            Self::Version | Self::Runs { .. } | Self::Artifacts { .. } | Self::Compare { .. } => {
-                GH_TIME_LIMIT
-            }
+            Self::Version
+            | Self::Runs { .. }
+            | Self::Artifacts { .. }
+            | Self::Compare { .. }
+            | Self::Releases { .. }
+            | Self::MainCommit { .. }
+            | Self::ProfileCommits { .. }
+            | Self::CommitsAfter { .. } => GH_TIME_LIMIT,
         }
     }
+}
+
+/// Returns the words of a query of `path` that follows each page GitHub
+/// links and applies `jq` to each page on its own.
+fn every_page(path: String, jq: &str) -> Vec<String> {
+    vec![
+        "api".to_owned(),
+        "--paginate".to_owned(),
+        path,
+        "--jq".to_owned(),
+        jq.to_owned(),
+    ]
 }
 
 /// Returns `text` with every byte other than a letter, a digit, `-`, `.`,

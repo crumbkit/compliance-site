@@ -7,7 +7,7 @@
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::{ConfigProblem, ProblemKind, SCHEMA_V1, SCHEMA_V2, Version, line_of};
+use super::{ConfigProblem, ProblemKind, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, Version, line_of};
 
 #[cfg(test)]
 mod tests;
@@ -37,6 +37,7 @@ pub(super) fn version(text: &str) -> Result<Version, ConfigProblem> {
         .get("schema")
         .and_then(|schema| Some((schema, schema.get_ref().as_str()?)));
     let version = match schema {
+        Some((_, SCHEMA_V3)) => Version::V3,
         Some((_, SCHEMA_V2)) => Version::V2,
         Some((_, SCHEMA_V1)) | None => Version::V1,
         Some((schema, found)) => {
@@ -49,7 +50,7 @@ pub(super) fn version(text: &str) -> Result<Version, ConfigProblem> {
                 },
                 line: Some(line),
                 message: format!(
-                    "schema is {found}, and compliance-site reads {SCHEMA_V1} and {SCHEMA_V2}"
+                    "schema is {found}, and compliance-site reads {SCHEMA_V1}, {SCHEMA_V2} and {SCHEMA_V3}"
                 ),
             });
         }

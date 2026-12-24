@@ -102,6 +102,19 @@ pub struct FetchedRun {
 /// Returns [`Unread::Invalid`] when the file cannot be read, is larger than
 /// the build reads, or [`parse`] refuses it.
 pub(crate) fn read(path: &Path, expected: &RepositoryName) -> Result<Option<FetchRecord>, Unread> {
+    bytes_of(path, "the fetch record")?
+        .map(|bytes| parse(&bytes, expected))
+        .transpose()
+}
+
+/// Reads the bytes of the record at `path`, which a refusal calls `what`, or
+/// `None` when no file is there.
+///
+/// # Errors
+///
+/// Returns [`Unread::Invalid`] when the file cannot be read or is larger than
+/// the build reads.
+pub(super) fn bytes_of(path: &Path, what: &str) -> Result<Option<Vec<u8>>, Unread> {
     let invalid = |message: String| Unread::Invalid {
         field: None,
         message,
@@ -110,19 +123,19 @@ pub(crate) fn read(path: &Path, expected: &RepositoryName) -> Result<Option<Fetc
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => {
-            return Err(invalid(format!("the fetch record cannot be read: {error}")));
+            return Err(invalid(format!("{what} cannot be read: {error}")));
         }
     };
     let mut bytes = Vec::new();
     file.take(RECORD_LIMIT + 1)
         .read_to_end(&mut bytes)
-        .map_err(|error| invalid(format!("the fetch record cannot be read: {error}")))?;
+        .map_err(|error| invalid(format!("{what} cannot be read: {error}")))?;
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > RECORD_LIMIT {
         return Err(invalid(format!(
-            "the fetch record is larger than {RECORD_LIMIT} bytes"
+            "{what} is larger than {RECORD_LIMIT} bytes"
         )));
     }
-    parse(&bytes, expected).map(Some)
+    Ok(Some(bytes))
 }
 
 /// The part of a record that says which kind it is.
@@ -150,7 +163,7 @@ pub(crate) fn parse(bytes: &[u8], expected: &RepositoryName) -> Result<FetchReco
     {
         return Err(unknown_schema(&other));
     }
-    let record: FetchRecord = typed(bytes)?;
+    let record: FetchRecord = typed(bytes, "the fetch record")?;
     if !expected.matches(&record.repository) {
         return Err(Unread::Invalid {
             field: Some("repository".to_owned()),
@@ -198,14 +211,15 @@ fn unknown_schema(other: &str) -> Unread {
     }
 }
 
-/// Reads `bytes` as `T`, or says which field is wrong.
-fn typed<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, Unread> {
+/// Reads `bytes` as `T`, or says which field of the record, which the refusal
+/// calls `what`, is wrong.
+pub(super) fn typed<T: for<'de> Deserialize<'de>>(bytes: &[u8], what: &str) -> Result<T, Unread> {
     let mut deserializer = serde_json::Deserializer::from_slice(bytes);
     serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
         let path = error.path().to_string();
         Unread::Invalid {
             field: (path != ".").then_some(path),
-            message: format!("the fetch record is invalid: {}", error.into_inner()),
+            message: format!("{what} is invalid: {}", error.into_inner()),
         }
     })
 }
