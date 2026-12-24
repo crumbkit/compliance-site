@@ -9,10 +9,7 @@
     "directory": "ui/headless"
   },
   "type": "module",
-  "sideEffects": [
-    "./src/zod.ts",
-    "./dist/zod.js"
-  ],
+  "sideEffects": false,
   "files": [
     "dist"
   ],
@@ -109,6 +106,7 @@
   },
   "dependencies": {
     "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1",
+    "@crumbkit/web": "git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -175,6 +175,9 @@ importers:
       '@crumbkit/ui':
         specifier: git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1
         version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/f3aab22b3a8c31f7cb185d5486901d973ed07af6(@kubb/adapter-oas@5.37.0(@scalar/openapi-types@0.9.10))(@kubb/parser-ts@5.37.0(@kubb/ast@5.41.7)(@kubb/core@5.41.7))(@kubb/plugin-zod@5.13.11(zod@4.6.7))(kubb@5.37.0(@scalar/openapi-types@0.9.10)(rolldown@1.5.0)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(react@19.3.1)
+      '@crumbkit/web':
+        specifier: git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0
+        version: https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/eed85ced21eeb0711ad52158fa993c9111a4b783(zod@4.6.7)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -257,6 +260,9 @@ importers:
       '@crumbkit/ui':
         specifier: git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1
         version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/f3aab22b3a8c31f7cb185d5486901d973ed07af6(@kubb/adapter-oas@5.37.0(@scalar/openapi-types@0.9.10))(@kubb/parser-ts@5.37.0(@kubb/ast@5.41.7)(@kubb/core@5.41.7))(@kubb/plugin-zod@5.13.11(zod@4.6.7))(kubb@5.37.0(@scalar/openapi-types@0.9.10)(rolldown@1.5.0)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(react@19.3.1)
+      '@crumbkit/web':
+        specifier: git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0
+        version: https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/eed85ced21eeb0711ad52158fa993c9111a4b783(zod@4.6.7)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -436,6 +442,16 @@ packages:
       kubb:
         optional: true
       react:
+        optional: true
+
+  '@crumbkit/web@https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/eed85ced21eeb0711ad52158fa993c9111a4b783':
+    resolution: {gitHosted: true, integrity: sha512-vOQXcKoHG4AG7Y0fcK/fSXYuVp5j4sIESUP5oLpR7KXLWDTfTTlGSoFtXkcgcOPeQvwTKNBp+TnshYxMMOZznw==, tarball: https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/eed85ced21eeb0711ad52158fa993c9111a4b783}
+    version: 0.1.0
+    peerDependencies:
+      '@tanstack/react-query': '>=5.108.7 <6'
+      zod: '>=4.6.7 <5'
+    peerDependenciesMeta:
+      '@tanstack/react-query':
         optional: true
 
   '@emnapi/core@2.0.0-beta.3':
@@ -2083,6 +2099,10 @@ snapshots:
       '@kubb/plugin-zod': 5.13.11(zod@4.6.7)
       kubb: 5.37.0(@scalar/openapi-types@0.9.10)(rolldown@1.5.0)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       react: 19.3.1
+
+  '@crumbkit/web@https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/eed85ced21eeb0711ad52158fa993c9111a4b783(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
 
   '@emnapi/core@2.0.0-beta.3':
     dependencies:

@@ -13,9 +13,9 @@ rule = "BASE-7"
 owners = ["src/storage.ts"]
 checks = [
   "Biome noRestrictedGlobals",
-  "a biome-ignore comment on each storage call in src/storage.ts",
+  "the owners test of @crumbkit/web, whose storage module is the only one there that touches the browser's storage",
 ]
-note = "storage.ts is the storage owner: it keeps the Compliance page's view in localStorage under one key per imposed set, and nothing else touches storage. The page makes no request, so nothing calls fetch."
+note = "@crumbkit/web/storage holds every call to the browser's storage, and src/storage.ts is the only module of the page that uses it: it keeps the Compliance page's view in localStorage under one key per imposed set. No module of the page names localStorage or sessionStorage. The page makes no request, so nothing calls fetch."
 
 [[binding]]
 rule = "EMB-5"
@@ -48,7 +48,7 @@ realizations = ["../.github/workflows/ci.yml", "../.github/workflows/release.yml
 [[decision]]
 id = "budgets"
 requirement = "compliance.html, the one built file, stays under 123 kB with Brotli."
-reason = "The page is one self-contained file that a Flare share or a workflow artifact carries. On 23 December 2026 it was 122.74 kB, so the budget is effectively full: a change that adds to it needs the limit raised or something removed, and the pull request that does it says which."
+reason = "The page is one self-contained file that a Flare share or a workflow artifact carries. On 24 December 2026 it was 122.94 kB, so the budget is effectively full: a change that adds to it needs the limit raised or something removed, and the pull request that does it says which."
 realizations = ["package.json"]
 
 [[decision]]
@@ -56,6 +56,12 @@ id = "crumbkit-ui-git-tag"
 requirement = "headless/ and react/ depend on @crumbkit/ui by its git tag, `git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1`, and pnpm-lock.yaml records the tag's commit. ui/ depends on the same tag, whose kubb preset generates the zod schemas, and pins kubb and its plugins at the exact versions that @crumbkit/ui names as peers. A new version of @crumbkit/ui arrives only in a pull request that moves the tag in all three manifests, any kubb pins it changes and the lockfile. The packed tarballs name the exact version the tag's package.json holds instead, which npmjs must hold with the same dist/ (decision packages-emit)."
 reason = "@crumbkit/ui is crumbkit's own package. Its own change publishes it to npmjs, and until npmjs holds a version the workspace has no exact version for BASE-13 to pin and no release age for BASE-14's cooldown to read, and Dependabot does not offer its updates. The tag plus the lockfile's commit fixes the bytes installed as an exact version would. The workspace pins the tag and the packed tarballs pin the registry version, and pack.sh checks that the two hold the same dist/. The maintainer accepted this exception for crumbkit's own packages on 2026-11-25."
 realizations = ["package.json", "headless/package.json", "react/package.json", "pnpm-lock.yaml"]
+
+[[decision]]
+id = "crumbkit-web-git-tag"
+requirement = "ui/ and headless/ depend on @crumbkit/web by its git tag, `git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0`, and pnpm-lock.yaml records the tag's commit. Both import zod from `@crumbkit/web/zod`, which sets zod to run jitless before any schema is built (EMB-6), and the generated schemas import it from there too. ui/ keeps the Compliance view through `@crumbkit/web/storage`. A new version of @crumbkit/web arrives only in a pull request that moves the tag in both manifests and the lockfile. The packed core names the exact version the tag's package.json holds instead, which npmjs must hold with the same dist/ (decision packages-emit)."
+reason = "@crumbkit/web is crumbkit's own package of the browser code that its front ends share, and like @crumbkit/ui it is installed from a GitHub tag that carries its built dist/, so the install runs no build. The same exception as crumbkit-ui-git-tag applies: the tag plus the lockfile's commit fixes the bytes installed as an exact version would, and pack.sh checks that the registry version holds the same dist/."
+realizations = ["package.json", "headless/package.json", "pnpm-lock.yaml", "kubb.config.ts"]
 
 [[decision]]
 id = "headless-core"

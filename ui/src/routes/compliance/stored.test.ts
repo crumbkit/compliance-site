@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { clearView, forgetOldView } from "@/storage";
 import { sampleDocument } from "../../../tests/fixtures/compliance/sample.ts";
 import { KEPT, NOT_KEPT, useStoredView, viewAddress } from "./stored.ts";
 
@@ -38,8 +39,13 @@ function render(initial = "") {
   return { hook, moves };
 }
 
+// Each test is a new visit. The storage module keeps a view the browser
+// refused in memory until the page reloads, so the visit's end forgets it
+// there as well as in the browser's storage.
 afterEach(() => {
   vi.restoreAllMocks();
+  clearView("platform-standard");
+  forgetOldView("platform-standard");
   window.localStorage.clear();
 });
 

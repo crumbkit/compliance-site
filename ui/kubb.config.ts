@@ -9,6 +9,6 @@ export default defineConfig([
     schema: "../tests/golden/schemas/compliance-site-compliance-v3.json",
     root: "ComplianceEnvelope",
     output: "headless/src/api/generated/compliance",
-    importPath: "../../../zod.ts",
+    importPath: "@crumbkit/web/zod",
   }),
 ]);
