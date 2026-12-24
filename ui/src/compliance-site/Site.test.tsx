@@ -34,10 +34,15 @@ function sourceOf(json: unknown): ComplianceSource {
   return { read: async () => structuredClone(json) };
 }
 
-/** Draws the site at `hash` over `json`, the sample by default. */
+/**
+ * Draws the site at `hash` over `json`, the sample by default. The draw runs
+ * inside `act`, which waits for the document's read and runs the page's
+ * effects before it returns, so the page has stored its view before the test
+ * reads or changes the browser's storage.
+ */
 async function drawAt(hash: string, json: unknown = sampleJson) {
   window.location.hash = hash;
-  const view = render(<Site source={sourceOf(json)} />);
+  const view = await act(async () => render(<Site source={sourceOf(json)} />));
   await screen.findByRole("heading", { level: 1 });
   return view;
 }
@@ -754,6 +759,32 @@ describe("the tiles' counts while a tile narrows the matrix", () => {
     cleanup();
     await drawAt("#/");
     expect(Number(tileCount(/^Failing/))).toBeLessThan(before);
+  });
+});
+
+describe("drawing the site in a test", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  // The page reads its document in a promise, so a draw that only waits for
+  // the heading can hand the test a page whose effects have not run yet. A
+  // late effect then writes or clears the stored view after the test has
+  // changed it, and the next draw shows the wrong view.
+  it("has stored the page's view by the time its heading appears", async () => {
+    let storedWhenDrawn: string | null | undefined;
+    const watcher = new MutationObserver(() => {
+      if (storedWhenDrawn === undefined && document.querySelector("h1") !== null) {
+        storedWhenDrawn = window.localStorage.getItem("compliance-site.view.platform-standard");
+      }
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+    try {
+      await drawAt("#/?removed=web-portal");
+    } finally {
+      watcher.disconnect();
+    }
+    expect(storedWhenDrawn).toBe(JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] }));
   });
 });
 
