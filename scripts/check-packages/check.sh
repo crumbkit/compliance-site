@@ -6,7 +6,8 @@
 #
 # <dir> holds crumbkit-compliance-headless-<version>.tgz and
 # crumbkit-compliance-react-<version>.tgz. ui/ must be installed, because
-# the check packs @crumbkit/ui from the tag that ui/pnpm-lock.yaml pins.
+# the check packs @crumbkit/ui and @crumbkit/web from the tags that
+# ui/pnpm-lock.yaml pins.
 #
 # 1. Each tarball holds dist/ and no src/, carries <version> and its
 #    @crumbkit/compliance-* name, and names every dependency by an exact
@@ -14,10 +15,11 @@
 # 2. A project in a temporary directory, with pnpm's default settings,
 #    minimumReleaseAge: 10080 and exact react, react-dom and typescript pins,
 #    installs both with one `pnpm add`. registry.mjs serves the @crumbkit
-#    scope from the two tarballs and the tag's pack of @crumbkit/ui, and
-#    every other package comes from npmjs. No override is set, so a refused
-#    dependency fails the install.
-# 3. node_modules/.pnpm holds exactly one @crumbkit/ui.
+#    scope from the two tarballs and the tags' packs of @crumbkit/ui and
+#    @crumbkit/web, and every other package comes from npmjs. No override
+#    is set, so a refused dependency fails the install.
+# 3. node_modules/.pnpm holds exactly one @crumbkit/ui and one
+#    @crumbkit/web.
 # 4. consumer.ts type-checks with tsc --noEmit, and under Node it renders the
 #    sample compliance.json's headline and tile counts, which must match
 #    expected.html.
@@ -62,12 +64,16 @@ for package in headless react; do
     fail "$tarball's package.json is not one an adopter can install"
 done
 
-# 2. The registry, seeded with the two tarballs and the tag's @crumbkit/ui.
+# 2. The registry, seeded with the two tarballs and the tags' @crumbkit/ui
+# and @crumbkit/web.
 mkdir "$work/registry" "$work/consumer"
 cp "$dir/crumbkit-compliance-headless-$version.tgz" "$dir/crumbkit-compliance-react-$version.tgz" "$work/registry/"
 installed_ui=$ui/headless/node_modules/@crumbkit/ui
 [ -f "$installed_ui/package.json" ] || fail "ui/ is not installed; run pnpm install --frozen-lockfile in ui/"
 npm pack --silent --ignore-scripts --pack-destination "$work/registry" "$installed_ui" > /dev/null
+installed_web=$ui/headless/node_modules/@crumbkit/web
+[ -f "$installed_web/package.json" ] || fail "ui/ is not installed; run pnpm install --frozen-lockfile in ui/"
+npm pack --silent --ignore-scripts --pack-destination "$work/registry" "$installed_web" > /dev/null
 node "$here/registry.mjs" "$work/registry" "$work/port" &
 registry_pid=$!
 for _ in $(seq 50); do
@@ -100,9 +106,11 @@ EOF
 pnpm add "@crumbkit/compliance-headless@$version" "@crumbkit/compliance-react@$version" ||
   fail "pnpm could not install the tarballs with its default settings"
 
-# 3. One copy of @crumbkit/ui.
-copies=$(find node_modules/.pnpm -maxdepth 1 -name '@crumbkit+ui@*' | wc -l | tr -d ' ')
-[ "$copies" = 1 ] || fail "node_modules/.pnpm holds $copies copies of @crumbkit/ui, and an adopter needs one"
+# 3. One copy of @crumbkit/ui and one of @crumbkit/web.
+for name in ui web; do
+  copies=$(find node_modules/.pnpm -maxdepth 1 -name "@crumbkit+$name@*" | wc -l | tr -d ' ')
+  [ "$copies" = 1 ] || fail "node_modules/.pnpm holds $copies copies of @crumbkit/$name, and an adopter needs one"
+done
 
 # 4. The consumer type-checks and renders.
 cp "$here/consumer.ts" "$here/tsconfig.json" .

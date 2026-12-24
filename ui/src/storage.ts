@@ -1,25 +1,18 @@
 import { CATEGORIES } from "@crumbkit/compliance-headless/shown";
-import { z } from "@/api/zod";
+import { store } from "@crumbkit/web/storage";
+import { z } from "@crumbkit/web/zod";
 
-// The storage owner (BASE-7). The page keeps one kind of value in the
-// browser: the Compliance page's view, the repositories and categories its
-// reader took off it, in localStorage under one key per imposed set.
-// Nothing else reads or writes storage. A browser that refuses storage, as
-// some private windows and a Flare share's frame do, gives the whole page,
-// and a view lasts only for the visit. compliance-site 0.1.0 kept the view
-// under a flightdeck key, which the first read moves to the new key and
-// removes. A page opened at an address that names a view does not read, so
-// a reader who goes back to the whole page removes the old key as well.
-
-/** The Compliance page's view key for the imposed set `set`. */
-function viewKey(set: string): string {
-  return `compliance-site.view.${set}`;
-}
-
-/** The key compliance-site 0.1.0 kept the view of the imposed set `set` under. */
-function oldViewKey(set: string): string {
-  return `flightdeck.compliance.view.${set}`;
-}
+// The page's storage keys (BASE-7). @crumbkit/web/storage owns every read
+// and write of the browser's storage, and this module is the only one that
+// calls it. The page keeps one kind of value in the browser: the Compliance
+// page's view, the repositories and categories its reader took off it, in
+// localStorage under one key per imposed set. A browser that refuses
+// storage, as some private windows and a Flare share's frame do, gives the
+// whole page, and a view lasts only for the visit. compliance-site 0.1.0
+// kept the view under a flightdeck key, which the first read moves to the
+// new key and removes. A page opened at an address that names a view does
+// not read, so a reader who goes back to the whole page removes the old key
+// as well.
 
 /** What the Compliance page stores: the repositories and the categories its reader took off it. */
 const StoredView = z.object({
@@ -34,49 +27,39 @@ export type ComplianceView = Omit<z.infer<typeof StoredView>, "v">;
 /** The view of a page its reader has not changed. */
 const WHOLE: ComplianceView = { removed: [], hidden: [] };
 
-/** Returns the view `text` stores, or undefined when it fails its schema. */
-function parseView(text: string): ComplianceView | undefined {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  const parsed = StoredView.safeParse(value);
-  return parsed.success ? { removed: parsed.data.removed, hidden: parsed.data.hidden } : undefined;
+/** The Compliance page's view of the imposed set `set`. */
+function storedView(set: string) {
+  return store(`compliance-site.view.${set}`, StoredView, "local");
+}
+
+/** The view compliance-site 0.1.0 kept for the imposed set `set`. */
+function oldStoredView(set: string) {
+  return store(`flightdeck.compliance.view.${set}`, StoredView, "local");
 }
 
 /**
  * Moves the view that compliance-site 0.1.0 kept for the imposed set `set`
  * to the new key, once. A view the new key already holds wins, and an old
  * view that fails its schema is dropped; the old key is removed either way.
- * When the browser refuses the write to the new key, this throws and the old
- * key stays, so a later visit can move it.
+ * When the browser refuses the write to the new key, the old key stays, so a
+ * later visit can move it, and the page shows the whole matrix.
  */
 function moveOldView(set: string): void {
-  const oldKey = oldViewKey(set);
-  // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-  const text = localStorage.getItem(oldKey);
-  if (text === null) return;
-  // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-  if (localStorage.getItem(viewKey(set)) === null && parseView(text) !== undefined) {
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    localStorage.setItem(viewKey(set), text);
+  const old = oldStoredView(set);
+  const moved = old.read();
+  const current = storedView(set);
+  if (moved !== undefined && current.read() === undefined && !current.write(moved)) {
+    current.remove();
+    return;
   }
-  // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-  localStorage.removeItem(oldKey);
+  old.remove();
 }
 
 /** Returns the stored view of the imposed set `set`, or the whole page when none is stored, it fails its schema or storage is refused. */
 export function readView(set: string): ComplianceView {
-  try {
-    moveOldView(set);
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    const text = localStorage.getItem(viewKey(set));
-    return (text === null ? undefined : parseView(text)) ?? WHOLE;
-  } catch {
-    return WHOLE;
-  }
+  moveOldView(set);
+  const view = storedView(set).read();
+  return view === undefined ? WHOLE : { removed: view.removed, hidden: view.hidden };
 }
 
 /**
@@ -87,29 +70,17 @@ export function readView(set: string): ComplianceView {
  */
 export function writeView(set: string, view: ComplianceView, names: readonly string[]): boolean {
   const removed = view.removed.filter((name) => names.includes(name));
-  try {
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    localStorage.setItem(viewKey(set), JSON.stringify({ v: 1, removed, hidden: view.hidden }));
-    return true;
-  } catch {
-    return false;
-  }
+  return storedView(set).write({ v: 1, removed, hidden: view.hidden });
 }
 
-/** The key the storage owner writes and removes at once to learn whether the browser keeps a value. */
-const probeKey = "compliance-site.probe";
+/** The value the page writes and removes at once to learn whether the browser keeps a value. */
+const probe = store("compliance-site.probe", z.literal(1), "local");
 
 /** Returns whether the browser keeps a Compliance view, by writing and removing a probe value. */
 export function canKeepView(): boolean {
-  try {
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    localStorage.setItem(probeKey, "1");
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    localStorage.removeItem(probeKey);
-    return true;
-  } catch {
-    return false;
-  }
+  const kept = probe.write(1);
+  probe.remove();
+  return kept;
 }
 
 /**
@@ -119,20 +90,10 @@ export function canKeepView(): boolean {
  * still needs the old view.
  */
 export function forgetOldView(set: string): void {
-  try {
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    localStorage.removeItem(oldViewKey(set));
-  } catch {
-    // Nothing was stored.
-  }
+  oldStoredView(set).remove();
 }
 
 /** Removes the view stored under the new key for the imposed set `set`, when the page shows the whole matrix. */
 export function clearView(set: string): void {
-  try {
-    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
-    localStorage.removeItem(viewKey(set));
-  } catch {
-    // Nothing was stored.
-  }
+  storedView(set).remove();
 }

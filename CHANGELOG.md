@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- The page and `@crumbkit/compliance-headless` take zod's jitless setting
+  and the page's browser storage from `@crumbkit/web` 0.1.0, a crumbkit
+  package of the browser code its front ends share, and drop their own
+  copies. The page looks and behaves the same: it keeps the Compliance view
+  under the same keys, moves a view from the 0.1.0 key as before, and when
+  the browser refuses storage it still shows the whole page and keeps the
+  view for the visit. The published `@crumbkit/compliance-headless` depends
+  on `@crumbkit/web` by exact version, so a release that publishes needs
+  npmjs to hold it. The size that `build --out site` prints grows by 275
+  bytes.
 - compliance-site keeps a usage log: each run appends one line to
   `compliance-site/usage.jsonl` in the state directory, such as
   `~/.local/state/compliance-site/usage.jsonl`. A line holds the command,

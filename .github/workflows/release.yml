@@ -21,8 +21,8 @@
 # NPM_PUBLISH is `true`. Until the owner sets it, a release attaches the
 # binary archives alone and publishes nothing. Before setting it, npmjs must
 # hold each package once, published by hand, with this workflow set as its
-# trusted publisher, and must hold the version of @crumbkit/ui that ui/ pins
-# (docs/packages.md). Publishing uses npm trusted publishing, so the workflow
+# trusted publisher, and must hold the versions of @crumbkit/ui and
+# @crumbkit/web that ui/ pins (docs/packages.md). Publishing uses npm trusted publishing, so the workflow
 # holds no npm token. The binary release never waits on publishing.
 #
 # No job uses rust-cache, because a poisoned cache would reach the released
@@ -254,9 +254,9 @@ jobs:
 
   # The two package tarballs at the release's version, and the check that a
   # project with pnpm's default settings installs and renders them. For a
-  # run that publishes, pack.sh stops unless npmjs holds the version of
-  # @crumbkit/ui that ui/ pins, with the same dist/ as its tag; any other run
-  # only warns.
+  # run that publishes, pack.sh stops unless npmjs holds the versions of
+  # @crumbkit/ui and @crumbkit/web that ui/ pins, each with the same dist/
+  # as its tag; any other run only warns.
   packages:
     needs: version
     runs-on: ubuntu-24.04

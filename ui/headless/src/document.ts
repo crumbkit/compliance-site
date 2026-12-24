@@ -3,6 +3,8 @@
 // The schemas are generated from the JSON Schema that compliance-site publishes
 // (api/generated/compliance/), so the Rust types stay their one home. A
 // field the build adds later is dropped here until the pages read it.
+
+import { z } from "@crumbkit/web/zod";
 import type { branchRunSchema } from "./api/generated/compliance/branchRunSchema.ts";
 import type { cellSchema } from "./api/generated/compliance/cellSchema.ts";
 import { cellStateSchema } from "./api/generated/compliance/cellStateSchema.ts";
@@ -19,7 +21,6 @@ import type { ruleFactsSchema } from "./api/generated/compliance/ruleFactsSchema
 import type { sectionSchema } from "./api/generated/compliance/sectionSchema.ts";
 import type { stateCountsSchema } from "./api/generated/compliance/stateCountsSchema.ts";
 import type { suiteRunSchema } from "./api/generated/compliance/suiteRunSchema.ts";
-import { z } from "./zod.ts";
 
 /** The schema name the document's envelope carries. */
 export const SCHEMA = complianceEnvelopeSchema.shape.schema.options[0];
