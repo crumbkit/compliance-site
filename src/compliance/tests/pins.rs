@@ -13,13 +13,18 @@ use crate::compliance::ComplianceDocument;
 use crate::compliance::report::{Report, Unread};
 use crate::compliance::state::CellState;
 
-/// The document of the roll-ups' config over `reports`.
+/// The roll-ups' config with `sources` in its `[standards] sources`.
+fn naming(sources: &[&str]) -> Config {
+    let text = CONFIG.replace("config/v2", "config/v3")
+        + &format!("\n[standards]\nsources = {sources:?}\n");
+    Config::parse(&text).unwrap()
+}
+
+/// The document over `reports` of the roll-ups' config, which names the
+/// sources that these tests pin.
 fn built(reports: [Result<Report, Unread>; 4], inputs: &Inputs) -> ComplianceDocument {
-    document::build(
-        &Config::parse(CONFIG).unwrap(),
-        &reports.map(Read::from),
-        inputs,
-    )
+    let config = naming(&["acme/crumbs", "acme/rust-standards", "acme/a", "acme/b"]);
+    document::build(&config, &reports.map(Read::from), inputs)
 }
 
 /// A clean report whose list `standards` is `pins`.
@@ -274,6 +279,56 @@ fn a_pin_whose_version_is_no_release_has_an_unknown_count_and_no_warning() {
         document.repositories[0].standards.as_ref().unwrap()[0].behind,
         None
     );
+}
+
+/// A record that answers for `sources` with a release newer than the pins of
+/// `two_pinned`.
+fn answered(sources: &[&str]) -> Inputs {
+    let entries: Vec<Value> = sources
+        .iter()
+        .map(|source| {
+            json!({
+                "source": source,
+                "newest": {"by": "release", "name": "1.0.0"},
+                "pins": [
+                    {"version": "0.1.0", "commit": "89abcde", "behind": 2},
+                    {"version": "0.2.0", "commit": "1234567", "behind": 1},
+                ],
+            })
+        })
+        .collect();
+    with_sources(json!(entries))
+}
+
+#[test]
+fn a_record_entry_whose_source_the_config_does_not_name_reads_as_a_missing_one() {
+    let document = |sources: &[&str], inputs: &Inputs| {
+        document::build(&naming(sources), &two_pinned().map(Read::from), inputs)
+    };
+    let both = answered(&["Acme/A", "acme/b"]);
+    let unnamed = document(&["acme/b"], &both);
+    assert_eq!(unnamed.standards[0].newest, None);
+    assert!(unnamed.standards[1].newest.is_some());
+    let behind: Vec<Vec<Option<u64>>> = unnamed.repositories[..2]
+        .iter()
+        .map(|column| {
+            column
+                .standards
+                .iter()
+                .flatten()
+                .map(|pin| pin.behind)
+                .collect()
+        })
+        .collect();
+    assert_eq!(behind, [vec![None, Some(2)], vec![None]]);
+    assert_eq!(
+        json_of(&unnamed),
+        json_of(&document(&["acme/b"], &answered(&["acme/b"]))),
+        "the document does not say that the record holds the entry"
+    );
+    let named = document(&["ACME/a", "acme/b"], &both);
+    assert!(named.standards[0].newest.is_some(), "in any case");
+    assert_eq!(named.warnings, []);
 }
 
 #[test]

@@ -2,15 +2,17 @@
 //! report, joined with what the last fetch learned of the newest versions.
 //!
 //! A pin is looked up in the record by its source, its version and its
-//! commit. When the record is missing or cannot be read, or does not say how a
-//! pin with a source and a commit compares with the newest version, the pin's
-//! `behind` is null and the document has one warning for all of them, which is
-//! the same whatever the reason. A pin that names no source or no commit has a
+//! commit. An entry of the record whose source the config does not name reads as
+//! a missing one. When the record is missing or cannot be read, or does not say
+//! how a pin with a source and a commit compares with the newest version, the
+//! pin's `behind` is null and the document has one warning for all of them, which
+//! is the same whatever the reason. A pin that names no source or no commit has a
 //! null `behind` and no warning, because no fetch can compare it, and so has a
 //! pin whose version is no release of its source.
 
 use std::collections::BTreeSet;
 
+use super::super::super::config::{Config, RepositoryName};
 use super::super::super::fetch::standards::{NewestBy, StandardSource, StandardsRecord};
 use super::super::super::report::{PinnedStandard, Report};
 use super::super::{BuildWarning, NEWEST_UNKNOWN, StandardPin, StandardVersion};
@@ -29,12 +31,20 @@ pub(super) struct Standards {
 
 impl Standards {
     /// Joins the pins of `reports`, the readable reports of the repositories
-    /// `names`, with `record`.
+    /// `names`, with the entries of `record` whose source `config` names.
     pub(super) fn of(
+        config: &Config,
         names: &[String],
         reports: &[Option<&Report>],
         record: Option<&StandardsRecord>,
     ) -> Self {
+        let read: Vec<&StandardSource> = record
+            .iter()
+            .flat_map(|record| &record.sources)
+            .filter(|read| {
+                RepositoryName::parse(&read.source).is_some_and(|name| config.names_source(&name))
+            })
+            .collect();
         let mut unanswered = BTreeSet::new();
         let mut asking = Vec::new();
         let mut versions = BTreeSet::new();
@@ -49,7 +59,7 @@ impl Standards {
                     .into_iter()
                     .map(|pinned| {
                         versions.insert((pinned.standard.clone(), pinned.source.clone()));
-                        let answer = answer_of(record, pinned);
+                        let answer = answer_of(&read, pinned);
                         if let (None, Some((source, _))) = (answer, pinned.askable()) {
                             unanswered.insert(source.to_string());
                             waits = true;
@@ -75,7 +85,7 @@ impl Standards {
                 .map(|(standard, source)| StandardVersion {
                     newest: source
                         .as_deref()
-                        .and_then(|source| source_in(record, source))
+                        .and_then(|source| source_in(&read, source))
                         .and_then(|read| read.newest.clone()),
                     standard,
                     source,
@@ -86,21 +96,20 @@ impl Standards {
     }
 }
 
-/// Returns what `record` holds of `source`, which GitHub reads in any case of
-/// ASCII letters.
-fn source_in<'a>(record: Option<&'a StandardsRecord>, source: &str) -> Option<&'a StandardSource> {
-    record?
-        .sources
-        .iter()
+/// Returns what the entries `read` hold of `source`, which GitHub reads in any
+/// case of ASCII letters.
+fn source_in<'a>(read: &[&'a StandardSource], source: &str) -> Option<&'a StandardSource> {
+    read.iter()
         .find(|read| read.source.eq_ignore_ascii_case(source))
+        .copied()
 }
 
-/// Returns how far `record` says `pinned` is behind, where the inner `None`
-/// means that its version is no release of its source, or `None` when the
-/// record does not compare the pin with a newest version. A source without
+/// Returns how far `entries` say `pinned` is behind, where the inner
+/// `None` means that its version is no release of its source, or `None` when no
+/// entry compares the pin with a newest version. A source without
 /// releases compares commits, so a pin of it with no count was not compared.
-fn answer_of(record: Option<&StandardsRecord>, pinned: &PinnedStandard) -> Option<Option<u64>> {
-    let read = source_in(record, pinned.source.as_deref()?)?;
+fn answer_of(entries: &[&StandardSource], pinned: &PinnedStandard) -> Option<Option<u64>> {
+    let read = source_in(entries, pinned.source.as_deref()?)?;
     let newest = read.newest.as_ref()?;
     let pin = read.pins.iter().find(|pin| {
         pin.version == pinned.version && Some(pin.commit.as_str()) == pinned.commit.as_deref()

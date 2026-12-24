@@ -323,7 +323,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     let joined = joined::join(&config.matrix, &names, &groups, &rows);
     let named_rows = named::rows(config, &columns, inputs.built_at, window_s);
     warnings.extend(named::unknown_rules(config, reads));
-    let standards = standards::Standards::of(&names, &readable, inputs.standards.as_ref());
+    let standards = standards::Standards::of(config, &names, &readable, inputs.standards.as_ref());
     warnings.extend(standards.warning);
     let mut counts = StateCounts::default();
     let mut trial_counts = rows.iter().any(|row| row.trial).then(StateCounts::default);
