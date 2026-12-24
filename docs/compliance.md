@@ -73,6 +73,10 @@
   row makes the command exit with 1. When any source is `github-artifact`
   and `gh` does not start, the command fails with
   `compliance-site::compliance::no_gh` and writes nothing.
+- After the reports, it writes `<DIR>/standards.fetch.json`, a
+  `compliance-site/standards/v1` record of the pinned standards' newest
+  versions, over the one of an earlier fetch. "Pinned standards" below says
+  what it asks GitHub.
 - A source may set `every_hours`, how often its controls job runs. The
   pages use it in sentences such as "Its controls job runs daily".
 - The build reads each record beside its report:
@@ -241,6 +245,48 @@
   When a test then fails because trew's example changed, change what the
   test expects; when the page no longer reads the report, change the page.
 
+## Pinned standards
+
+- A `trew/compliance-report/v1` report from trew 0.9.0 or later lists, in
+  `standards`, each standard that the repository's adoption maps name, with
+  its `source` repository, its `version` and its `commit`. Only `standard`
+  is never null, and one standard has two entries when two maps differ.
+- Each repository's column holds that list in `standards`, with every
+  entry. It is null when the report has no list, as from trew 0.8.0 or
+  earlier and from Board, and empty when the repository adopts no standard.
+- `fetch` reads the pins of every report in its directory, and asks GitHub
+  through `gh` once for each source:
+  - A source with releases is judged by them. The newest version is the
+    full release that was published last, and a pin is behind by the number
+    of full releases published after the release that its `version` names,
+    with or without a leading `v`. Drafts and prereleases are never the
+    newest version and are not counted, but a pin may name a prerelease.
+    When `version` names no release of the source, how far the pin is
+    behind is not known.
+  - A source with no full release is judged by its commits. The newest
+    version is the newest commit on `main`, and a pin is behind by the
+    number of commits after its `commit` that touch `profiles/`, leaving out
+    merges. The version's name plays no part, so `draft` and `0.1.0` at one
+    commit are the same pin.
+  - A pin with no source or no commit asks GitHub nothing.
+- When GitHub refuses, answers 404 or does not answer, the record says so
+  with `gh_failed` or `compare_failed` in the `code` of the source or the
+  pin, and the fetch still succeeds. A fetch whose sources are all paths
+  starts `gh` only when a report pins a standard that GitHub can be asked
+  about, and records `no_gh` when it does not start. A record that cannot be
+  written fails the fetch with `compliance-site::compliance::write_failed`
+  after the reports are written.
+- `build` reads the record and asks GitHub nothing. The document lists each
+  pinned standard in `standards` with its `newest` version, which says
+  whether it is a `release` or a `commit`, and each pin has `behind`, which
+  is 0 for the newest version. Both are null when they are not known.
+- When the record is missing or is not one the build reads, or GitHub did
+  not answer for a source or a pin, the build succeeds and the document has
+  one `compliance-site::compliance::newest_unknown` entry in `warnings`,
+  which names the sources and the repositories that pin them.
+- An old pin changes no state and no count. The page does not show the
+  pinned standards yet.
+
 ## Rules in trial
 
 - A new imposed rule starts in the imposed set's trial folder, and the
@@ -324,9 +370,55 @@
   unchanged. A cell a suite decides shows the suite's run age, or "no
   run", under its chip.
 
+## Rows that the config names
+
+- A `compliance-site/config/v3` file holds every key of config v2 and may
+  add rows to `[matrix]`. A `[[matrix.row]]` has a `title` and `rules`, each
+  with the rule's full `path` and one `sentence` that says what it asks for.
+  A row can hold rules of several standards and groups. Config v1 and v2
+  files still read as before.
+- A line of `[[rollup.concern]]` may name a row's title as its `row`, in
+  place of `groups`, `adoption` or `not_measured`, and then counts the rules
+  of that row.
+
+```toml
+[[matrix.row]]
+title = "Wire types and schemas"
+rules = [
+  { path = "/rules/rust-standards/SVC-3", sentence = "A service's client is generated from its schema." },
+  { path = "/rules/typescript-standards/BASE-21", sentence = "Wire types come from one source." },
+]
+
+[[rollup.concern]]
+name = "Wire types and schemas"
+row = "Wire types and schemas"
+```
+
+- The document lists each row in `named_rows`, with each rule's `id`,
+  `sentence` and state in each repository, in the order of `repositories`.
+  The states come from the reports, so a rule that a repository adopts and
+  no check is bound to reads `not_reported` there, although it draws no row
+  of its own. A repository that does not use the rule reads `absent`.
+- The row's own `states` hold the worst state of its rules in each
+  repository, where `not_reported` counts as `stale` and `not_applicable` as
+  `absent`. The concern's line reads the same rules, so an unbound rule makes
+  a repository stale on it.
+- A named row changes no other row and no count. Its rules keep their own
+  rows. The page does not draw named rows yet.
+- A row with an empty title, another row's title or no rule, and a rule with
+  a path that does not start with `/`, an empty sentence, a path given twice
+  in its row, or a path in the trial folder, fail with
+  `compliance-site::compliance::config_invalid` at their line. So does a
+  concern whose `row` is no row's title. Nothing is written.
+- When every repository's report was read and none holds a rule of a row,
+  the build succeeds and the document has a
+  `compliance-site::compliance::rule_unknown` entry in `warnings` that names
+  the row and the rule. The path may be misspelled, or no repository may use
+  the rule yet.
+
 ## Roll-ups and the repositories left out
 
-- A `compliance-site/config/v2` file gives the Compliance page a summary
+- A `compliance-site/config/v2` or `v3` file gives the Compliance page a summary
   and a statement of what it covers. It holds every key of config v1 and
   adds the ones below. A `compliance-site/config/v1` file still reads, and
   its page has no summary.
@@ -421,7 +513,7 @@ private = 5
 
 `compliance-site build --out <DIR>` writes two files:
 
-- `compliance.json`: the `compliance-site/compliance/v3` document.
+- `compliance.json`: the `compliance-site/compliance/v4` document.
 - `compliance.html`: one page that draws that document with no server.
 
 ## The page

@@ -100,7 +100,7 @@ fn a_v2_config_builds_the_document_that_the_page_tests_draw() {
     let document = written(&config(), out.path());
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         ))
         .unwrap(),
     )
@@ -220,7 +220,7 @@ fn a_private_entry_puts_its_number_and_no_name_into_the_document() {
         .collect::<String>();
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         ))
         .unwrap(),
     )

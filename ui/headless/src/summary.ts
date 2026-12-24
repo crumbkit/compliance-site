@@ -604,9 +604,12 @@ function chosenLine(
   const line = lines.find((each) => each.name === choice.line);
   if (line === undefined || line.measure === "nothing") return null;
   const whole = line.measure === "adoption";
+  const named = document.named_rows?.find((row) => row.title === line.row);
   const counts = (row: Row) =>
-    (row.source === "imposed" || row.section === "suite") &&
-    row.groups.some((group) => line.groups.includes(group));
+    named === undefined
+      ? (row.source === "imposed" || row.section === "suite") &&
+        row.groups.some((group) => line.groups.includes(group))
+      : row.source === "imposed" && named.rules.some((rule) => rule.id === row.id);
   return {
     name: line.name,
     columns: inState(line.cells),

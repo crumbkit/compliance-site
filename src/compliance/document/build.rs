@@ -9,8 +9,9 @@ use jiff::Timestamp;
 use super::super::config::{Config, Repository, Source};
 use super::super::drift::{self, Drift};
 use super::super::fetch::record::{FetchRecord, FetchedRun};
+use super::super::fetch::standards::StandardsRecord;
 use super::super::groups;
-use super::super::joined;
+use super::super::joined::{self, NamedMatrixRow};
 use super::super::report::{
     self, Report, RuleResult, RuleRow, RuleSource, SuiteRow, Target, Unread,
 };
@@ -18,9 +19,13 @@ use super::super::rollup::{self, ReportSource, RollUps};
 use super::super::state::{self, CellState};
 use super::{
     BranchRun, BuildRun, BuildWarning, Cell, CommitFrom, ComplianceDocument, DAY_S, INVALID_REPORT,
-    ImposedSet, NO_REPORT, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row,
-    Section, StateCounts, seconds_between,
+    ImposedSet, NO_REPORT, REPORTS_DISAGREE, RULE_UNKNOWN, ReportCounts, ReportState,
+    RepositoryColumn, Row, Section, StateCounts, seconds_between,
 };
+
+mod standards;
+
+use self::standards::Standards;
 
 /// What the build is given besides the config and the reports.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -37,6 +42,31 @@ pub(crate) struct Inputs {
     pub(crate) rules_branch: Option<String>,
     /// The board path of the config record the build read.
     pub(crate) config: Option<String>,
+    /// The record of the pinned standards' newest versions.
+    pub(crate) standards: StandardsRead,
+}
+
+/// What the build read of `standards.fetch.json`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum StandardsRead {
+    /// No fetch wrote one.
+    #[default]
+    Missing,
+    /// The record.
+    Read(StandardsRecord),
+    /// The file is no record that the build reads, for this reason.
+    Invalid(String),
+}
+
+impl From<Result<Option<StandardsRecord>, Unread>> for StandardsRead {
+    fn from(read: Result<Option<StandardsRecord>, Unread>) -> Self {
+        match read {
+            Ok(Some(record)) => Self::Read(record),
+            Err(Unread::Invalid { message, .. }) => Self::Invalid(message),
+            // The record's reader never finds an older report.
+            Ok(None) | Err(Unread::Missing | Unread::Older { .. }) => Self::Missing,
+        }
+    }
 }
 
 /// What the build read for one repository: its report, and the fetch
@@ -301,7 +331,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     let mut rows = rows_of(tiers.iter().flatten().copied());
     let unreported = undrawn(&mut rows, tiers.iter().flatten().copied());
     clear_differing(&mut rows, &tiers);
-    let warnings = described(&mut rows, &by_name);
+    let mut warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {
         row.trial = config.imposed.in_trial(&row.id, row.source);
@@ -317,6 +347,16 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     }
     let groups = groups::roll_up(&names, &readable, &rows);
     let joined = joined::join(&config.matrix, &names, &groups, &rows);
+    let named_rows = joined::named(&config.matrix, |id| {
+        columns
+            .iter()
+            .map(|column| named_rule_state(id, *column, inputs.built_at, window_s))
+            .collect()
+    });
+    warnings.extend(unknown_rules(config, reads));
+    let standards = Standards::of(&names, &readable, &inputs.standards);
+    warnings.extend(standards.warning);
+    let mut pins = standards.pins.into_iter();
     let mut counts = StateCounts::default();
     let mut trial_counts = rows.iter().any(|row| row.trial).then(StateCounts::default);
     let mut report_counts = ReportCounts::default();
@@ -350,20 +390,13 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 column_counts,
             );
             column.every_hours = repository.every_hours;
+            column.standards = pins.next().flatten();
             if config.rollups.is_some() {
                 column.kind = repository.kind;
                 column.source = source_of(repository);
             }
             if let Column::Read(report) = column_read {
-                column.not_reported = report
-                    .rules
-                    .iter()
-                    .filter(|rule| rule.result == RuleResult::NotReported)
-                    .filter(|rule| unreported.contains(&(rule.id.clone(), Some(rule.source))))
-                    .map(|rule| rule.id.clone())
-                    .collect::<BTreeSet<String>>()
-                    .into_iter()
-                    .collect();
+                column.not_reported = without_result(report, &unreported);
             }
             if let Ok(Some(record)) = &read.fetch {
                 add_runs(&mut column, record, inputs.built_at);
@@ -377,7 +410,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             column
         })
         .collect();
-    let rollups = rolled_up(config, &columns, &repositories, &rows);
+    let rollups = rolled_up(config, &columns, &repositories, &rows, &named_rows);
     let next_build_at = config.every_hours.and_then(|hours| {
         inputs
             .built_at
@@ -411,6 +444,8 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         rows,
         groups,
         joined,
+        named_rows,
+        standards: standards.versions,
         rollups,
         left_out: config
             .rollups
@@ -425,6 +460,20 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     }
 }
 
+/// Returns the rules of `report` that are `not_reported` there and in
+/// `unreported`, the rules without a row, each once in the order of their ids.
+fn without_result(report: &Report, unreported: &BTreeSet<RowKey>) -> Vec<String> {
+    report
+        .rules
+        .iter()
+        .filter(|rule| rule.result == RuleResult::NotReported)
+        .filter(|rule| unreported.contains(&(rule.id.clone(), Some(rule.source))))
+        .map(|rule| rule.id.clone())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect()
+}
+
 /// Returns the roll-ups the config asks for over `rows`, or `None` for a
 /// config v1 file. `read` and `repositories` are the columns in the config's
 /// order.
@@ -433,6 +482,7 @@ fn rolled_up(
     read: &[Column<'_>],
     repositories: &[RepositoryColumn],
     rows: &[Row],
+    named: &[NamedMatrixRow],
 ) -> Option<RollUps> {
     let plan = config.rollups.as_ref()?;
     let superseded: Vec<bool> = read
@@ -445,6 +495,7 @@ fn rolled_up(
         repositories,
         &superseded,
         rows,
+        named,
     ))
 }
 
@@ -569,8 +620,8 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                 let Some(decided) = decided else { continue };
                 warnings.push(BuildWarning {
                     code: REPORTS_DISAGREE.to_owned(),
-                    rule: rule.id.clone(),
-                    field: field.to_owned(),
+                    rule: Some(rule.id.clone()),
+                    field: Some(field.to_owned()),
                     reports: vec![decided.to_owned(), name.to_owned()],
                     message: format!(
                         "the reports of {decided} and {name} give the rule {} different {field}; {decided}'s, first by repository name, decides",
@@ -661,7 +712,6 @@ fn cell_of(
             return Cell::coded(repository, CellState::NotReadable, Some(INVALID_REPORT));
         }
     };
-    let stale_report = seconds_between(report.generated, built_at) > window_s;
     if row.section == Section::Suite {
         let Some(suite) = report.suites.iter().find(|suite| suite.id == row.id) else {
             return Cell::absent(repository);
@@ -692,14 +742,9 @@ fn cell_of(
         else {
             return Cell::absent(repository);
         };
-        let found = state::of_result(rule.result);
         Cell {
             repository: repository.to_owned(),
-            state: if stale_report {
-                state::in_stale_report(found)
-            } else {
-                found
-            },
+            state: state_in(report, rule, built_at, window_s),
             code: rule.code.clone(),
             result: Some(rule.result),
             facts: Some(rule.facts()),
@@ -710,6 +755,65 @@ fn cell_of(
             age_s: None,
         }
     }
+}
+
+/// Returns the state of `rule`, which `report` holds, at `built_at` with a
+/// window of `window_s` seconds.
+fn state_in(report: &Report, rule: &RuleRow, built_at: Timestamp, window_s: u64) -> CellState {
+    let found = state::of_result(rule.result);
+    if seconds_between(report.generated, built_at) > window_s {
+        state::in_stale_report(found)
+    } else {
+        found
+    }
+}
+
+/// Returns the state of the imposed rule `id` in `column`, as its cell would
+/// read it if some report bound the rule.
+fn named_rule_state(id: &str, column: Column<'_>, built_at: Timestamp, window_s: u64) -> CellState {
+    match column {
+        Column::Read(report) => report.imposed_rule(id).map_or(CellState::Absent, |rule| {
+            state_in(report, rule, built_at, window_s)
+        }),
+        Column::Superseded(report) if report.imposed_rule(id).is_none() => CellState::Absent,
+        Column::Superseded(_) | Column::Missing | Column::Older { .. } | Column::Invalid { .. } => {
+            CellState::NotReadable
+        }
+    }
+}
+
+/// Returns a warning for each rule of a named row that no report holds, such
+/// as a path spelled wrong. While a report is missing or cannot be read there
+/// is none, because that report may hold the rule.
+fn unknown_rules(config: &Config, reads: &[Read]) -> Vec<BuildWarning> {
+    let Ok(reports) = reads
+        .iter()
+        .map(|read| read.report.as_ref())
+        .collect::<Result<Vec<&Report>, _>>()
+    else {
+        return Vec::new();
+    };
+    config
+        .matrix
+        .rows
+        .iter()
+        .flat_map(|row| row.rules.iter().map(move |rule| (row, rule)))
+        .filter(|(_, rule)| {
+            reports
+                .iter()
+                .all(|report| report.imposed_rule(&rule.path).is_none())
+        })
+        .map(|(row, rule)| BuildWarning {
+            code: RULE_UNKNOWN.to_owned(),
+            rule: Some(rule.path.clone()),
+            field: None,
+            reports: Vec::new(),
+            message: format!(
+                "the row {:?} names the rule {}, which no report holds; check its path in the config",
+                row.title, rule.path
+            ),
+        })
+        .collect()
 }
 
 /// Returns the column of the repository `name`, under `group`, which draws
@@ -746,6 +850,7 @@ fn column_of(
         refused: Vec::new(),
         counts,
         not_reported: Vec::new(),
+        standards: None,
         newest_run: None,
         report_run: None,
         commits_since: None,

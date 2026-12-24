@@ -1,5 +1,6 @@
 //! What `compliance-site/config/v2` adds to v1: the roll-ups of the page's
-//! summary and the repositories that the page leaves out. The tables are
+//! summary and the repositories that the page leaves out. A v3 config has the
+//! same tables, and a concern of it can also count a `[[matrix.row]]`. They are
 //! read here into a [`RollUpPlan`], and a refusal names the bad line.
 
 use std::collections::BTreeSet;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
+use super::rows::NamedRow;
 use super::{ConfigProblem, RepositoryName, line_of};
 
 #[cfg(test)]
@@ -101,6 +103,77 @@ struct ConcernFile {
     not_measured: Option<String>,
 }
 
+/// The lines of the roll-ups by language and by configuration concern of a v3
+/// config.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RollUpFileV3 {
+    /// Each language, in the order the page lists them.
+    #[serde(default)]
+    #[schemars(with = "Vec<LanguageFile>")]
+    language: Vec<Spanned<LanguageFile>>,
+    /// Each configuration concern, in the order the page lists them.
+    #[serde(default)]
+    #[schemars(with = "Vec<ConcernFileV3>")]
+    concern: Vec<Spanned<ConcernFileV3>>,
+}
+
+impl From<RollUpFile> for RollUpFileV3 {
+    /// The same lines, none of which counts a row.
+    fn from(file: RollUpFile) -> Self {
+        Self {
+            language: file.language,
+            concern: file
+                .concern
+                .into_iter()
+                .map(|spanned| {
+                    let span = spanned.span();
+                    let concern = spanned.into_inner();
+                    Spanned::new(
+                        span,
+                        ConcernFileV3 {
+                            name: concern.name,
+                            detail: concern.detail,
+                            groups: concern.groups,
+                            adoption: concern.adoption,
+                            row: None,
+                            not_measured: concern.not_measured,
+                        },
+                    )
+                })
+                .collect(),
+        }
+    }
+}
+
+/// One configuration concern of a v3 config. It names one of `groups`,
+/// `adoption`, `row` and `not_measured`.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "Concern")]
+struct ConcernFileV3 {
+    /// The concern, such as `Toolchain pins`.
+    name: String,
+    /// What measures it, for people, such as `the Language version group`.
+    #[serde(default)]
+    detail: Option<String>,
+    /// The paths of the groups whose rules and suites the line counts.
+    #[serde(default)]
+    #[schemars(with = "Option<Vec<String>>")]
+    groups: Option<Vec<Spanned<String>>>,
+    /// `true` for the line that judges each repository's report itself: a
+    /// repository is compliant with a current report that does not differ
+    /// from the imposed set.
+    #[serde(default)]
+    adoption: bool,
+    /// The title of the `[[matrix.row]]` whose rules the line counts.
+    #[serde(default)]
+    row: Option<String>,
+    /// Why no report measures the concern, as a sentence.
+    #[serde(default)]
+    not_measured: Option<String>,
+}
+
 /// Repositories that the page leaves out: `repositories` and their `reason`,
 /// or `private` alone.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -155,6 +228,8 @@ pub(crate) enum Measure {
     /// Each repository's report: whether it is current and does not differ
     /// from the imposed set.
     Adoption,
+    /// The rules of the `[[matrix.row]]` with this title.
+    Row(String),
     /// Nothing, for this reason.
     Nothing(String),
 }
@@ -178,20 +253,22 @@ pub struct LeftOut {
 }
 
 /// Reads the `[rollup]` and `[[left_out]]` tables of `text`, whose page
-/// covers the repositories `covered`, in lower case. `left_out_private` is
-/// what [`private_of`] read of the same text.
+/// covers the repositories `covered`, in lower case. `rows` are the rows a v3
+/// config names, and `None` for a v2 config, which has none. `left_out_private`
+/// is what [`private_of`] read of the same text.
 ///
 /// # Errors
 ///
 /// Returns an invalid config at the table's line when a line has no name,
-/// repeats another line's name, or does not name exactly one thing to
-/// count, and when a left-out entry that is not private has no reason or
+/// repeats another line's name, does not name exactly one thing to count, or
+/// names a row that no `[[matrix.row]]` has the title of, and when a left-out entry that is not private has no reason or
 /// names no repository;
 /// and at the repository's line when a left-out repository is not
 /// `owner/repo`, is named twice or is one the page covers.
 pub(super) fn plan(
     text: &str,
-    file: RollUpFile,
+    file: RollUpFileV3,
+    rows: Option<&[NamedRow]>,
     left_out: Vec<Spanned<LeftOutFile>>,
     left_out_private: Option<u64>,
     covered: &BTreeSet<String>,
@@ -204,26 +281,49 @@ pub(super) fn plan(
             at,
             language.name,
             language.detail,
-            language.groups,
-            false,
-            language.not_measured,
+            Counted {
+                groups: language.groups,
+                not_measured: language.not_measured,
+                ..Counted::default()
+            },
         )?;
     }
     let mut concerns = Lines::new(
         text,
         "[[rollup.concern]]",
-        "groups, adoption = true or not_measured",
+        if rows.is_some() {
+            "groups, adoption = true, row or not_measured"
+        } else {
+            "groups, adoption = true or not_measured"
+        },
     );
     for spanned in file.concern {
         let at = spanned.span().start;
         let concern = spanned.into_inner();
+        if let Some(row) = &concern.row
+            && !rows
+                .unwrap_or_default()
+                .iter()
+                .any(|named| named.title == *row)
+        {
+            return Err(ConfigProblem::invalid(
+                Some(line_of(text, at)),
+                format!(
+                    "[[rollup.concern]] {:?} counts the row {row:?}, and no [[matrix.row]] has that title",
+                    concern.name
+                ),
+            ));
+        }
         concerns.add(
             at,
             concern.name,
             concern.detail,
-            concern.groups,
-            concern.adoption,
-            concern.not_measured,
+            Counted {
+                groups: concern.groups,
+                adoption: concern.adoption,
+                row: concern.row,
+                not_measured: concern.not_measured,
+            },
         )?;
     }
     Ok(RollUpPlan {
@@ -232,6 +332,15 @@ pub(super) fn plan(
         left_out: left_out_of(text, left_out, covered)?,
         left_out_private,
     })
+}
+
+/// The keys of which a line names one.
+#[derive(Default)]
+struct Counted {
+    groups: Option<Vec<Spanned<String>>>,
+    adoption: bool,
+    row: Option<String>,
+    not_measured: Option<String>,
 }
 
 /// The lines of one roll-up as they are read.
@@ -260,9 +369,7 @@ impl<'a> Lines<'a> {
         at: usize,
         name: String,
         detail: Option<String>,
-        groups: Option<Vec<Spanned<String>>>,
-        adoption: bool,
-        not_measured: Option<String>,
+        counted: Counted,
     ) -> Result<(), ConfigProblem> {
         let table = self.table;
         let refused =
@@ -273,8 +380,14 @@ impl<'a> Lines<'a> {
         if self.read.iter().any(|line| line.name == name) {
             return Err(refused(format!("two {table} tables are named {name:?}")));
         }
-        let measure = match (groups, adoption, not_measured) {
-            (Some(groups), false, None) if !groups.is_empty() => Measure::Groups(
+        let Counted {
+            groups,
+            adoption,
+            row,
+            not_measured,
+        } = counted;
+        let measure = match (groups, adoption, row, not_measured) {
+            (Some(groups), false, None, None) if !groups.is_empty() => Measure::Groups(
                 groups
                     .into_iter()
                     .map(|group| PlanGroup {
@@ -283,12 +396,15 @@ impl<'a> Lines<'a> {
                     })
                     .collect(),
             ),
-            (Some(_), false, None) => {
+            (Some(_), false, None, None) => {
                 return Err(refused(format!("{table} {name:?} names no group")));
             }
-            (None, true, None) => Measure::Adoption,
-            (None, false, Some(reason)) if !reason.trim().is_empty() => Measure::Nothing(reason),
-            (None, false, Some(_)) => {
+            (None, true, None, None) => Measure::Adoption,
+            (None, false, Some(row), None) => Measure::Row(row),
+            (None, false, None, Some(reason)) if !reason.trim().is_empty() => {
+                Measure::Nothing(reason)
+            }
+            (None, false, None, Some(_)) => {
                 return Err(refused(format!(
                     "{table} {name:?} has an empty not_measured, which says why nothing measures it"
                 )));

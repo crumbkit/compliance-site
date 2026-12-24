@@ -1,4 +1,4 @@
-//! The `compliance-site/compliance/v3` document: one column per repository, one
+//! The `compliance-site/compliance/v4` document: one column per repository, one
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
@@ -38,9 +38,15 @@
 //! reports give a rule different ones the row holds none, and the pages name
 //! it by its standard and id.
 //!
-//! A v2 config adds `rollups` ([`super::rollup`]), `left_out`,
+//! Each column lists the standards that its repository pins, and the document
+//! lists each pinned standard with its newest version, which `compliance-site
+//! fetch` learned ([`super::fetch::standards`]). A pin says how far it is
+//! behind and changes no state and no count.
+//!
+//! A v2 or v3 config adds `rollups` ([`super::rollup`]), `left_out`,
 //! `left_out_private`, and each column's `kind` and `source`. A document
-//! built from a v1 config holds none of them.
+//! built from a v1 config holds none of them. A v3 config also adds
+//! `named_rows`, the rows it names in `[[matrix.row]]`.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -51,8 +57,9 @@ use serde::Serialize;
 
 use super::drift::Drift;
 use super::fetch::record::FetchedRun;
+use super::fetch::standards::NewestVersion;
 use super::groups::Group;
-use super::joined::JoinedRow;
+use super::joined::{JoinedRow, NamedMatrixRow};
 use super::report::{
     DeclaredBy, OwedBy, Refused, RuleFacts, RuleResult, RuleSource, SourceRun, SuiteRun, Target,
 };
@@ -61,7 +68,7 @@ use super::state::CellState;
 
 mod build;
 
-pub(crate) use build::{Inputs, Read, build};
+pub(crate) use build::{Inputs, Read, StandardsRead, build};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
@@ -72,6 +79,13 @@ pub const INVALID_REPORT: &str = "compliance-site::compliance::invalid_report";
 /// The code of a warning that two reports give one rule different
 /// `targets`, `judged_by` or `owed_by`.
 pub const REPORTS_DISAGREE: &str = "compliance-site::compliance::reports_disagree";
+
+/// The code of the one warning that the newest version of a pinned standard,
+/// or how far a pin is behind it, is not known.
+pub const NEWEST_UNKNOWN: &str = "compliance-site::compliance::newest_unknown";
+
+/// The code of a warning that no report holds a rule of a `[[matrix.row]]`.
+pub const RULE_UNKNOWN: &str = "compliance-site::compliance::rule_unknown";
 
 /// The seconds in a day.
 const DAY_S: u64 = 24 * 60 * 60;
@@ -122,6 +136,14 @@ pub struct ComplianceDocument {
     /// members keep their own rows in `rows`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joined: Vec<JoinedRow>,
+    /// Each row that the config names in `[[matrix.row]]`, in its order;
+    /// absent when it names none. No count holds them, and the rules that a
+    /// report binds keep their own rows in `rows`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub named_rows: Vec<NamedMatrixRow>,
+    /// Each standard that a repository pins, by name and then source, with
+    /// its newest version.
+    pub standards: Vec<StandardVersion>,
     /// The summary's roll-ups by language, kind and configuration concern;
     /// absent for a v1 config, whose page has no summary.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -136,8 +158,9 @@ pub struct ComplianceDocument {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub left_out_private: Option<u64>,
     /// Each place where two reports disagree about a rule, in the order the
-    /// build met them; absent when there is none. A warning leaves the exit
-    /// code at 0.
+    /// build met them, then each rule of a named row that no report holds,
+    /// then at most one warning that the newest version of a standard is not
+    /// known; absent when there is none. A warning leaves the exit code at 0.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<BuildWarning>,
     /// The files that `--out` wrote, which only the printed document holds;
@@ -146,21 +169,59 @@ pub struct ComplianceDocument {
     pub site: Option<SiteFiles>,
 }
 
-/// Two reports that give one rule different values of one field.
+/// Something that the build could not settle from what it read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct BuildWarning {
-    /// `compliance-site::compliance::reports_disagree`.
+    /// `compliance-site::compliance::reports_disagree` when two reports give
+    /// one rule different values of one field,
+    /// `compliance-site::compliance::rule_unknown` when no report holds a rule
+    /// of a named row, or `compliance-site::compliance::newest_unknown` when
+    /// the newest version of a pinned standard, or how far a pin is behind it,
+    /// is not known.
     pub code: String,
-    /// The rule's path.
-    pub rule: String,
+    /// The rule's path; null for `newest_unknown`.
+    pub rule: Option<String>,
     /// The field the reports disagree on: `targets`, `judged_by` or
-    /// `owed_by`.
-    pub field: String,
+    /// `owed_by`; null for any other warning.
+    pub field: Option<String>,
     /// The repositories whose reports disagree: first the one that decides,
-    /// first by name, then the other.
+    /// first by name, then the other. For `newest_unknown`, those that pin
+    /// such a standard, in the config's order; empty for `rule_unknown`.
     pub reports: Vec<String>,
     /// What happened, for people.
     pub message: String,
+}
+
+/// One standard that a repository pins, and its newest version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct StandardVersion {
+    /// The standard, such as `rust-standards`.
+    pub standard: String,
+    /// The repository that publishes it, as the pins name it; null when they
+    /// name none.
+    pub source: Option<String>,
+    /// Its newest version; null when that is not known, because the pins name
+    /// no source or no commit, or GitHub did not give it.
+    pub newest: Option<NewestVersion>,
+}
+
+/// The version of a standard that a repository's adoption map names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct StandardPin {
+    /// The standard, such as `rust-standards`.
+    pub standard: String,
+    /// The repository that publishes it; null when the report names none.
+    pub source: Option<String>,
+    /// The version the map names, such as `0.1.0` or `draft`; null when it
+    /// names none.
+    pub version: Option<String>,
+    /// The commit the map or its index names, which may be short; null when
+    /// neither names one.
+    pub commit: Option<String>,
+    /// How many releases, or commits to `profiles/` for a standard without
+    /// releases, came after the pin; 0 for the newest version, and null when
+    /// that is not known.
+    pub behind: Option<u64>,
 }
 
 /// The files that `--out` wrote, as the printed document names them.
@@ -349,6 +410,11 @@ pub struct RepositoryColumn {
     /// measures, binds or declares it, by path. No count holds them. Empty
     /// for a `rules/report/v3` report.
     pub not_reported: Vec<String>,
+    /// Each standard the repository pins, by name; a standard is there twice
+    /// when two of its maps differ. Empty when the repository adopts none, and
+    /// null when the report does not say, as from trew 0.8 or earlier, or
+    /// there is no readable report. No state or count depends on them.
+    pub standards: Option<Vec<StandardPin>>,
     /// The newest finished run of the repository's workflow on its branch,
     /// from the fetch record; absent without one, or when the workflow has
     /// no run.

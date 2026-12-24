@@ -33,12 +33,19 @@
 //! report. A repository that fails keeps its old files, and the others are
 //! still written.
 //!
+//! After the last report, the fetch asks GitHub about the standards that the
+//! reports pin and writes `<reports>/standards.fetch.json` ([`standards`]).
+//! When no source is a `github-artifact`, gh starts only then, and only when
+//! a report pins a standard that GitHub can be asked about. GitHub not
+//! answering fails no row and leaves the exit code as the rows give it.
+//!
 //! Before the first row, the fetch puts back each report that a killed
 //! fetch left parked in a configured owner's directory where no report is
 //! in place, then removes the `.fetch-*` temporary files and directories,
 //! which the lock shows belong to no live fetch.
 
 pub(crate) mod record;
+pub(crate) mod standards;
 
 use std::collections::BTreeMap;
 use std::io::Read as _;
@@ -50,6 +57,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
+use self::standards::StandardsRecord;
 use super::config::{Repository, RepositoryName, Source};
 use super::{BoardAccess, ComplianceError, ConfigSource};
 use crate::commit::Commit;
@@ -138,6 +146,17 @@ pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
         "The record beside a report that compliance-site fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
     ),
 );
+
+/// The record that `compliance-site fetch` writes in the reports directory,
+/// which `compliance build` reads.
+pub(crate) const COMPLIANCE_STANDARDS_RECORD: FileFormat = FileFormat::new(Document::<
+    StandardsRecord,
+>::new(
+    "compliance-site",
+    "standards",
+    1,
+    "The record standards.fetch.json that compliance-site fetch wrote beside the reports: the newest version of each standard that a report pins, and how many releases or commits each pin is behind it.",
+));
 
 /// What `compliance-site fetch` is given.
 #[derive(Clone, Debug)]
@@ -247,7 +266,10 @@ impl Failed {
 /// source is a GitHub artifact and gh does not start,
 /// [`ComplianceError::FetchLockUnwritable`] when the lock cannot be opened
 /// and [`ComplianceError::FetchBusy`] when another fetch holds it, before
-/// anything is written. A repository that fails is a row and no error.
+/// anything is written. Returns [`ComplianceError::StandardsUnwritable`] when
+/// the standards record cannot be written, after the reports are. A
+/// repository that fails is a row and no error, and a standard whose newest
+/// version GitHub does not give is neither.
 pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     let loaded = super::read_config(&request.config, &request.board)?;
     let config = loaded.config;
@@ -305,6 +327,15 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
     // A stable sort keeps the config's order within the failed rows and
     // within the others.
     rows.sort_by_key(|row| !row.failed());
+    let standards = standards::asked(&request.reports, &config.repositories, &fetched_at, || {
+        gh.or_else(|| started_gh(request.gh.as_ref()).ok())
+    });
+    // A killed fetch may have left a temporary file of the record.
+    recover_and_sweep(&request.reports)
+        .and_then(|()| standards::write(&request.reports, &standards))
+        .map_err(|failed| ComplianceError::StandardsUnwritable {
+            message: failed.message,
+        })?;
     Ok(rows)
 }
 

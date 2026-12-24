@@ -22,6 +22,10 @@
 //! `reason`, `link` and `declared_by`, and a group's counts of the three
 //! results. A `rules/report/v3` report that names one of those results
 //! reads it as unknown, because v3 does not list them.
+//!
+//! trew 0.9 adds the list `standards`, the version and commit of each
+//! standard the repository adopts. A report without the list says nothing of
+//! them, and an empty list says that the repository adopts none.
 
 pub(crate) mod facts;
 
@@ -37,6 +41,8 @@ pub use self::facts::{
     RuleFacts, RuleResult, TooDeep, ZeroRead,
 };
 use self::facts::{CountsRead, Found, OmittedRead};
+use super::config::RepositoryName;
+use crate::commit::PinCommit;
 
 /// The `$type` a report holds.
 pub(crate) const REPORT_TYPE: &str = "rules/report/v3";
@@ -81,6 +87,46 @@ pub(crate) struct Report {
     pub(crate) drift: DriftRead,
     /// Each refusal and warning met while reading.
     pub(crate) refused: Vec<Refused>,
+    /// Each standard the repository adopts; `None` when the report holds no
+    /// such list, as from trew 0.8 or earlier and from Board, and empty when
+    /// the repository adopts none.
+    #[serde(default)]
+    pub(crate) standards: Option<Vec<PinnedStandard>>,
+}
+
+impl Report {
+    /// Returns the imposed rule `id`, which the report holds also when no
+    /// check is bound to it, or `None`.
+    pub(crate) fn imposed_rule(&self, id: &str) -> Option<&RuleRow> {
+        self.rules
+            .iter()
+            .find(|rule| rule.source == RuleSource::Imposed && rule.id == id)
+    }
+}
+
+/// The version of one standard that a repository's adoption map names. One
+/// standard has two entries when two of the repository's maps differ.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct PinnedStandard {
+    /// The standard, such as `rust-standards`.
+    pub(crate) standard: String,
+    /// The repository that publishes the standard, `owner/repo`, or null.
+    pub(crate) source: Option<String>,
+    /// The version the map names, such as `0.1.0` or `draft`, or null.
+    pub(crate) version: Option<String>,
+    /// The commit the map or its index names, which may be short, or null.
+    pub(crate) commit: Option<String>,
+}
+
+impl PinnedStandard {
+    /// Returns the repository to ask GitHub about and the commit pinned in
+    /// it, or `None` when the entry lacks one or names none that GitHub
+    /// could hold.
+    pub(crate) fn askable(&self) -> Option<(RepositoryName, PinCommit)> {
+        let source = RepositoryName::parse(self.source.as_deref()?)?;
+        let commit = PinCommit::new(self.commit.as_deref()?)?;
+        Some((source, commit))
+    }
 }
 
 /// The repository a report measured.
@@ -554,7 +600,8 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
 }
 
 /// Returns a `rules/report/v3` report with each result that only trew's
-/// report writes read as unknown, because v3 does not list it.
+/// report writes read as unknown, and with no list of standards, because v3
+/// has neither.
 fn without_trews_results(mut report: Report) -> Report {
     for rule in &mut report.rules {
         if matches!(
@@ -564,6 +611,7 @@ fn without_trews_results(mut report: Report) -> Report {
             rule.result = RuleResult::Unknown;
         }
     }
+    report.standards = None;
     report
 }
 

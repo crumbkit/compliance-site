@@ -2,8 +2,9 @@
 //! reads, the imposed rule set they are compared with, and how old a run may
 //! be before it reads stale. `compliance-site/config/v2` adds each
 //! repository's kind, the roll-ups of the page's summary and the repositories
-//! the page leaves out. A `compliance-site/config/v1` file still reads, and
-//! its page has no summary.
+//! the page leaves out, and `compliance-site/config/v3` adds the matrix rows
+//! that the config names itself ([`rows`]). A v2 file still reads, and so does a
+//! `compliance-site/config/v1` file, whose page has no summary.
 //!
 //! [`Config::parse`] reads the text into the typed config, or returns a
 //! [`ConfigProblem`] that names the line of the first thing it refuses. The
@@ -24,15 +25,20 @@ use crate::spawn::{ArtifactName, BranchName, WorkflowName};
 mod checks;
 mod lenient;
 pub(super) mod rollup;
+pub(super) mod rows;
 pub(super) mod source;
 
-use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
+use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpFileV3, RollUpPlan};
+use self::rows::{NamedRow, RowFile};
 
 /// The id of a config with no roll-ups.
 pub(crate) const SCHEMA_V1: &str = "compliance-site/config/v1";
 
 /// The id of a config whose page has a summary.
 pub(crate) const SCHEMA_V2: &str = "compliance-site/config/v2";
+
+/// The id of a config that may name rows of the matrix itself.
+pub(crate) const SCHEMA_V3: &str = "compliance-site/config/v3";
 
 /// A config's version, which its `schema` key names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +47,8 @@ enum Version {
     V1,
     /// [`SCHEMA_V2`].
     V2,
+    /// [`SCHEMA_V3`].
+    V3,
 }
 
 /// The imposed set's root when the config names none.
@@ -184,6 +192,80 @@ impl From<ConfigFile> for ConfigFileV2 {
     }
 }
 
+/// A `compliance-site/config/v3` file, as a person writes it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "compliance-site/config/v3")]
+pub(crate) struct ConfigFileV3 {
+    /// `compliance-site/config/v3`.
+    // [`lenient::problem`] checks the id before this type is read.
+    #[serde(rename = "schema")]
+    _schema: String,
+    /// The name of the set of repositories the page covers, such as
+    /// `platform`, which the page's heading and its coverage card use.
+    title: String,
+    /// The most whole days since a report or a suite's run before it reads
+    /// stale, 7 when left out.
+    #[serde(default)]
+    #[schemars(with = "Option<u32>", range(min = 1))]
+    stale_after_days: Option<Spanned<u32>>,
+    /// Where each repository's report comes from, unless the repository
+    /// names its own source. `compliance-site fetch` reads it, and
+    /// the build reads only its `every_hours`.
+    #[serde(default)]
+    source: Option<SourceFile>,
+    /// Where the suites' runs come from, which the build checks and does
+    /// not read.
+    #[serde(default, rename = "audits")]
+    _audits: Option<Audits>,
+    /// How often the controls job builds the pages.
+    #[serde(default)]
+    build: Option<Build>,
+    /// The imposed rule set that every repository's rules are compared
+    /// with.
+    imposed: ImposedFile,
+    /// Each repository whose report the build reads, in the order the
+    /// pages show them.
+    #[schemars(with = "Vec<RepositoryFileV2>")]
+    repositories: Vec<Spanned<RepositoryFileV2>>,
+    /// How the Compliance page's matrix draws groups of rules, and the rows
+    /// that the config itself names; each group's rule draws in a row of its
+    /// own when left out.
+    #[serde(default)]
+    matrix: Option<MatrixFileV3>,
+    /// The lines of the summary's roll-ups by language and by configuration.
+    #[serde(default)]
+    rollup: RollUpFileV3,
+    /// The repositories the page leaves out, each with the reason, and how
+    /// many private ones it leaves out without naming them.
+    #[serde(default)]
+    #[schemars(with = "Vec<LeftOutFile>")]
+    left_out: Vec<Spanned<LeftOutFile>>,
+}
+
+impl From<ConfigFileV2> for ConfigFileV3 {
+    /// The same config with no row of its own.
+    fn from(file: ConfigFileV2) -> Self {
+        Self {
+            _schema: file._schema,
+            title: file.title,
+            stale_after_days: file.stale_after_days,
+            source: file.source,
+            _audits: file._audits,
+            build: file.build,
+            imposed: file.imposed,
+            repositories: file.repositories,
+            matrix: file.matrix.map(|matrix| MatrixFileV3 {
+                one_row: matrix.one_row,
+                written: matrix.written,
+                row: Vec::new(),
+            }),
+            rollup: file.rollup.into(),
+            left_out: file.left_out,
+        }
+    }
+}
+
 /// How the matrix draws groups of rules, as a person writes it.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -199,6 +281,29 @@ struct MatrixFile {
     #[serde(default)]
     #[schemars(with = "Option<Written>")]
     written: Option<Spanned<String>>,
+}
+
+/// How the matrix draws groups of rules, and the rows a v3 config names, as a
+/// person writes it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct MatrixFileV3 {
+    /// The paths of the groups whose members draw as one row, such as
+    /// `/rules/groups/toolchains`, in the order the matrix lists them. A
+    /// report must carry each group, and no rule may be in two of them.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    one_row: Vec<Spanned<String>>,
+    /// `per-rule`, the default, draws each written rule in a row of its
+    /// own; `per-group` draws the written rules of each group as one row.
+    #[serde(default)]
+    #[schemars(with = "Option<Written>")]
+    written: Option<Spanned<String>>,
+    /// Each row of rules that the config picks by path, from any group, in
+    /// the order the page lists them.
+    #[serde(default)]
+    #[schemars(with = "Vec<RowFile>")]
+    row: Vec<Spanned<RowFile>>,
 }
 
 /// How the matrix draws written rules.
@@ -219,6 +324,8 @@ pub(crate) struct Matrix {
     pub(crate) one_row: Vec<OneRow>,
     /// How the written rules draw.
     pub(crate) written: Written,
+    /// The rows the config names, in its order; empty for a v1 or v2 config.
+    pub(crate) rows: Vec<NamedRow>,
 }
 
 /// A group the config names in `[matrix] one_row`.
@@ -606,8 +713,8 @@ fn trial_folder(
 }
 
 impl Config {
-    /// Reads `text`, a `compliance-site/config/v1` or
-    /// `compliance-site/config/v2` file.
+    /// Reads `text`, a `compliance-site/config/v1`,
+    /// `compliance-site/config/v2` or `compliance-site/config/v3` file.
     ///
     /// # Errors
     ///
@@ -617,8 +724,9 @@ impl Config {
     /// workflow, artifact or branch that breaks its rule, a repository's
     /// name is not `owner/repo`, a repository is named twice, one repository's report is another's fetch record, as for
     /// `owner/app` and `owner/app.fetch`, `[imposed] trial` is not under
-    /// `[imposed] root`, or a v2 config gives a repository no kind or breaks
-    /// a rule of [`rollup::plan`] or of [`rollup::private_of`].
+    /// `[imposed] root`, or a v2 or v3 config gives a repository no kind or
+    /// breaks a rule of [`rollup::plan`], of [`rollup::private_of`] or of
+    /// [`rows::read`].
     #[cfg(test)]
     pub(crate) fn parse(text: &str) -> Result<Self, ConfigProblem> {
         Self::parse_from(text, Origin::File)
@@ -725,7 +833,7 @@ impl Config {
                     format!("repository {name} is named twice"),
                 ));
             }
-            if version == Version::V2 {
+            if version != Version::V1 {
                 needs_kind(&name, repository.kind, line)?;
             }
             let (source, every_hours) = match &repository.source {
@@ -753,16 +861,23 @@ impl Config {
         }
         let root = file.imposed.root.unwrap_or_else(|| DEFAULT_ROOT.to_owned());
         let trial = trial_folder(text, &root, file.imposed.trial.as_ref())?;
+        let imposed = Imposed {
+            name: file.imposed.name,
+            from: file.imposed.from,
+            root,
+            trial,
+        };
         let matrix = file
             .matrix
-            .map(|matrix| matrix_of(text, matrix))
+            .map(|matrix| matrix_of(text, matrix, &imposed))
             .transpose()?
             .unwrap_or_default();
         let rollups = match version {
             Version::V1 => None,
-            Version::V2 => Some(rollup::plan(
+            Version::V2 | Version::V3 => Some(rollup::plan(
                 text,
                 file.rollup,
+                (version == Version::V3).then_some(matrix.rows.as_slice()),
                 file.left_out,
                 left_out_private,
                 &seen,
@@ -772,12 +887,7 @@ impl Config {
             title: file.title,
             stale_after_days,
             every_hours,
-            imposed: Imposed {
-                name: file.imposed.name,
-                from: file.imposed.from,
-                root,
-                trial,
-            },
+            imposed,
             repositories,
             matrix,
             rollups,
@@ -792,14 +902,16 @@ impl Config {
 ///
 /// As [`rollup::private_of`], and an invalid config when the text is not
 /// TOML, or a key is unknown, missing or of the wrong type.
-fn typed(text: &str, version: Version) -> Result<(ConfigFileV2, Option<u64>), ConfigProblem> {
+fn typed(text: &str, version: Version) -> Result<(ConfigFileV3, Option<u64>), ConfigProblem> {
     let left_out_private = match version {
         Version::V1 => None,
-        Version::V2 => rollup::private_of(text)?,
+        Version::V2 | Version::V3 => rollup::private_of(text)?,
     };
     let file = match version {
-        Version::V1 => toml::from_str::<ConfigFile>(text).map(ConfigFileV2::from),
-        Version::V2 => toml::from_str(text),
+        Version::V1 => toml::from_str::<ConfigFile>(text)
+            .map(|file| ConfigFileV3::from(ConfigFileV2::from(file))),
+        Version::V2 => toml::from_str::<ConfigFileV2>(text).map(ConfigFileV3::from),
+        Version::V3 => toml::from_str(text),
     }
     .map_err(|error| {
         ConfigProblem::invalid(
@@ -810,7 +922,7 @@ fn typed(text: &str, version: Version) -> Result<(ConfigFileV2, Option<u64>), Co
     Ok((file, left_out_private))
 }
 
-/// Checks that a config v2 repository names its kind.
+/// Checks that a repository of a v2 or v3 config names its kind.
 ///
 /// # Errors
 ///
@@ -836,8 +948,8 @@ fn needs_kind(
 /// # Errors
 ///
 /// Returns an invalid config at the key's line when `written` is neither
-/// `per-rule` nor `per-group`.
-fn matrix_of(text: &str, matrix: MatrixFile) -> Result<Matrix, ConfigProblem> {
+/// `per-rule` nor `per-group`, and as [`rows::read`] does.
+fn matrix_of(text: &str, matrix: MatrixFileV3, imposed: &Imposed) -> Result<Matrix, ConfigProblem> {
     let written = match matrix.written {
         None => Written::PerRule,
         Some(word) => match word.get_ref().as_str() {
@@ -859,7 +971,11 @@ fn matrix_of(text: &str, matrix: MatrixFile) -> Result<Matrix, ConfigProblem> {
             group: group.into_inner(),
         })
         .collect();
-    Ok(Matrix { one_row, written })
+    Ok(Matrix {
+        one_row,
+        written,
+        rows: rows::read(text, matrix.row, imposed)?,
+    })
 }
 
 /// Returns the line, from 1, that holds the byte at `offset` of `text`.

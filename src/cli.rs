@@ -17,8 +17,12 @@ use crumbkit_usage::{
 };
 
 use crate::commit::Commit;
-use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
-use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, ConfigSource};
+use crate::compliance::fetch::{
+    COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD, COMPLIANCE_STANDARDS_RECORD,
+};
+use crate::compliance::{
+    COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, COMPLIANCE_CONFIG_V3, ConfigSource,
+};
 
 /// Build a compliance page from the rules reports of many repositories.
 #[derive(Debug, Parser)]
@@ -44,7 +48,9 @@ pub const TOOL: Tool = Tool::new().help(
         .file_formats(&[
             COMPLIANCE_CONFIG,
             COMPLIANCE_CONFIG_V2,
+            COMPLIANCE_CONFIG_V3,
             COMPLIANCE_FETCH_RECORD,
+            COMPLIANCE_STANDARDS_RECORD,
         ])
         .root_verbs(
             &["build", "fetch"],
@@ -272,14 +278,15 @@ pub(crate) enum EnvironmentVerb {
 /// The arguments of `compliance-site fetch`.
 #[derive(Debug, Args)]
 pub(crate) struct FetchArgs {
-    /// The compliance-site/config/v2 or v1 file, whose sources say where
+    /// The compliance-site/config/v3, v2 or v1 file, whose sources say where
     /// each report comes from, or board:<path> for a record in the board
     /// that COMPLIANCE_SITE_BOARD names, or the personal board.
     #[arg(long, value_name = "FILE")]
     pub(crate) config: ConfigSource,
 
     /// The directory to write each report into, at <owner>/<repo>.json,
-    /// with its record at <owner>/<repo>.fetch.json.
+    /// with its record at <owner>/<repo>.fetch.json, and the newest versions
+    /// of the pinned standards at standards.fetch.json.
     #[arg(long, value_name = "DIR")]
     pub(crate) reports: PathBuf,
 }
@@ -289,7 +296,7 @@ pub(crate) struct FetchArgs {
 pub(crate) struct BuildArgs {
     /// The config: a file, or board:<path>.
     ///
-    /// The compliance-site/config/v2 or v1 file, or board:<path> for a
+    /// The compliance-site/config/v3, v2 or v1 file, or board:<path> for a
     /// record in the board that COMPLIANCE_SITE_BOARD names, or the personal
     /// board.
     #[arg(long, value_name = "FILE")]

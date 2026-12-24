@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "compliance-site/standards/v1",
+  "description": "The record standards.fetch.json that compliance-site fetch wrote beside the reports: the newest version of each standard that a report pins, and how many releases or commits each pin is behind it.",
+  "$ref": "#/$defs/StandardsRecord",
+  "$defs": {
+    "NewestBy": {
+      "description": "What a standard's versions are told by.",
+      "oneOf": [
+        {
+          "description": "Its published releases.",
+          "type": "string",
+          "const": "release"
+        },
+        {
+          "description": "The commits on its branch main, because it has no full release.",
+          "type": "string",
+          "const": "commit"
+        }
+      ]
+    },
+    "NewestVersion": {
+      "description": "The newest version of a standard.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "Whether `name` is a release or a commit.",
+          "$ref": "#/$defs/NewestBy"
+        },
+        "name": {
+          "description": "The release's version, such as `0.6.19` for the tag `v0.6.19`, or the\nfull commit.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "name"
+      ]
+    },
+    "PinRead": {
+      "description": "One pinned version of a standard and how far it is behind the newest.",
+      "type": "object",
+      "properties": {
+        "behind": {
+          "description": "How many releases, or commits to `profiles/`, came after the pin; null\nwhen that is not known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "code": {
+          "description": "`compliance-site::compliance::compare_failed` when GitHub could not\ncompare the pin with the newest commit; null otherwise, also for a pin\nwhose version is no release of its source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "description": "The commit the report names, as short as the report gives it.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version the report names; null when it names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "commit"
+      ]
+    },
+    "StandardSource": {
+      "description": "One repository that publishes a pinned standard.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Why `newest` is null: `compliance-site::compliance::no_gh` when gh did\nnot start, or `compliance-site::compliance::gh_failed` when GitHub\nrefused or did not answer. Null otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "newest": {
+          "description": "Its newest version; null when GitHub did not give it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewestVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pins": {
+          "description": "Each version and commit that a report pins, once each.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PinRead"
+          }
+        },
+        "source": {
+          "description": "The repository, `owner/repo`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "pins"
+      ]
+    },
+    "StandardsRecord": {
+      "title": "compliance-site/standards/v1",
+      "description": "What one fetch learned of the standards that the reports pin.",
+      "type": "object",
+      "properties": {
+        "fetched_at": {
+          "description": "When the fetch ran, in UTC.",
+          "type": "string"
+        },
+        "schema": {
+          "description": "`compliance-site/standards/v1`.",
+          "type": "string"
+        },
+        "sources": {
+          "description": "Each repository that publishes a pinned standard, by name; empty when\nno report pins one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StandardSource"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "fetched_at",
+        "sources"
+      ]
+    }
+  }
+}

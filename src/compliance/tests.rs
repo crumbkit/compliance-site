@@ -17,6 +17,7 @@ use super::state::{self, CellState};
 mod declared;
 mod imposed;
 mod joined;
+mod pins;
 mod requirement;
 mod rollup;
 mod suites;
@@ -780,7 +781,7 @@ fn the_fixture_config_reads_with_its_defaults_applied() {
 fn a_config_of_another_schema_is_refused_at_its_line() {
     let text = CONFIG.replace(
         "schema = \"compliance-site/config/v1\"",
-        "schema = \"compliance-site/config/v3\"",
+        "schema = \"compliance-site/config/v9\"",
     );
     let problem = Config::parse(&text).unwrap_err();
     assert_eq!(problem.line, Some(3), "{}", problem.message);
@@ -1478,8 +1479,8 @@ fn two_reports_that_give_one_rule_different_targets_take_the_first_by_repository
         panic!("one warning: {:?}", document.warnings)
     };
     assert_eq!(warning.code, document::REPORTS_DISAGREE);
-    assert_eq!(warning.rule, "/rules/rust/server");
-    assert_eq!(warning.field, "targets");
+    assert_eq!(warning.rule.as_deref(), Some("/rules/rust/server"));
+    assert_eq!(warning.field.as_deref(), Some("targets"));
     assert_eq!(warning.reports, ["owner/api", "owner/app"]);
     assert!(
         warning.message.contains("/rules/rust/server")
@@ -1519,15 +1520,15 @@ fn a_reports_null_judging_suite_decides_and_a_later_report_that_names_one_warns(
         rule["judged_by"] = Value::Null;
     });
     assert_eq!(imposed(&document, "/rules/rust/docs").judged_by, None);
-    let fields: Vec<(&str, &[String])> = document
+    let fields: Vec<(Option<&str>, &[String])> = document
         .warnings
         .iter()
-        .map(|warning| (warning.field.as_str(), warning.reports.as_slice()))
+        .map(|warning| (warning.field.as_deref(), warning.reports.as_slice()))
         .collect();
     assert_eq!(
         fields,
         [(
-            "judged_by",
+            Some("judged_by"),
             &["owner/api".to_owned(), "owner/app".to_owned()][..]
         )]
     );
@@ -1551,7 +1552,7 @@ fn a_reports_null_owing_record_decides_and_a_later_report_that_names_one_warns()
     let [warning] = document.warnings.as_slice() else {
         panic!("one warning: {:?}", document.warnings)
     };
-    assert_eq!(warning.field, "owed_by");
+    assert_eq!(warning.field.as_deref(), Some("owed_by"));
     assert_eq!(warning.reports, ["owner/api", "owner/app"]);
 }
 
@@ -1641,7 +1642,9 @@ fn stated_recovery(error: &super::ComplianceError) -> crumbkit::Recovery {
             "install gh on PATH, give it a token with Actions read on each repository in GH_TOKEN"
         }
         E::FetchBusy { .. } => "wait for the other fetch to end",
-        E::FetchLockUnwritable { .. } => "make the reports directory writable",
+        E::FetchLockUnwritable { .. } | E::StandardsUnwritable { .. } => {
+            "make the reports directory writable"
+        }
     };
     Recovery::after(repair, Then::Retry)
 }
@@ -1690,6 +1693,7 @@ fn each_compliance_error_states_its_repair_and_a_retry_or_the_program_step() {
             lock: lock(),
             message: message(),
         },
+        E::StandardsUnwritable { message: message() },
     ];
     for error in &errors {
         assert_eq!(error.recovery(), stated_recovery(error), "{error:?}");
@@ -1727,6 +1731,12 @@ fn each_compliance_error_line_ends_on_what_happened_to_the_files() {
                 message: "denied".to_owned(),
             },
             "cannot write the site: denied; the earlier file that failed to be replaced is unchanged",
+        ),
+        (
+            E::StandardsUnwritable {
+                message: "denied".to_owned(),
+            },
+            "the fetch cannot write the standards record: denied; the reports are written, and an earlier record is unchanged",
         ),
         (
             E::NoPage,
