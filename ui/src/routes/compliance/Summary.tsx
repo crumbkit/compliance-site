@@ -105,7 +105,7 @@ function RepositoryName({ name }: { readonly name: string }) {
   );
 }
 
-/** One line of a card: its counts, or why nothing measures it. */
+/** One line of a card: its counts, or the sentence it has in their place. */
 function Line({
   card,
   line,
@@ -127,8 +127,11 @@ function Line({
         {line.detail === null ? null : <span className="cs-who">{line.detail}</span>}
       </th>
       {line.counts === null ? (
-        <td colSpan={COUNT_STATES.length} className="cs-cap">
-          <b>Not measured.</b> {line.reason}
+        <td
+          colSpan={COUNT_STATES.length}
+          className={line.lead === undefined ? "cs-cap" : undefined}
+        >
+          <b>{line.lead ?? "Not measured."}</b> {line.reason}
         </td>
       ) : (
         line.counts.map((count) => (

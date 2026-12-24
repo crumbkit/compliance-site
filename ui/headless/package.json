@@ -29,6 +29,8 @@
     "./trial": "./src/trial.ts",
     "./joined": "./src/joined.ts",
     "./shown": "./src/shown.ts",
+    "./named": "./src/named.ts",
+    "./pins": "./src/pins.ts",
     "./summary": "./src/summary.ts"
   },
   "publishConfig": {
@@ -92,6 +94,14 @@
       "./shown": {
         "types": "./dist/shown.d.ts",
         "default": "./dist/shown.js"
+      },
+      "./named": {
+        "types": "./dist/named.d.ts",
+        "default": "./dist/named.js"
+      },
+      "./pins": {
+        "types": "./dist/pins.d.ts",
+        "default": "./dist/pins.js"
       },
       "./summary": {
         "types": "./dist/summary.d.ts",

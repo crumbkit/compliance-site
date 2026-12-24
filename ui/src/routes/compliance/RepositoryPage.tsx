@@ -1,6 +1,6 @@
 // One repository's page of the site (signed artboard 55, the snapshot of
-// artboard 47): its measured rules, zero rules, suites and written rules,
-// the detail of the rule the address selects, how the states are read, and
+// artboard 47): its measured rules, zero rules, suites, pinned
+// standards and written rules, the detail of the rule the address selects, how the states are read, and
 // where the report came from.
 
 import { namedRun } from "@crumbkit/compliance-headless/runs";
@@ -9,6 +9,7 @@ import { useRepositoryCompliance } from "@crumbkit/compliance-react/useRepositor
 import { useMemo } from "react";
 import { placeHash } from "@/compliance-site/address";
 import type { PageProps } from "./CompliancePage.tsx";
+import { PinsCard } from "./PinsCard.tsx";
 import { GreenLine, PhraseText, RunLink, StateMark, TrialTag } from "./parts.tsx";
 
 /** The repository page of `name` in `document`. */
@@ -210,6 +211,8 @@ export function RepositoryPage({
               </table>
             </section>
           )}
+
+          <PinsCard document={document} column={column} />
 
           {view.written.count === 0 ? null : (
             <section className="cs-card" aria-labelledby="written-heading">

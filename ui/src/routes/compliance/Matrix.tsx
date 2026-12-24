@@ -2,31 +2,29 @@
 // organisation over its repositories' columns, each column's remove menu,
 // one row per rule, suite or joined group with each repository's own value
 // under its chip, a line for each hidden category, and the trial rows of
-// signed artboard 60. A joined row's cell opens the group panel; any other
-// cell links to its rule on the repository's page.
+// signed artboard 60. The versions of the standards that the repositories
+// pin come before the written rules.
 import { captionKey } from "@crumbkit/compliance-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/compliance-headless/document";
 import { type MatrixRow, matrixHeading } from "@crumbkit/compliance-headless/matrix";
+import { unknownPins } from "@crumbkit/compliance-headless/pins";
 import {
   type Category,
   type MatrixLayout,
   sharedHeading,
 } from "@crumbkit/compliance-headless/shown";
-import { shortName } from "@crumbkit/compliance-headless/words";
 import type { useCompliance } from "@crumbkit/compliance-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useState } from "react";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
 import { MatrixHead } from "./MatrixHead.tsx";
-import { chipClass, repositoryHash, StateChip, StateMark, TrialTag } from "./parts.tsx";
+import { MatrixLine, type PanelPlace } from "./MatrixLine.tsx";
+import { PinRows } from "./PinRows.tsx";
+import { StateMark } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
 import { TrialSection } from "./TrialSection.tsx";
 
-/** The cell the group panel shows: its row's key and its column's index. */
-export interface PanelPlace {
-  readonly key: string;
-  readonly index: number;
-}
+export type { PanelPlace };
 
 /** Each section's heading, and its shorter form at phone width (artboard 73). */
 const HEADINGS: Readonly<Record<string, { long: string; short: string }>> = {
@@ -36,22 +34,6 @@ const HEADINGS: Readonly<Record<string, { long: string; short: string }>> = {
   written: { long: "Written rules, judged by a review or a CI job", short: "Written" },
   grouped: { long: "Written rules, one row per group", short: "Written" },
 };
-
-/** Returns the path of the document row a matrix row's cell in `column` comes from, which the cell's link selects. */
-function cellRule(row: MatrixRow, name: string): string {
-  if (row.rows.length === 1) return row.rows[0]?.id ?? row.id;
-  const own = row.id.replace("<repo>", shortName(name));
-  return row.rows.find((each) => each.id === own)?.id ?? row.rows[0]?.id ?? row.id;
-}
-
-/** Returns the code of a cell its readable report refused, such as a checker's failure, or null. */
-function refusalCode(row: MatrixRow, index: number, name: string): string | null {
-  if (row.joined !== null) return null;
-  const own = row.rows.find((each) => each.id === cellRule(row, name));
-  const cell = own?.cells[index];
-  if (cell === undefined || cell.state !== "not_readable") return null;
-  return cell.code;
-}
 
 /** The consecutive columns of one organisation, which share one header. */
 interface OrgRun {
@@ -84,182 +66,9 @@ function columnWidth(count: number): string {
   return "";
 }
 
-/** What every line of the matrix is given. */
-interface LineProps {
-  readonly document: ComplianceDocument;
-  /** Whether the document draws groups as rows, which artboards 66 to 74 draw; otherwise signed artboard 54. */
-  readonly grouped: boolean;
-  /** The repositories the reader added on this visit, whose cells are tinted. */
-  readonly added: readonly string[];
-  readonly columns: readonly number[];
-  readonly panel: PanelPlace | null;
-  readonly openPanel: (place: PanelPlace | null) => void;
-}
-
-/** A row's title, with a joined row's rule count and members under it, or the concern of a rule named by its id. */
-function RowName({ row, panel }: { readonly row: MatrixRow; readonly panel: boolean }) {
-  const ids = row.ids;
-  const at = ids === null ? -1 : ids.indexOf(" · ");
-  const count = ids === null || at === -1 ? ids : ids.slice(0, at);
-  const names = ids === null || at === -1 ? null : ids.slice(at);
-  return (
-    <td className="cs-name">
-      {row.name}
-      {row.trial ? <TrialTag /> : null}
-      {row.concern === null ? null : <span className="cs-ids">{row.concern}</span>}
-      {ids === null ? null : (
-        // A phone draws a written group's title alone (artboard 73).
-        <span className={row.section === "written" ? "cs-ids cs-wide-only" : "cs-ids"}>
-          {count}
-          {panel ? ` · ${row.checker}` : <span className="cs-ids-names">{names}</span>}
-        </span>
-      )}
-    </td>
-  );
-}
-
 /** Over a page without [matrix]: what sits under each column's name (signed artboard 54). */
 const PLAIN_CAPTION =
   "Under each name: the age of its newest report at the snapshot. Under a suite's state: run age · commits since.";
-
-/**
- * A cell in a column with no report: a trial row's dashed chip, a grouped
- * page's "no report" chip (artboard 74), or the cell's word in grey on a
- * page without [matrix] (signed artboard 54).
- */
-function NoReportCell({
-  row,
-  word,
-  grouped,
-}: {
-  readonly row: MatrixRow;
-  readonly word: string;
-  readonly grouped: boolean;
-}) {
-  if (row.trial) return <StateChip word={word} trial />;
-  if (grouped) return <span className={chipClass("stale")}>no report</span>;
-  return <span className="cs-cap">{word}</span>;
-}
-
-/** One row of the matrix, with a cell for each shown repository. */
-function MatrixLine({
-  document,
-  grouped,
-  added,
-  row,
-  columns,
-  panel,
-  openPanel,
-}: LineProps & { readonly row: MatrixRow }) {
-  const suite = row.section === "suite";
-  const wide = columns.length <= 2;
-  const tips = useId();
-  return (
-    <tr>
-      <RowName row={row} panel={panel !== null} />
-      {panel !== null ? null : (
-        <td className="cs-kind">
-          {/* A suite's checker is its pattern, set in mono; a group's
-              "suite, written" is words, in the column's plain face. */}
-          {suite && row.joined === null ? (
-            <span className="cs-mono" style={{ fontSize: 12 }}>
-              {row.checker}
-            </span>
-          ) : (
-            row.checker
-          )}
-        </td>
-      )}
-      {columns.map((index) => {
-        const cell = row.cells[index];
-        const column = document.repositories[index];
-        if (cell === undefined || column === undefined) return <td key={index} className="cs-r" />;
-        // A column added on this visit keeps its tint down every cell (artboard 68).
-        const r = added.includes(column.name) ? "cs-r cs-added" : "cs-r";
-        if (cell.state === "absent") {
-          return (
-            <td key={cell.repository} className={`${r} cs-dash`} title={cell.title ?? undefined}>
-              <span aria-hidden="true">{cell.word}</span>
-              <span className="cs-visually-hidden">{cell.spoken}</span>
-            </td>
-          );
-        }
-        if (column.report === "no_report" || column.report === "invalid_report") {
-          return (
-            <td key={cell.repository} className={r}>
-              <NoReportCell row={row} word={cell.word} grouped={grouped} />
-            </td>
-          );
-        }
-        const valueSpans = (values: MatrixRow["cells"][number]["values"], className: string) =>
-          values.map((value) => (
-            <span
-              key={value.text}
-              className={value.bad ? `cs-cap cs-bad ${className}` : `cs-cap ${className}`}
-              aria-hidden="true"
-            >
-              {value.text}
-            </span>
-          ));
-        // Two columns leave room for every member's value, except on a phone,
-        // which keeps the one value artboard 73 shows.
-        const shown = wide ? (
-          <>
-            {valueSpans(cell.wide, "cs-vals-wide")}
-            {valueSpans(cell.values, "cs-vals-narrow")}
-          </>
-        ) : (
-          valueSpans(cell.values, "")
-        );
-        if (row.joined !== null) {
-          const selected = panel?.key === row.key && panel.index === index;
-          return (
-            <td key={cell.repository} className={selected ? `${r} cs-sel` : r}>
-              <button
-                type="button"
-                className="cs-plain cs-cellbtn"
-                aria-label={cell.spoken}
-                aria-pressed={selected}
-                onClick={() => openPanel(selected ? null : { key: row.key, index })}
-              >
-                <StateMark word={cell.word} />
-              </button>
-              {shown}
-            </td>
-          );
-        }
-        const refused = refusalCode(row, index, column.name);
-        const tip = cell.tip;
-        const tipId = `${tips}-${index}`;
-        return (
-          <td key={cell.repository} className={tip === null ? r : `${r} cs-tipc`}>
-            <a
-              href={repositoryHash(column.name, cellRule(row, column.name))}
-              aria-label={refused === null ? cell.spoken : `${cell.spoken}, ${refused}`}
-              aria-describedby={tip === null ? undefined : tipId}
-            >
-              <StateMark word={cell.word} trial={row.trial} />
-            </a>
-            {tip === null ? null : (
-              // Hovering the cell or focusing its link shows the reason (the opted-out mockup).
-              <span className="cs-tip" role="tooltip" id={tipId}>
-                <b>{tip.title}</b>
-                {tip.text}
-                {tip.source === null ? null : <span className="cs-src">{tip.source}</span>}
-              </span>
-            )}
-            {refused === null ? null : (
-              <span className="cs-cap cs-mono" aria-hidden="true">
-                {refused}
-              </span>
-            )}
-            {shown}
-          </td>
-        );
-      })}
-    </tr>
-  );
-}
 
 /** A section's heading row, with the button that hides its category. */
 function SectionHeading({
@@ -320,6 +129,13 @@ export function MatrixCard({
   const grouped = (document.joined ?? []).length > 0;
   const line = { document, grouped, added: stored.added, columns, panel, openPanel };
   const writtenJoined = view.written.rows.some((row) => row.joined !== null);
+  const writtenOpen = writtenJoined || view.written.rows.some((row) => row.named !== null);
+  // A pin has no state, so a filter that keeps the rows in one state keeps no pin.
+  const pinned =
+    !narrowed &&
+    view.show !== "not_current" &&
+    (filters.tile === "all" || filters.tile === "no_report");
+  const unknown = pinned ? unknownPins(document, columns) : null;
   const trial = view.trial;
   const hiddenLine = (category: Category) => {
     const hidden = layout.hidden.find((each) => each.category === category);
@@ -409,6 +225,7 @@ export function MatrixCard({
           </span>
         )}
       </div>
+      {unknown === null ? null : <div className="cs-cap">{unknown}</div>}
       <div className="cs-scroll">
         <table className={grouped ? `cs-mx cs-grouped ${columnWidth(columns.length)}` : "cs-mx"}>
           <thead>
@@ -447,7 +264,8 @@ export function MatrixCard({
             {hiddenLine("measured")}
             {section("suite")}
             {hiddenLine("suites")}
-            {written.length === 0 || !writtenJoined ? null : (
+            {pinned ? <PinRows span={span} {...line} /> : null}
+            {written.length === 0 || !writtenOpen ? null : (
               <>
                 <SectionHeading
                   heading={HEADINGS.grouped ?? { long: "", short: "" }}
@@ -459,7 +277,7 @@ export function MatrixCard({
                 ))}
               </>
             )}
-            {written.length === 0 || writtenJoined ? null : (
+            {written.length === 0 || writtenOpen ? null : (
               <>
                 <SectionHeading
                   heading={heading("written")}
@@ -484,7 +302,7 @@ export function MatrixCard({
             )}
             {hiddenLine("written")}
           </tbody>
-          {written.length === 0 || writtenJoined ? null : (
+          {written.length === 0 || writtenOpen ? null : (
             <tbody {...(narrowed ? {} : page.getWrittenRegionProps())}>
               {written.map((row) => (
                 <MatrixLine key={row.key} row={row} {...line} />
