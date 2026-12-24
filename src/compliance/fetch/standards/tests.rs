@@ -9,7 +9,8 @@
 
 use serde_json::json;
 
-use super::{FILE, ReleaseJson, StandardsRecord, lines, read, releases_after, version_of, write};
+use super::questions::{ReleaseJson, lines, releases_after, version_of};
+use super::{FILE, StandardsRecord, read, write};
 use crate::compliance::report::Unread;
 
 /// Three full releases and a prerelease, not in the order of publication,

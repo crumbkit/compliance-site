@@ -14,6 +14,11 @@ use toml::de::{DeTable, DeValue};
 use super::rows::NamedRow;
 use super::{ConfigProblem, RepositoryName, line_of};
 
+mod v3;
+
+use self::v3::Counted;
+pub(super) use self::v3::RollUpFileV3;
+
 #[cfg(test)]
 mod tests;
 
@@ -98,77 +103,6 @@ struct ConcernFile {
     /// from the imposed set.
     #[serde(default)]
     adoption: bool,
-    /// Why no report measures the concern, as a sentence.
-    #[serde(default)]
-    not_measured: Option<String>,
-}
-
-/// The lines of the roll-ups by language and by configuration concern of a v3
-/// config.
-#[derive(Debug, Default, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RollUpFileV3 {
-    /// Each language, in the order the page lists them.
-    #[serde(default)]
-    #[schemars(with = "Vec<LanguageFile>")]
-    language: Vec<Spanned<LanguageFile>>,
-    /// Each configuration concern, in the order the page lists them.
-    #[serde(default)]
-    #[schemars(with = "Vec<ConcernFileV3>")]
-    concern: Vec<Spanned<ConcernFileV3>>,
-}
-
-impl From<RollUpFile> for RollUpFileV3 {
-    /// The same lines, none of which counts a row.
-    fn from(file: RollUpFile) -> Self {
-        Self {
-            language: file.language,
-            concern: file
-                .concern
-                .into_iter()
-                .map(|spanned| {
-                    let span = spanned.span();
-                    let concern = spanned.into_inner();
-                    Spanned::new(
-                        span,
-                        ConcernFileV3 {
-                            name: concern.name,
-                            detail: concern.detail,
-                            groups: concern.groups,
-                            adoption: concern.adoption,
-                            row: None,
-                            not_measured: concern.not_measured,
-                        },
-                    )
-                })
-                .collect(),
-        }
-    }
-}
-
-/// One configuration concern of a v3 config. It names one of `groups`,
-/// `adoption`, `row` and `not_measured`.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "Concern")]
-struct ConcernFileV3 {
-    /// The concern, such as `Toolchain pins`.
-    name: String,
-    /// What measures it, for people, such as `the Language version group`.
-    #[serde(default)]
-    detail: Option<String>,
-    /// The paths of the groups whose rules and suites the line counts.
-    #[serde(default)]
-    #[schemars(with = "Option<Vec<String>>")]
-    groups: Option<Vec<Spanned<String>>>,
-    /// `true` for the line that judges each repository's report itself: a
-    /// repository is compliant with a current report that does not differ
-    /// from the imposed set.
-    #[serde(default)]
-    adoption: bool,
-    /// The title of the `[[matrix.row]]` whose rules the line counts.
-    #[serde(default)]
-    row: Option<String>,
     /// Why no report measures the concern, as a sentence.
     #[serde(default)]
     not_measured: Option<String>,
@@ -261,8 +195,8 @@ pub struct LeftOut {
 ///
 /// Returns an invalid config at the table's line when a line has no name,
 /// repeats another line's name, does not name exactly one thing to count, or
-/// names a row that no `[[matrix.row]]` has the title of, and when a left-out entry that is not private has no reason or
-/// names no repository;
+/// names a row that no `[[matrix.row]]` has the title of, and when a left-out
+/// entry that is not private has no reason or names no repository;
 /// and at the repository's line when a left-out repository is not
 /// `owner/repo`, is named twice or is one the page covers.
 pub(super) fn plan(
@@ -273,74 +207,14 @@ pub(super) fn plan(
     left_out_private: Option<u64>,
     covered: &BTreeSet<String>,
 ) -> Result<RollUpPlan, ConfigProblem> {
-    let mut languages = Lines::new(text, "[[rollup.language]]", "groups or not_measured");
-    for spanned in file.language {
-        let at = spanned.span().start;
-        let language = spanned.into_inner();
-        languages.add(
-            at,
-            language.name,
-            language.detail,
-            Counted {
-                groups: language.groups,
-                not_measured: language.not_measured,
-                ..Counted::default()
-            },
-        )?;
-    }
-    let mut concerns = Lines::new(
-        text,
-        "[[rollup.concern]]",
-        if rows.is_some() {
-            "groups, adoption = true, row or not_measured"
-        } else {
-            "groups, adoption = true or not_measured"
-        },
-    );
-    for spanned in file.concern {
-        let at = spanned.span().start;
-        let concern = spanned.into_inner();
-        if let Some(row) = &concern.row
-            && !rows
-                .unwrap_or_default()
-                .iter()
-                .any(|named| named.title == *row)
-        {
-            return Err(ConfigProblem::invalid(
-                Some(line_of(text, at)),
-                format!(
-                    "[[rollup.concern]] {:?} counts the row {row:?}, and no [[matrix.row]] has that title",
-                    concern.name
-                ),
-            ));
-        }
-        concerns.add(
-            at,
-            concern.name,
-            concern.detail,
-            Counted {
-                groups: concern.groups,
-                adoption: concern.adoption,
-                row: concern.row,
-                not_measured: concern.not_measured,
-            },
-        )?;
-    }
+    let languages = v3::languages(text, file.language)?;
+    let concerns = v3::concerns(text, file.concern, rows)?;
     Ok(RollUpPlan {
         languages: languages.read,
         concerns: concerns.read,
         left_out: left_out_of(text, left_out, covered)?,
         left_out_private,
     })
-}
-
-/// The keys of which a line names one.
-#[derive(Default)]
-struct Counted {
-    groups: Option<Vec<Spanned<String>>>,
-    adoption: bool,
-    row: Option<String>,
-    not_measured: Option<String>,
 }
 
 /// The lines of one roll-up as they are read.
@@ -380,13 +254,13 @@ impl<'a> Lines<'a> {
         if self.read.iter().any(|line| line.name == name) {
             return Err(refused(format!("two {table} tables are named {name:?}")));
         }
-        let Counted {
-            groups,
-            adoption,
-            row,
-            not_measured,
-        } = counted;
-        let measure = match (groups, adoption, row, not_measured) {
+        let keys = (
+            counted.groups,
+            counted.adoption,
+            counted.row,
+            counted.not_measured,
+        );
+        let measure = match keys {
             (Some(groups), false, None, None) if !groups.is_empty() => Measure::Groups(
                 groups
                     .into_iter()

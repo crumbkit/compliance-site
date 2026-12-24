@@ -45,6 +45,7 @@
 //! which the lock shows belong to no live fetch.
 
 mod fetched;
+mod gh;
 pub(crate) mod record;
 pub(crate) mod standards;
 
@@ -58,8 +59,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub use self::fetched::Fetched;
+use self::gh::started_gh;
 use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
-use self::standards::StandardsRecord;
 use super::config::{Repository, RepositoryName, Source};
 use super::{BoardAccess, ComplianceError, ConfigSource};
 use crate::commit::Commit;
@@ -148,17 +149,6 @@ pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
         "The record beside a report that compliance-site fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.",
     ),
 );
-
-/// The record that `compliance-site fetch` writes in the reports directory,
-/// which `compliance build` reads.
-pub(crate) const COMPLIANCE_STANDARDS_RECORD: FileFormat = FileFormat::new(Document::<
-    StandardsRecord,
->::new(
-    "compliance-site",
-    "standards",
-    1,
-    "The record standards.fetch.json that compliance-site fetch wrote beside the reports: the newest version of each standard that a report pins, and how many releases or commits each pin is behind it.",
-));
 
 /// What `compliance-site fetch` is given.
 #[derive(Clone, Debug)]
@@ -330,18 +320,12 @@ pub fn fetch(request: &FetchRequest) -> Result<Fetched, ComplianceError> {
     // A stable sort keeps the config's order within the failed rows and
     // within the others.
     rows.sort_by_key(|row| !row.failed());
-    let asked = standards::asked(&request.reports, &config, &fetched_at, || {
+    let unnamed_sources = standards::learned(&request.reports, &config, &fetched_at, || {
         gh.or_else(|| started_gh(request.gh.as_ref()).ok())
-    });
-    // A killed fetch may have left a temporary file of the record.
-    recover_and_sweep(&request.reports)
-        .and_then(|()| standards::write(&request.reports, &asked.record))
-        .map_err(|failed| ComplianceError::StandardsUnwritable {
-            message: failed.message,
-        })?;
+    })?;
     Ok(Fetched {
         rows,
-        unnamed_sources: asked.unnamed,
+        unnamed_sources,
     })
 }
 
@@ -423,31 +407,6 @@ fn restore_parked(owner_dir: &Path, parked: &Path) -> Result<(), Failed> {
         files::rename(&entry.path(), &report).map_err(|error| write_failed(&report, &error))?;
     }
     Ok(())
-}
-
-/// Returns `program` once `gh --version` shows that it starts.
-///
-/// # Errors
-///
-/// Returns [`ComplianceError::NoGh`] when there is no program, it cannot
-/// start, or it exits with a code other than 0.
-fn started_gh(program: Option<&Program>) -> Result<Program, ComplianceError> {
-    let no_gh = |message: String| ComplianceError::NoGh { message };
-    let program = program
-        .map(|program| crate::spawn::gh(program.clone()))
-        .ok_or_else(|| no_gh("PATH holds a relative directory, so gh cannot be found the same way from every directory".to_owned()))?;
-    match run_gh(&program, &GhQuery::Version) {
-        Ok(finished) if finished.exit() == Exit::Code(0) => Ok(program),
-        Ok(finished) => Err(no_gh(format!(
-            "gh --version ended with {:?}: {}",
-            finished.exit(),
-            last_line(finished.stderr())
-        ))),
-        Err(error) => Err(no_gh(format!(
-            "{error}: {}",
-            std::error::Error::source(&error).map_or_else(String::new, ToString::to_string)
-        ))),
-    }
 }
 
 /// Fetches one repository's report into `reports`, from a path under `base`

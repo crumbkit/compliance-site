@@ -17,9 +17,8 @@ use crumbkit_usage::{
 };
 
 use crate::commit::Commit;
-use crate::compliance::fetch::{
-    COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD, COMPLIANCE_STANDARDS_RECORD,
-};
+use crate::compliance::fetch::standards::COMPLIANCE_STANDARDS_RECORD;
+use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
 use crate::compliance::{
     COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, COMPLIANCE_CONFIG_V3, ConfigSource,
 };

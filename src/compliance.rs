@@ -25,6 +25,7 @@ mod config;
 mod document;
 mod drift;
 pub mod fetch;
+mod formats;
 mod groups;
 mod joined;
 mod report;
@@ -38,8 +39,7 @@ mod tests;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crumbkit::help::FileFormat;
-use crumbkit::{Code, Document, Failure, Program, Prose, Recovery, Then};
+use crumbkit::{Code, Failure, Program, Recovery, Then};
 
 pub(crate) use self::config::RepositoryName;
 pub use self::config::source::{BoardAccess, ConfigSource};
@@ -55,6 +55,9 @@ pub use self::fetch::standards::{
     NewestBy, NewestVersion, PinRead, StandardSource, StandardsRecord,
 };
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, Fetched, fetch};
+pub(crate) use self::formats::{
+    COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, COMPLIANCE_CONFIG_V3,
+};
 pub use self::groups::{Group, GroupCell, GroupState};
 pub use self::joined::{JoinedBy, JoinedCell, JoinedRow, NamedMatrixRow, NamedMatrixRule};
 pub use self::report::{
@@ -103,47 +106,6 @@ pub const BOARD_CONFIG_PREFIX: &str = "board:";
 
 /// The name of the document that `--out` writes.
 pub const OUT_FILE: &str = "compliance.json";
-
-/// The document that `compliance-site build` prints.
-pub(crate) const COMPLIANCE_BUILD: Document<Prose<ComplianceDocument>> = Document::new(
-    "compliance-site",
-    "compliance",
-    4,
-    "Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up, the rows the config names, the summary's roll-ups by language, kind and configuration, the standards each repository pins with their newest versions, and where each repository differs from the imposed rule set.",
-);
-
-/// The config file that may name rows of the matrix itself, which
-/// `compliance-site build --config` reads.
-pub(crate) const COMPLIANCE_CONFIG_V3: FileFormat = FileFormat::new(
-    Document::<config::ConfigFileV3>::new(
-        "compliance-site",
-        "config",
-        3,
-        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the matrix rows the config names itself, the sources of pinned standards that a fetch asks GitHub about, the summary's roll-ups and the repositories the page leaves out.",
-    ),
-);
-
-/// The config file with a summary and no row of its own, which
-/// `compliance-site build --config` still reads.
-pub(crate) const COMPLIANCE_CONFIG_V2: FileFormat = FileFormat::new(
-    Document::<config::ConfigFileV2>::new(
-        "compliance-site",
-        "config",
-        2,
-        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale, with each repository's kind, the summary's roll-ups and the repositories the page leaves out.",
-    ),
-);
-
-/// The config file with no summary, which `compliance-site build --config`
-/// still reads.
-pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
-    Document::<config::ConfigFile>::new(
-        "compliance-site",
-        "config",
-        1,
-        "The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.",
-    ),
-);
 
 /// What `compliance-site build` is given.
 #[derive(Clone, Debug)]

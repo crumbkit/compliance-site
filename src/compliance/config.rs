@@ -29,19 +29,18 @@ pub(super) mod rollup;
 pub(super) mod rows;
 pub(super) mod source;
 mod sources;
+mod v3;
 
-use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpFileV3, RollUpPlan};
-use self::rows::{NamedRow, RowFile};
-use self::sources::StandardsFile;
+use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
+use self::rows::NamedRow;
+use self::v3::matrix_of;
+pub(crate) use self::v3::{ConfigFileV3, SCHEMA_V3};
 
 /// The id of a config with no roll-ups.
 pub(crate) const SCHEMA_V1: &str = "compliance-site/config/v1";
 
 /// The id of a config whose page has a summary.
 pub(crate) const SCHEMA_V2: &str = "compliance-site/config/v2";
-
-/// The id of a config that may name rows of the matrix itself.
-pub(crate) const SCHEMA_V3: &str = "compliance-site/config/v3";
 
 /// A config's version, which its `schema` key names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,85 +194,6 @@ impl From<ConfigFile> for ConfigFileV2 {
     }
 }
 
-/// A `compliance-site/config/v3` file, as a person writes it.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(title = "compliance-site/config/v3")]
-pub(crate) struct ConfigFileV3 {
-    /// `compliance-site/config/v3`.
-    // [`lenient::problem`] checks the id before this type is read.
-    #[serde(rename = "schema")]
-    _schema: String,
-    /// The name of the set of repositories the page covers, such as
-    /// `platform`, which the page's heading and its coverage card use.
-    title: String,
-    /// The most whole days since a report or a suite's run before it reads
-    /// stale, 7 when left out.
-    #[serde(default)]
-    #[schemars(with = "Option<u32>", range(min = 1))]
-    stale_after_days: Option<Spanned<u32>>,
-    /// Where each repository's report comes from, unless the repository
-    /// names its own source. `compliance-site fetch` reads it, and
-    /// the build reads only its `every_hours`.
-    #[serde(default)]
-    source: Option<SourceFile>,
-    /// Where the suites' runs come from, which the build checks and does
-    /// not read.
-    #[serde(default, rename = "audits")]
-    _audits: Option<Audits>,
-    /// How often the controls job builds the pages.
-    #[serde(default)]
-    build: Option<Build>,
-    /// The imposed rule set that every repository's rules are compared
-    /// with.
-    imposed: ImposedFile,
-    /// Each repository whose report the build reads, in the order the
-    /// pages show them.
-    #[schemars(with = "Vec<RepositoryFileV2>")]
-    repositories: Vec<Spanned<RepositoryFileV2>>,
-    /// How the Compliance page's matrix draws groups of rules, and the rows
-    /// that the config itself names; each group's rule draws in a row of its
-    /// own when left out.
-    #[serde(default)]
-    matrix: Option<MatrixFileV3>,
-    /// The lines of the summary's roll-ups by language and by configuration.
-    #[serde(default)]
-    rollup: RollUpFileV3,
-    /// The repositories the page leaves out, each with the reason, and how
-    /// many private ones it leaves out without naming them.
-    #[serde(default)]
-    #[schemars(with = "Vec<LeftOutFile>")]
-    left_out: Vec<Spanned<LeftOutFile>>,
-    /// The repositories that `compliance-site fetch` asks GitHub about for the
-    /// newest version of a pinned standard, besides `[imposed] from`.
-    #[serde(default)]
-    standards: Option<StandardsFile>,
-}
-
-impl From<ConfigFileV2> for ConfigFileV3 {
-    /// The same config with no row and no source of its own.
-    fn from(file: ConfigFileV2) -> Self {
-        Self {
-            _schema: file._schema,
-            title: file.title,
-            stale_after_days: file.stale_after_days,
-            source: file.source,
-            _audits: file._audits,
-            build: file.build,
-            imposed: file.imposed,
-            repositories: file.repositories,
-            matrix: file.matrix.map(|matrix| MatrixFileV3 {
-                one_row: matrix.one_row,
-                written: matrix.written,
-                row: Vec::new(),
-            }),
-            rollup: file.rollup.into(),
-            left_out: file.left_out,
-            standards: None,
-        }
-    }
-}
-
 /// How the matrix draws groups of rules, as a person writes it.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -289,29 +209,6 @@ struct MatrixFile {
     #[serde(default)]
     #[schemars(with = "Option<Written>")]
     written: Option<Spanned<String>>,
-}
-
-/// How the matrix draws groups of rules, and the rows a v3 config names, as a
-/// person writes it.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct MatrixFileV3 {
-    /// The paths of the groups whose members draw as one row, such as
-    /// `/rules/groups/toolchains`, in the order the matrix lists them. A
-    /// report must carry each group, and no rule may be in two of them.
-    #[serde(default)]
-    #[schemars(with = "Vec<String>")]
-    one_row: Vec<Spanned<String>>,
-    /// `per-rule`, the default, draws each written rule in a row of its
-    /// own; `per-group` draws the written rules of each group as one row.
-    #[serde(default)]
-    #[schemars(with = "Option<Written>")]
-    written: Option<Spanned<String>>,
-    /// Each row of rules that the config picks by path, from any group, in
-    /// the order the page lists them.
-    #[serde(default)]
-    #[schemars(with = "Vec<RowFile>")]
-    row: Vec<Spanned<RowFile>>,
 }
 
 /// How the matrix draws written rules.
@@ -952,41 +849,6 @@ fn needs_kind(
             "repository {name} names no kind, which is command-line-tool, service, library or standard"
         ),
     ))
-}
-
-/// Reads the `[matrix]` table of `text`.
-///
-/// # Errors
-///
-/// Returns an invalid config at the key's line when `written` is neither
-/// `per-rule` nor `per-group`, and as [`rows::read`] does.
-fn matrix_of(text: &str, matrix: MatrixFileV3, imposed: &Imposed) -> Result<Matrix, ConfigProblem> {
-    let written = match matrix.written {
-        None => Written::PerRule,
-        Some(word) => match word.get_ref().as_str() {
-            "per-rule" => Written::PerRule,
-            "per-group" => Written::PerGroup,
-            other => {
-                return Err(ConfigProblem::invalid(
-                    Some(line_of(text, word.span().start)),
-                    format!("[matrix] written is {other}, and it must be per-rule or per-group"),
-                ));
-            }
-        },
-    };
-    let one_row = matrix
-        .one_row
-        .into_iter()
-        .map(|group| OneRow {
-            line: line_of(text, group.span().start),
-            group: group.into_inner(),
-        })
-        .collect();
-    Ok(Matrix {
-        one_row,
-        written,
-        rows: rows::read(text, matrix.row, imposed)?,
-    })
 }
 
 /// Returns the line, from 1, that holds the byte at `offset` of `text`.

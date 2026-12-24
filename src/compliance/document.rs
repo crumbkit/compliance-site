@@ -38,11 +38,6 @@
 //! reports give a rule different ones the row holds none, and the pages name
 //! it by its standard and id.
 //!
-//! Each column lists the standards that its repository pins, and the document
-//! lists each pinned standard with its newest version, which `compliance-site
-//! fetch` learned ([`super::fetch::standards`]). A pin says how far it is
-//! behind and changes no state and no count.
-//!
 //! A v2 or v3 config adds `rollups` ([`super::rollup`]), `left_out`,
 //! `left_out_private`, and each column's `kind` and `source`. A document
 //! built from a v1 config holds none of them. A v3 config also adds
@@ -57,7 +52,6 @@ use serde::Serialize;
 
 use super::drift::Drift;
 use super::fetch::record::FetchedRun;
-use super::fetch::standards::NewestVersion;
 use super::groups::Group;
 use super::joined::{JoinedRow, NamedMatrixRow};
 use super::report::{
@@ -67,25 +61,18 @@ use super::rollup::{Kind, LeftOut, ReportSource, RollUps};
 use super::state::CellState;
 
 mod build;
+mod standards;
+mod warning;
 
 pub(crate) use build::{Inputs, Read, build};
+pub use standards::{StandardPin, StandardVersion};
+pub use warning::{BuildWarning, NEWEST_UNKNOWN, REPORTS_DISAGREE, RULE_UNKNOWN};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
 
 /// The code of a column whose report file is not a report the build reads.
 pub const INVALID_REPORT: &str = "compliance-site::compliance::invalid_report";
-
-/// The code of a warning that two reports give one rule different
-/// `targets`, `judged_by` or `owed_by`.
-pub const REPORTS_DISAGREE: &str = "compliance-site::compliance::reports_disagree";
-
-/// The code of the one warning that the newest version of a pinned standard,
-/// or how far a pin is behind it, is not known.
-pub const NEWEST_UNKNOWN: &str = "compliance-site::compliance::newest_unknown";
-
-/// The code of a warning that no report holds a rule of a `[[matrix.row]]`.
-pub const RULE_UNKNOWN: &str = "compliance-site::compliance::rule_unknown";
 
 /// The seconds in a day.
 const DAY_S: u64 = 24 * 60 * 60;
@@ -167,60 +154,6 @@ pub struct ComplianceDocument {
     /// absent without `--out` and in `compliance.json`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site: Option<SiteFiles>,
-}
-
-/// Something that the build could not settle from what it read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct BuildWarning {
-    /// `compliance-site::compliance::reports_disagree` when two reports give
-    /// one rule different values of one field,
-    /// `compliance-site::compliance::rule_unknown` when no report holds a rule
-    /// of a named row, or `compliance-site::compliance::newest_unknown` when
-    /// the newest version of a pinned standard, or how far a pin is behind it,
-    /// is not known.
-    pub code: String,
-    /// The rule's path; null for `newest_unknown`.
-    pub rule: Option<String>,
-    /// The field the reports disagree on: `targets`, `judged_by` or
-    /// `owed_by`; null for any other warning.
-    pub field: Option<String>,
-    /// The repositories whose reports disagree: first the one that decides,
-    /// first by name, then the other. For `newest_unknown`, those that pin
-    /// such a standard, in the config's order; empty for `rule_unknown`.
-    pub reports: Vec<String>,
-    /// What happened, for people.
-    pub message: String,
-}
-
-/// One standard that a repository pins, and its newest version.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct StandardVersion {
-    /// The standard, such as `rust-standards`.
-    pub standard: String,
-    /// The repository that publishes it, as the pins name it; null when they
-    /// name none.
-    pub source: Option<String>,
-    /// Its newest version; null when that is not known.
-    pub newest: Option<NewestVersion>,
-}
-
-/// The version of a standard that a repository's adoption map names.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct StandardPin {
-    /// The standard, such as `rust-standards`.
-    pub standard: String,
-    /// The repository that publishes it; null when the report names none.
-    pub source: Option<String>,
-    /// The version the map names, such as `0.1.0` or `draft`; null when it
-    /// names none.
-    pub version: Option<String>,
-    /// The commit the map or its index names, which may be short; null when
-    /// neither names one.
-    pub commit: Option<String>,
-    /// How many releases, or commits to `profiles/` for a standard without
-    /// releases, came after the pin; 0 for the newest version, and null when
-    /// that is not known.
-    pub behind: Option<u64>,
 }
 
 /// The files that `--out` wrote, as the printed document names them.

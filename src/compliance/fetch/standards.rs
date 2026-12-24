@@ -6,19 +6,9 @@
 //!
 //! [`asked`] reads the pins from the reports in place after the fetch. It asks
 //! GitHub once about each source that the config names, as `[imposed] from` or
-//! in `[standards] sources`, and sends no request about any other:
-//!
-//! - A source with releases is judged by them. Its newest version is the full
-//!   release that was published last. A pin is the release whose tag is the
-//!   pin's version, with or without a leading `v`, and it is behind by the
-//!   number of full releases published after it. A draft is never read. A
-//!   prerelease is never the newest version and is not counted, because its
-//!   publisher asks nobody to take it yet, but a pin may name one.
-//! - A source with no full release is judged by its commits. Its newest
-//!   version is the newest commit on main, and a pin is behind by the number
-//!   of commits since it that touch `profiles/`, where a standard keeps its
-//!   rules, leaving out merges. The pin's version name plays no part, so
-//!   `draft` and `0.1.0` at one commit are the same pin.
+//! in `[standards] sources`, and sends no request about any other.
+//! [`questions`] says how the newest version is found and what a pin is
+//! compared with.
 //!
 //! A pin with no source or no commit asks GitHub nothing. When the newest
 //! version of a source is not known, the record holds null in its place and
@@ -28,16 +18,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use jiff::Timestamp;
+use crumbkit::Document;
+use crumbkit::help::FileFormat;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::super::config::{Config, Repository};
 use super::super::report::{self, Unread};
-use super::{COMPARE_FAILED, Failed, GH_FAILED, ask, parsed, record, write_file};
-use crate::commit::{Commit, PinCommit};
-use crate::compliance::RepositoryName;
-use crate::spawn::{GhQuery, Program};
+use super::{Failed, record, recover_and_sweep, write_file};
+use crate::commit::PinCommit;
+use crate::compliance::{ComplianceError, RepositoryName};
+use crate::spawn::Program;
+
+mod questions;
+
+use self::questions::source_of;
 
 /// The id that the record holds in `schema`.
 pub(crate) const SCHEMA: &str = "compliance-site/standards/v1";
@@ -45,6 +40,17 @@ pub(crate) const SCHEMA: &str = "compliance-site/standards/v1";
 /// The record's name in the reports directory. An owner's name holds no dot,
 /// so it is never an owner's directory.
 pub(crate) const FILE: &str = "standards.fetch.json";
+
+/// The record that `compliance-site fetch` writes in the reports directory,
+/// which `compliance build` reads.
+pub(crate) const COMPLIANCE_STANDARDS_RECORD: FileFormat = FileFormat::new(Document::<
+    StandardsRecord,
+>::new(
+    "compliance-site",
+    "standards",
+    1,
+    "The record standards.fetch.json that compliance-site fetch wrote beside the reports: the newest version of each standard that a report pins, and how many releases or commits each pin is behind it.",
+));
 
 /// What one fetch learned of the standards that the reports pin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -110,19 +116,43 @@ type Pin = (Option<String>, PinCommit);
 /// differ only in case for one repository.
 type Pins = BTreeMap<String, (RepositoryName, BTreeSet<Pin>)>;
 
+/// Asks GitHub about the pinned standards whose source `config` names, writes
+/// the record into `reports`, and returns each source of a pin that `config`
+/// does not name, by name. `gh` is as in [`asked`].
+///
+/// # Errors
+///
+/// Returns [`ComplianceError::StandardsUnwritable`] when the record cannot be
+/// written.
+pub(super) fn learned(
+    reports: &Path,
+    config: &Config,
+    fetched_at: &str,
+    gh: impl FnOnce() -> Option<Program>,
+) -> Result<Vec<String>, ComplianceError> {
+    let asked = asked(reports, config, fetched_at, gh);
+    // A killed fetch may have left a temporary file of the record.
+    recover_and_sweep(reports)
+        .and_then(|()| write(reports, &asked.record))
+        .map_err(|failed| ComplianceError::StandardsUnwritable {
+            message: failed.message,
+        })?;
+    Ok(asked.unnamed)
+}
+
 /// What the fetch learned of the pinned standards.
-pub(super) struct Asked {
+struct Asked {
     /// The record to write.
-    pub(super) record: StandardsRecord,
+    record: StandardsRecord,
     /// Each source of a pin that the config does not name, by name, about
     /// which GitHub was asked nothing.
-    pub(super) unnamed: Vec<String>,
+    unnamed: Vec<String>,
 }
 
 /// Returns what GitHub says of each standard that the reports in `reports` of
 /// `config`'s repositories pin, for the sources that `config` names. `gh`
 /// starts the program, and is called only when one of those is pinned.
-pub(super) fn asked(
+fn asked(
     reports: &Path,
     config: &Config,
     fetched_at: &str,
@@ -160,7 +190,7 @@ pub(super) fn asked(
 
 /// Writes `record` into `reports` through a temporary file, over the one of
 /// an earlier fetch.
-pub(super) fn write(reports: &Path, record: &StandardsRecord) -> Result<(), Failed> {
+fn write(reports: &Path, record: &StandardsRecord) -> Result<(), Failed> {
     // serde_json fails only on a map key that is not a string, and the
     // record's keys are all strings.
     let mut bytes = serde_json::to_vec_pretty(record).unwrap_or_default();
@@ -216,78 +246,6 @@ fn pins_of(reports: &Path, repositories: &[Repository]) -> Pins {
     pins
 }
 
-/// One release as gh prints it.
-#[derive(Deserialize)]
-struct ReleaseJson {
-    tag_name: String,
-    published_at: Timestamp,
-    prerelease: bool,
-}
-
-/// One page of GitHub's comparison of two commits.
-#[derive(Deserialize)]
-struct ComparedJson {
-    status: String,
-    total_commits: usize,
-    commits: Vec<String>,
-}
-
-/// Asks GitHub for the newest version of `source` and compares `pins` with
-/// it.
-///
-/// # Errors
-///
-/// Returns the failure when GitHub does not say what the newest version is.
-fn source_of(
-    gh: &Program,
-    source: &RepositoryName,
-    pins: &BTreeSet<Pin>,
-) -> Result<StandardSource, Failed> {
-    let releases: Vec<ReleaseJson> = lines(
-        &ask(gh, &GhQuery::Releases { repository: source })?,
-        "a list of releases",
-    )?;
-    let (newest, pins) = match releases
-        .iter()
-        .filter(|release| !release.prerelease)
-        .max_by_key(|release| release.published_at)
-    {
-        Some(newest) => (
-            NewestVersion {
-                by: NewestBy::Release,
-                name: version_of(&newest.tag_name).to_owned(),
-            },
-            pins.iter()
-                .map(|(version, commit)| PinRead {
-                    version: version.clone(),
-                    commit: commit.to_string(),
-                    behind: version
-                        .as_deref()
-                        .and_then(|version| releases_after(version, &releases)),
-                })
-                .collect(),
-        ),
-        None => {
-            let head = ask(gh, &GhQuery::MainCommit { repository: source })?;
-            let head = Commit::new(String::from_utf8_lossy(&head).trim())
-                .ok_or_else(|| Failed::new(GH_FAILED, "gh printed no commit of main"))?;
-            let pins = by_commits(gh, source, pins, &head);
-            (
-                NewestVersion {
-                    by: NewestBy::Commit,
-                    name: head.into_string(),
-                },
-                pins,
-            )
-        }
-    };
-    Ok(StandardSource {
-        source: source.to_string(),
-        newest: Some(newest),
-        pins,
-    })
-}
-
 /// Returns `source` with its newest version unknown.
 fn unknown(source: &RepositoryName, pins: &BTreeSet<Pin>) -> StandardSource {
     StandardSource {
@@ -302,130 +260,6 @@ fn unknown(source: &RepositoryName, pins: &BTreeSet<Pin>) -> StandardSource {
             })
             .collect(),
     }
-}
-
-/// Returns the version that `tag` names: the tag without the `v` that many
-/// repositories start a version's tag with.
-fn version_of(tag: &str) -> &str {
-    tag.strip_prefix('v')
-        .filter(|rest| rest.starts_with(|first: char| first.is_ascii_digit()))
-        .unwrap_or(tag)
-}
-
-/// Returns how many full releases were published after the one that
-/// `version` names, or `None` when it names none of `releases`.
-fn releases_after(version: &str, releases: &[ReleaseJson]) -> Option<u64> {
-    let pinned = releases
-        .iter()
-        .find(|release| version_of(&release.tag_name) == version_of(version))?;
-    let after = releases
-        .iter()
-        .filter(|release| !release.prerelease && release.published_at > pinned.published_at)
-        .count();
-    u64::try_from(after).ok()
-}
-
-/// Compares `pins` with `head`, the newest commit of `source`. Pins of one
-/// commit are compared once.
-fn by_commits(
-    gh: &Program,
-    source: &RepositoryName,
-    pins: &BTreeSet<Pin>,
-    head: &Commit,
-) -> Vec<PinRead> {
-    // GitHub's list of the commits that touch profiles/ is the same for every
-    // pin, so it is asked for once, by the first pin that is not the newest
-    // commit.
-    let mut touching: Option<Result<BTreeSet<String>, Failed>> = None;
-    let mut counted: BTreeMap<&PinCommit, Option<u64>> = BTreeMap::new();
-    for (_, commit) in pins {
-        counted.entry(commit).or_insert_with(|| {
-            if commit.names(head) {
-                return Some(0);
-            }
-            let touching = touching
-                .get_or_insert_with(|| profile_commits(gh, source, head))
-                .as_ref()
-                .ok()?;
-            let after = commits_after(gh, source, commit, head).ok()?;
-            u64::try_from(after.intersection(touching).count()).ok()
-        });
-    }
-    pins.iter()
-        .map(|(version, commit)| PinRead {
-            version: version.clone(),
-            commit: commit.to_string(),
-            behind: counted.get(commit).copied().flatten(),
-        })
-        .collect()
-}
-
-/// Returns every commit up to `head` that touches `profiles/` and is no
-/// merge.
-fn profile_commits(
-    gh: &Program,
-    source: &RepositoryName,
-    head: &Commit,
-) -> Result<BTreeSet<String>, Failed> {
-    let printed = ask(
-        gh,
-        &GhQuery::ProfileCommits {
-            repository: source,
-            head,
-        },
-    )?;
-    Ok(String::from_utf8_lossy(&printed)
-        .lines()
-        .map(str::to_owned)
-        .collect())
-}
-
-/// Returns every commit that `head` holds and `base` does not.
-///
-/// # Errors
-///
-/// Returns a failure when GitHub refuses, when `base` is not a commit that
-/// `head` holds, so nothing says how far it is behind, and when the pages
-/// hold another number of commits than GitHub counts.
-fn commits_after(
-    gh: &Program,
-    source: &RepositoryName,
-    base: &PinCommit,
-    head: &Commit,
-) -> Result<BTreeSet<String>, Failed> {
-    let pages: Vec<ComparedJson> = lines(
-        &ask(
-            gh,
-            &GhQuery::CommitsAfter {
-                repository: source,
-                base,
-                head,
-            },
-        )?,
-        "a comparison",
-    )?;
-    let total = pages.first().map(|page| page.total_commits);
-    let on_main = pages
-        .iter()
-        .all(|page| matches!(page.status.as_str(), "ahead" | "identical"));
-    let commits: BTreeSet<String> = pages.into_iter().flat_map(|page| page.commits).collect();
-    if on_main && total == Some(commits.len()) {
-        Ok(commits)
-    } else {
-        Err(Failed::new(
-            COMPARE_FAILED,
-            format!("{base} is not a commit of main, or a page of its comparison is missing"),
-        ))
-    }
-}
-
-/// Parses `printed`, one JSON value of `T` a line that holds `what`.
-fn lines<T: for<'de> Deserialize<'de>>(printed: &[u8], what: &str) -> Result<Vec<T>, Failed> {
-    printed
-        .split(|byte| *byte == b'\n')
-        .filter(|line| !line.trim_ascii().is_empty())
-        .map(|line| parsed(line, what))
-        .collect()
 }
 
 #[cfg(test)]

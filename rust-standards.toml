@@ -35,7 +35,7 @@ owners = ["tests/production_files.rs"]
 checks = [
   "every_production_file_has_at_most_1000_lines in tests/production_files.rs, which counts every line of each production .rs file under src/, leaving out tests.rs files and files under a tests/ folder, and fails when one is over 1,000 lines",
 ]
-note = "src/compliance/document.rs holds the compliance document's types, and src/compliance/document/build.rs the functions that build it."
+note = "src/compliance/document.rs and its modules `standards` and `warning` hold the compliance document's types, and src/compliance/document/build.rs the functions that build it."
 
 [[binding]]
 rule = "BASE-50"
