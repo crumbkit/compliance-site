@@ -15,6 +15,10 @@
     GitHub created last and downloads it by its id. When the newest two
     were created at the same time, the row fails with
     `compliance-site::compliance::artifact_unexpected`.
+  - A downloaded zip larger than 16 MiB fails the row with
+    `compliance-site::compliance::gh_failed`, and a report that is larger
+    than 16 MiB after unpacking fails the row with
+    `compliance-site::compliance::artifact_unexpected`.
   - It passes over a run of a `pull_request` or `pull_request_target`
     event, and over a run whose code came from another repository, such
     as a fork's branch that is also named `main`. Such a run is neither
