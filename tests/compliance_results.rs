@@ -398,13 +398,34 @@ fn the_lane_job_calls_the_shared_lane_whose_clippy_and_tests_check_its_rules() {
     );
 }
 
+/// Asserts that `lines`, a job of ci.yml, runs `run` in a step that can
+/// neither fail without failing the job nor be skipped.
+fn assert_step_decides_the_job(lines: &[String], rule: &str, run: &str) {
+    assert!(
+        !lines.iter().any(|line| line
+            .trim_start_matches("- ")
+            .starts_with("continue-on-error:")),
+        "{rule}: a step may fail without failing the job: {lines:#?}"
+    );
+    let steps: Vec<&[String]> = lines
+        .chunk_by(|_, next| !next.starts_with("- "))
+        .filter(|step| step.iter().any(|line| line.trim_start_matches("- ") == run))
+        .collect();
+    let [step] = steps.as_slice() else {
+        panic!("{rule}: not one step with `{run}` in {lines:#?}");
+    };
+    assert!(
+        !step
+            .iter()
+            .any(|line| line.trim_start_matches("- ").starts_with("if:")),
+        "{rule}: the step may be skipped: {step:#?}"
+    );
+}
+
 #[test]
 fn the_ui_job_runs_the_check_of_each_of_its_rules() {
     let lines = job_lines("ui");
-    for (rule, step) in UI_RULES {
-        assert!(
-            lines.iter().any(|line| line == step),
-            "{rule}: no `{step}` in {lines:#?}"
-        );
+    for (rule, run) in UI_RULES {
+        assert_step_decides_the_job(&lines, rule, run);
     }
 }

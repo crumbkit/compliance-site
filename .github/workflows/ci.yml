@@ -140,8 +140,7 @@ jobs:
   # The page's lane in ui/ (BASE-16 of the TypeScript standards). The
   # `workflows` step is the shared lane's, which checks the same files. The
   # acceptance tests start target/debug/compliance-site, so the job builds it
-  # first. It runs on both schedules, because `compliance` runs on them and
-  # judges three rules and the suite `gates` with its result.
+  # first. It runs on both schedules, because `compliance` reads its result.
   ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
