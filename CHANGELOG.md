@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.6.1] - 2026-12-25
+
 - Seven failures now give the paths, groups and records that their message
   names as fields too. The message of `out_failed` no longer ends with the
   path of a temporary file that is already gone.
@@ -334,6 +336,7 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.6.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.6.1
 [0.6.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.6.0
 [0.5.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.5.0
 [0.4.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.4.0
