@@ -32,8 +32,8 @@ pub(super) mod source;
 mod sources;
 mod v3;
 
-use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
 pub(crate) use self::problem::ProblemKind;
+use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
 use self::rows::NamedRow;
 use self::v3::matrix_of;
 pub(crate) use self::v3::{ConfigFileV3, SCHEMA_V3};
