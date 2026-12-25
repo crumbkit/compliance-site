@@ -5,16 +5,17 @@
 # https://github.com/crumbkit/trew/blob/v0.9.0/docs/standards-toml.md
 # describes this file and the indexes.
 #
-# Each `index` is written by trew's scripts/write-index at a later commit of
-# its standard than the map's `standards.commit`, because write-index cannot
-# read the adopted commits, whose rule tables have no Group column. The
-# index gives each rule its concern group and its profile, and its version
-# pins. trew reports every rule of each profile a map adopts: a bound rule
-# is judged, a rule named below in [[not_applicable]] reads as declared,
-# and any other reads not_reported. The map's commit moves only with a
-# standards upgrade, which is a change of its own. Every index is written
-# with one crumbkit/standards commit, which the report then names; with two,
-# trew warns and names none.
+# Each `index` is written by trew's scripts/write-index. The index of the
+# TypeScript standards is written at the map's `standards.commit`, which
+# tests/standards.rs checks. The index of the Rust standards is written at a
+# later commit than the map's, because write-index cannot read the adopted
+# commit, whose rule tables have no Group column. An index gives each rule its
+# concern group and its profile, and its version pins. trew reports every rule
+# of each profile a map adopts: a bound rule is judged, a rule named below in
+# [[not_applicable]] reads as declared, and any other reads not_reported. The
+# map's commit moves only with a standards upgrade, which is a change of its
+# own. Every index is written with one crumbkit/standards commit, which the
+# report then names; with two, trew warns and names none.
 schema = "trew/standards/v2"
 repository = "crumbkit/compliance-site"
 set = "crumbkit/standards"
@@ -84,13 +85,14 @@ on = 2026-12-23
 
 # The TypeScript standards ask for a review of BASE-7 beside Biome, because
 # Biome sees only a bare name such as `fetch(...)`. This review read the rule
-# at the map's commit, biome.jsonc, src/storage.ts, src/compliance-site/address.ts
-# and every place in the shipped code of ui/src, ui/headless and ui/react
-# that names fetch, localStorage, sessionStorage, globalThis, window, a
-# timer, the clock, the clipboard or the console. Only src/storage.ts uses
-# storage, and only src/compliance-site/address.ts reads or sets the page's
-# address. No shipped code fetches, starts a timer, reads the current time or
-# writes to the console; `new Date` always takes a time from the document.
+# at commit 0531f36f, whose text the map's commit keeps, biome.jsonc,
+# src/storage.ts, src/compliance-site/address.ts and every place in the
+# shipped code of ui/src, ui/headless and ui/react that names fetch,
+# localStorage, sessionStorage, globalThis, window, a timer, the clock, the
+# clipboard or the console. Only src/storage.ts uses storage, and only
+# src/compliance-site/address.ts reads or sets the page's address. No shipped
+# code fetches, starts a timer, reads the current time or writes to the
+# console; `new Date` always takes a time from the document.
 
 [[review]]
 rule = "typescript-standards/BASE-7"

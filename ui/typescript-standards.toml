@@ -4,7 +4,7 @@
 # compliance document.
 
 schema = "typescript-standards/adoption/v1"
-standards = { version = "0.1.0", commit = "0531f36f78463deb184952832fc387a3dd5e6ed9" }
+standards = { version = "0.1.0", commit = "857f0282684309ccbed269b219345bddc9467dd2" }
 
 profiles = ["base", "app", "embedded"]
 
