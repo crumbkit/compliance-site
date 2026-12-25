@@ -25,6 +25,7 @@ use crate::spawn::{ArtifactName, BranchName, WorkflowName};
 
 mod checks;
 mod lenient;
+mod problem;
 pub(super) mod rollup;
 pub(super) mod rows;
 pub(super) mod source;
@@ -32,6 +33,7 @@ mod sources;
 mod v3;
 
 use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
+pub(crate) use self::problem::ProblemKind;
 use self::rows::NamedRow;
 use self::v3::matrix_of;
 pub(crate) use self::v3::{ConfigFileV3, SCHEMA_V3};
@@ -544,44 +546,6 @@ pub(crate) struct ConfigProblem {
     pub(crate) line: Option<usize>,
     /// What is wrong.
     pub(crate) message: String,
-}
-
-/// The kinds of problem a config can have, each with its own code.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum ProblemKind {
-    /// The config is not TOML, or breaks one of its other rules.
-    Invalid,
-    /// `schema` at `line` names the id that compliance-site 0.1.0 read.
-    OldSchema {
-        /// The line of `schema`, from 1.
-        line: usize,
-    },
-    /// The `kind` at `line` of `[source]` or of a repository's source is
-    /// `board`, which compliance-site 0.1.0 read.
-    BoardSource {
-        /// The line of `kind`, from 1.
-        line: usize,
-    },
-    /// `[imposed] trial` is not a folder under `[imposed] root`.
-    TrialOutsideRoot {
-        /// The folder that `[imposed] trial` names.
-        trial: String,
-        /// The folder that `[imposed] root` names.
-        root: String,
-    },
-    /// `[matrix] one_row`, or a line of a roll-up, names a group that no
-    /// report carries.
-    GroupUnknown {
-        /// The group's path.
-        group: String,
-    },
-    /// A rule or a suite is in two of the groups `[matrix] one_row` names.
-    GroupOverlap {
-        /// The rule or suite.
-        member: String,
-        /// The two groups' paths, in the order the config names them.
-        groups: [String; 2],
-    },
 }
 
 impl ConfigProblem {
