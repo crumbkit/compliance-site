@@ -47,8 +47,8 @@ realizations = ["../.github/workflows/ci.yml", "../.github/workflows/release.yml
 
 [[decision]]
 id = "budgets"
-requirement = "compliance.html, the one built file, stays under 123 kB with Brotli."
-reason = "The page is one self-contained file that a Flare share or a workflow artifact carries. On 24 December 2026 it was 122.94 kB, so the budget is effectively full: a change that adds to it needs the limit raised or something removed, and the pull request that does it says which."
+requirement = "compliance.html, the one built file, stays under 126.02 kB with Brotli."
+reason = "The page is one self-contained file that a Flare share or a workflow artifact carries. On 24 December 2026, when it began to draw the pinned standards and the rows that a config names, it was 125.02 kB, and the limit is that size plus 1 kB: a change that adds to it needs the limit raised or something removed, and the pull request that does it says which."
 realizations = ["package.json"]
 
 [[decision]]

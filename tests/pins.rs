@@ -528,6 +528,29 @@ fn a_missing_record_leaves_the_newest_unknown_and_the_next_fetch_replaces_an_old
     assert_eq!(place.build().get("warnings"), None);
 }
 
+#[test]
+fn a_record_that_cannot_be_read_builds_the_document_of_a_missing_one() {
+    let mut place = Place::new(&one_pin());
+    place.answer(&releases("acme/crumbs"), 0, &release("v1.0.0", 2, false));
+    let record = place.fetch(true);
+    assert_eq!(place.build()["standards"][0]["newest"]["name"], "1.0.0");
+    std::fs::remove_file(place.record()).unwrap();
+    let missing = place.build();
+    assert_eq!(missing["standards"][0]["newest"], Value::Null);
+    assert_eq!(behind(&missing, 0), [(json!("1.0.0"), Value::Null)]);
+
+    let mut another_schema = record;
+    another_schema["schema"] = json!("compliance-site/standards/v2");
+    for text in [
+        "no JSON\n",
+        "{\"schema\": \"compliance-site/standards/v1\"}\n",
+        &another_schema.to_string(),
+    ] {
+        std::fs::write(place.record(), text).unwrap();
+        assert_eq!(place.build(), missing, "{text}");
+    }
+}
+
 /// The one repository `acme/app`, which pins `acme/crumbs` 1.0.0.
 fn one_pin() -> [(&'static str, Option<Value>); 1] {
     [(

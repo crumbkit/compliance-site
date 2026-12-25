@@ -6,11 +6,13 @@
 // counts them over the shown repositories and words them. A document built
 // from a v1 config has no roll-ups, and its page draws none of this.
 import { counted } from "@crumbkit/ui/a11y";
+import { builtPhrase, leftOutCount, privateSentence } from "./built.ts";
 import { unreportedCount } from "./compliance.ts";
 import type { CellState, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import type { MatrixRow } from "./matrix.ts";
 import { countsRow } from "./named.ts";
-import { andList, declares, mono, type Phrase, phrase, reportWord, shortName } from "./words.ts";
+import { pinSummary } from "./pins.ts";
+import { andList, declares, type Phrase, reportWord, shortName } from "./words.ts";
 
 /** The document's roll-ups. */
 type RollUps = NonNullable<ComplianceDocument["rollups"]>;
@@ -62,10 +64,12 @@ export interface SummaryLine {
   readonly name: string;
   /** Under the name, such as "rust-standards, 8 repositories"; null for nothing. */
   readonly detail: string | null;
-  /** The line's counts, or null when nothing measures it. */
+  /** The line's counts, or null for a line that has a sentence in their place. */
   readonly counts: readonly SummaryCount[] | null;
-  /** Why nothing measures the line; null when something does. */
+  /** That sentence after its bold start, such as why nothing measures the line; null for a line with counts. */
   readonly reason: string | null;
+  /** The bold start of that sentence, such as "1 of 8"; left out for a line that nothing measures. */
+  readonly lead?: string;
   /** A repository's state beside its name, such as "green" in the compliant colour; null on the other cards. */
   readonly chip: { readonly state: CountState; readonly word: string } | null;
 }
@@ -183,47 +187,6 @@ function columnsAt(
   });
 }
 
-/** Returns a UTC time as "2026-12-15 04:08 UTC". */
-function builtWord(iso: string): string {
-  const text = new Date(iso).toISOString();
-  return `${text.slice(0, 10)} ${text.slice(11, 16)} UTC`;
-}
-
-/**
- * Returns what the build read of each repository: "newest ci.yml run on
- * main" when every report comes from that workflow, "newest CI run on main"
- * when the workflows differ, and "newest report" when the branches do or a
- * report comes from no CI run.
- */
-function sourceWords(document: ComplianceDocument): string {
-  const sources = document.repositories.map((column) => column.source ?? null);
-  const first = sources[0] ?? null;
-  if (first === null || sources.some((source) => source?.branch !== first.branch)) {
-    return "newest report";
-  }
-  const one = sources.every((source) => source?.workflow === first.workflow);
-  return `newest ${one ? first.workflow : "CI"} run on ${first.branch}`;
-}
-
-/** Returns the sentence under the page's heading. */
-function builtPhrase(document: ComplianceDocument): Phrase {
-  const { from, commit } = document.imposed;
-  const days = counted(document.stale_after_days, "day");
-  return phrase(
-    `Built ${builtWord(document.built_at)} from each repository's ${sourceWords(document)} · rules from ${from}`,
-    ...(commit === null ? [] : [" at ", mono(commit.slice(0, 7))]),
-    ` · a check older than ${days} reads stale`,
-  );
-}
-
-/** Returns how many repositories the page leaves out, named or private. */
-function leftOutCount(document: ComplianceDocument): number {
-  return (document.left_out ?? []).reduce(
-    (sum, each) => sum + each.repositories.length,
-    document.left_out_private ?? 0,
-  );
-}
-
 /**
  * Returns what the page covers, what it leaves out and what no report says.
  * It says that each repository left out is listed with its reason only when
@@ -251,13 +214,6 @@ function coversText(document: ComplianceDocument): string {
     `It measures what each repository's ${trew ? "trew report" : "report"} states.`,
     "GitHub settings, such as rulesets and Dependabot security updates, are not in any report, so the page does not measure them.",
   ].join(" ");
-}
-
-/** Returns the sentence that counts the private repositories the page leaves out, or null when there are none. */
-function privateSentence(document: ComplianceDocument): string | null {
-  const count = document.left_out_private ?? 0;
-  if (count === 0) return null;
-  return `This page leaves out ${counted(count, "private repository", "private repositories")}.`;
 }
 
 /**
@@ -448,6 +404,28 @@ function repositoryLine(column: RepositoryColumn): SummaryLine {
   };
 }
 
+/** Returns the lines of the concerns, with the pinned standards' line after the last one that something measures. */
+function concernLines(
+  document: ComplianceDocument,
+  rollups: RollUps,
+  indexes: readonly number[],
+): SummaryLine[] {
+  const lines = rollups.concerns.map((line) => configLine("concern", line, indexes));
+  const pins = pinSummary(document, indexes);
+  if (pins === null) return lines;
+  const line: SummaryLine = {
+    // No concern's name starts with a space, so no other line has this key.
+    key: " pins",
+    name: "Standard pins",
+    detail: "how old the rules are that each repository follows",
+    counts: null,
+    reason: pins.text,
+    lead: pins.lead,
+    chip: null,
+  };
+  return lines.toSpliced(lines.findLastIndex((each) => each.counts !== null) + 1, 0, line);
+}
+
 /** Returns the headings of the counts of `by`. */
 function headings(by: RollUp): string[] {
   return (by === "repository" ? REPOSITORY_STATES : COUNT_STATES).map((state) =>
@@ -498,7 +476,7 @@ function cardsOf(
       heading: "By configuration",
       nameHeading: "Concern",
       countHeadings: headings("concern"),
-      lines: rollups.concerns.map((line) => configLine("concern", line, indexes)),
+      lines: concernLines(document, rollups, indexes),
       captions: concernCaptions(document, rollups, indexes),
     },
     {
@@ -577,6 +555,8 @@ interface Chosen {
   /** Whether a repository's state comes from its report and not from its cells, as on the adoption line. */
   readonly whole: boolean;
   readonly named: boolean;
+  /** The title of the row that the config names itself and the line counts in place of rules; null for any other line. */
+  readonly title: string | null;
 }
 
 /** Returns what `choice` names among the repositories at `indexes`, or null when the summary has no such line. */
@@ -591,7 +571,7 @@ function chosenLine(
     const found = columnsAt(document, indexes).find(({ column }) => column.name === choice.line);
     if (found === undefined) return null;
     const name = found.column.name;
-    return { name, columns: [found.index], counts: every, whole: false, named: false };
+    return { name, columns: [found.index], counts: every, whole: false, named: false, title: null };
   }
   const inState = (cells: RollUpLine["cells"]) =>
     indexes.filter((index) => cells[index]?.state === choice.state);
@@ -599,19 +579,26 @@ function chosenLine(
     const line = rollups.kinds.find((each) => each.kind === choice.line);
     if (line === undefined) return null;
     const name = KIND_WORDS[line.kind];
-    return { name, columns: inState(line.cells), counts: every, whole: false, named: false };
+    return {
+      name,
+      columns: inState(line.cells),
+      counts: every,
+      whole: false,
+      named: false,
+      title: null,
+    };
   }
   const lines = choice.by === "language" ? rollups.languages : rollups.concerns;
   const line = lines.find((each) => each.name === choice.line);
   if (line === undefined || line.measure === "nothing") return null;
   const whole = line.measure === "adoption";
-  const counts = (row: Row) => countsRow(document, line, row);
   return {
     name: line.name,
     columns: inState(line.cells),
-    counts: whole ? every : counts,
+    counts: whole ? every : (row) => countsRow(line, row),
     whole,
     named: !whole,
+    title: line.measure === "row" ? (line.row ?? null) : null,
   };
 }
 
@@ -680,9 +667,18 @@ export function rollUpRows(
       return chosen.whole || wanted.includes(state) ? [state] : [];
     });
   };
-  const keeps = (row: MatrixRow) => !row.trial && row.rows.some((each) => found(each).length > 0);
+  // The row's own cells hold the states its line counts, so the count leads
+  // to that row and not to its rules, one of which may have no row.
+  const statesOf = (row: MatrixRow): CellState[] =>
+    chosen.title === null
+      ? row.rows.flatMap(found)
+      : columns.flatMap((index) => {
+          const state = row.named?.title === chosen.title ? row.cells[index]?.state : undefined;
+          return state !== undefined && wanted.includes(state) ? [state] : [];
+        });
+  const keeps = (row: MatrixRow) => !row.trial && statesOf(row).length > 0;
   const kept = rows.filter(keeps);
-  const states = new Set(kept.flatMap((row) => row.rows.flatMap(found)));
+  const states = new Set(kept.flatMap(statesOf));
   const names = columnsAt(document, columns).map(({ column }) => shortName(column.name));
   const those = columns.length === 1 ? "that repository" : `those ${columns.length} repositories`;
   const what = `${chosen.named ? `${chosen.name} ` : ""}${kept.length === 1 ? "row" : "rows"}`;

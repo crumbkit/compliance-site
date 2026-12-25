@@ -74,7 +74,7 @@ describe("the words of trew's three states", () => {
     expect(cellWord("not_reported", null)).toBe("not reported");
     expect(cellWord("opted_out", null)).toBe("opted out");
     expect(cellWord("not_applicable", null)).toBe("n/a");
-    expect(spokenState("not_applicable", null)).toBe("not applicable");
+    expect(spokenState("not_applicable", null)).toBe("n/a, not applicable");
     expect(spokenState("opted_out", null)).toBe("opted out");
     expect(spokenState("not_reported", null)).toBe("not reported");
   });
