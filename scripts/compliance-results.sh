@@ -7,15 +7,16 @@
 #   sh scripts/compliance-results.sh lane=success contract=failure ui=success
 #
 # The `lane` job's Clippy and tests check the rules in `lane_rules`, so each
-# of those takes that job's result. A rule that no job checks in full has a
-# review in standards.toml instead. Each job is also the case
+# of those takes that job's result. The steps of the `ui` job check the rules
+# in `ui_rules`, so each of those takes the `ui` job's. A rule that neither
+# job checks has a review in standards.toml instead. Each job is also the case
 # `gates/<job>` of standards.toml's suite `gates`, printed after the rules.
 # `success` is `pass`, `failure` is `fail`, and `cancelled` and `skipped` are
 # `not_run` with the code `trew::lanes::<result>`, as trew's own script maps
 # them. The script refuses an unknown job, an unknown result, and a job that
 # is missing or given twice: it exits with 2, says why on standard error and
-# prints nothing on standard output.
-# Every string it prints is fixed, so it needs no JSON escaping.
+# prints nothing on standard output. Every string it prints is fixed, so it
+# needs no JSON escaping.
 set -eu
 
 # The jobs whose results the script takes, each a case of the suite `gates`,
@@ -31,6 +32,12 @@ lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
   crumbkit/KIT-7 crumbkit/KIT-8 crumbkit/KIT-PROC-1 crumbkit/KIT-USE-2
   rust-standards/BASE-5 rust-standards/BASE-21 rust-standards/BASE-50
   rust-standards/PROC-1 typescript-standards/EMB-5"
+
+# The rules that steps of the `ui` job check, in the order printed: `lint`
+# checks BASE-2, `knip` BASE-11 and `schemas` BASE-21. Their bindings in
+# ui/typescript-standards.toml say what each step does not see.
+ui_rules="typescript-standards/BASE-2 typescript-standards/BASE-11
+  typescript-standards/BASE-21"
 
 # A result_<job> inherited from the environment would count as a repeat of
 # that job or stand in for a job the arguments leave out, so only the
@@ -94,6 +101,9 @@ add() {
 
 for rule in $lane_rules; do
   add "$(entry "$rule" lane "$result_lane")"
+done
+for rule in $ui_rules; do
+  add "$(entry "$rule" ui "$result_ui")"
 done
 for job in $jobs; do
   eval "result=\$result_$job"
