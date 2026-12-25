@@ -5,6 +5,7 @@
 - Seven failures now give the paths, groups and records that their message
   names as fields too. The message of `out_failed` no longer ends with the
   path of a temporary file that is already gone.
+- `fetch` reads the newest report when a rerun left two.
 
 ## [0.6.0] - 2026-12-25
 

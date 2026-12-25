@@ -1,20 +1,19 @@
 //! The operation that reads GitHub for `compliance-site fetch`: it
-//! runs `gh api` to list a workflow's runs and a run's artifacts, to compare
-//! two commits and to read a standard's releases and commits, and `gh run
-//! download` to fetch one artifact. It states the five items of PROC-2:
+//! runs `gh api` to list a workflow's runs and a run's artifacts, to fetch
+//! one artifact's zip by its id, to compare two commits and to read a
+//! standard's releases and commits. It states the five items of PROC-2:
 //!
 //! - Program: `gh` found on the `PATH` that flightdeck inherited. The person
 //!   who installed gh is trusted to supply its bytes.
 //! - Arguments: the fixed argument vector of each [`GhQuery`], with no
 //!   shell. A query takes only typed values, each checked where it was
 //!   read: a [`RepositoryName`] and a [`WorkflowName`], [`ArtifactName`]
-//!   and [`BranchName`] from the config, a run's id as a `u64` from gh's
-//!   JSON, a [`Commit`] of 40 or 64 lowercase hex digits from the
+//!   and [`BranchName`] from the config, a run's or an artifact's id as a
+//!   `u64` from gh's JSON, a [`Commit`] of 40 or 64 lowercase hex digits from the
 //!   downloaded report or from gh, the [`RepositoryName`] and the
 //!   [`PinCommit`] of 7 to 64 lowercase hex digits of a standard that a
-//!   report pins, and the temporary directory the fetch made. Each
-//!   value that a person wrote reaches gh inside one word that starts with a
-//!   flag or a path, such as `--name=<artifact>`, `branch=<branch>` after
+//!   report pins. Each value that a person wrote reaches gh inside one word
+//!   that starts with a flag or a path, such as `branch=<branch>` after
 //!   `-f`, or `repos/<owner>/<repo>/…`, so none can be read as a flag.
 //! - Environment: the child inherits flightdeck's environment, so gh reads
 //!   its own token from `GH_TOKEN` or its login. flightdeck never reads,
@@ -30,14 +29,11 @@
 //! - End: as for `describe`, crumbkit-process starts each child in a process
 //!   group of its own on Unix, or in a job object on Windows, and stops the
 //!   whole group or ends the job when the child exits or its deadline
-//!   passes, and only then reaps it. A query of the API only reads. A
-//!   download writes only into a `.fetch-*` temporary directory in the
-//!   owner's directory, so a stopped child leaves no partial report. The
-//!   fetch removes that directory when it ends, and a later fetch removes
-//!   one that a killed fetch left.
+//!   passes, and only then reaps it. Every query only reads: a download
+//!   prints the artifact's zip, which the fetch unpacks itself, so a
+//!   stopped child writes no file.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
 use std::time::Duration;
 
 use crumbkit_process::{Capture, Outcome, OverLimit, RunOptions};
@@ -67,6 +63,9 @@ const RELEASES_JQ: &str = ".[] | select(.draft | not) | {tag_name, published_at,
 
 /// How gh prints each commit of a page that is not a merge.
 const PROFILE_COMMITS_JQ: &str = ".[] | select((.parents | length) < 2) | .sha";
+
+/// How gh prints each artifact of a page: one JSON object a line.
+const ARTIFACTS_JQ: &str = ".artifacts[] | {id, name, expired, created_at}";
 
 /// How gh prints a page of a comparison: one JSON object, with the number of
 /// commits on all its pages.
@@ -158,7 +157,7 @@ pub(crate) enum GhQuery<'a> {
         /// The branch, such as `main`.
         branch: &'a BranchName,
     },
-    /// The artifacts of one run that are named `artifact`.
+    /// The artifacts of one run that are named `artifact`, on every page.
     Artifacts {
         /// The repository, `owner/repo`.
         repository: &'a RepositoryName,
@@ -167,17 +166,12 @@ pub(crate) enum GhQuery<'a> {
         /// The artifact's name.
         artifact: &'a ArtifactName,
     },
-    /// The download of one run's artifact into `dir`.
+    /// The zip of one artifact, printed to standard output.
     Download {
         /// The repository, `owner/repo`.
         repository: &'a RepositoryName,
-        /// The run's id, from gh's JSON.
-        run_id: u64,
-        /// The artifact's name.
-        artifact: &'a ArtifactName,
-        /// The temporary directory the fetch made in the owner's directory,
-        /// which the artifact's files are unpacked into.
-        dir: PathBuf,
+        /// The artifact's id, from gh's JSON.
+        artifact_id: u64,
     },
     /// How many commits `branch` is ahead of the commit `base`.
     Compare {
@@ -245,31 +239,20 @@ impl GhQuery<'_> {
                 repository,
                 run_id,
                 artifact,
-            } => vec![
-                "api".to_owned(),
-                "--method".to_owned(),
-                "GET".to_owned(),
-                format!("repos/{repository}/actions/runs/{run_id}/artifacts"),
-                "-f".to_owned(),
-                format!("name={}", artifact.as_str()),
-            ],
+            } => every_page(
+                format!(
+                    "repos/{repository}/actions/runs/{run_id}/artifacts?name={}&per_page=100",
+                    artifact.as_str()
+                ),
+                ARTIFACTS_JQ,
+            ),
             Self::Download {
                 repository,
-                run_id,
-                artifact,
-                dir,
-            } => {
-                let mut dir_word = OsString::from("--dir=");
-                dir_word.push(dir);
-                return vec![
-                    "run".into(),
-                    "download".into(),
-                    run_id.to_string().into(),
-                    format!("--repo={repository}").into(),
-                    format!("--name={}", artifact.as_str()).into(),
-                    dir_word,
-                ];
-            }
+                artifact_id,
+            } => vec![
+                "api".to_owned(),
+                format!("repos/{repository}/actions/artifacts/{artifact_id}/zip"),
+            ],
             Self::Compare {
                 repository,
                 base,

@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use super::{ArtifactName, BranchName, GH_DOWNLOAD_LIMIT, GH_TIME_LIMIT, GhQuery, WorkflowName};
 use crate::commit::{Commit, PinCommit};
 use crate::compliance::RepositoryName;
@@ -58,31 +56,23 @@ impl Names {
                     run_id: 42,
                     artifact: &self.artifact,
                 },
+                // Every page, so a run whose artifacts GitHub splits over
+                // pages still lists each one.
                 words(&[
                     "api",
-                    "--method",
-                    "GET",
-                    "repos/owner/app/actions/runs/42/artifacts",
-                    "-f",
-                    "name=rules-report",
+                    "--paginate",
+                    "repos/owner/app/actions/runs/42/artifacts?name=rules-report&per_page=100",
+                    "--jq",
+                    ".artifacts[] | {id, name, expired, created_at}",
                 ]),
                 GH_TIME_LIMIT,
             ),
             (
                 GhQuery::Download {
                     repository: &self.repository,
-                    run_id: 42,
-                    artifact: &self.artifact,
-                    dir: PathBuf::from("/reports/owner/.fetch-x"),
+                    artifact_id: 17_853_589_190,
                 },
-                words(&[
-                    "run",
-                    "download",
-                    "42",
-                    "--repo=owner/app",
-                    "--name=rules-report",
-                    "--dir=/reports/owner/.fetch-x",
-                ]),
+                words(&["api", "repos/owner/app/actions/artifacts/17853589190/zip"]),
                 GH_DOWNLOAD_LIMIT,
             ),
             (
