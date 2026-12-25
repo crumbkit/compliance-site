@@ -1,8 +1,9 @@
 //! scripts/compliance-results.sh, which turns the results of CI's `lane`,
 //! `contract` and `ui` jobs into the trew/results/v1 document that CI's
 //! `compliance` job reports with. Each rule that the `lane` job's Clippy and
-//! tests check takes that job's result, each case of the suite `gates` takes
-//! its own job's, and the script refuses a command line it cannot judge.
+//! tests check takes that job's result, each rule that a step of the `ui` job
+//! checks takes that one's, each case of the suite `gates` takes its own
+//! job's, and the script refuses a command line it cannot judge.
 
 #![cfg(test)]
 // The script is a POSIX shell script, which CI runs on Linux, so the tests
@@ -34,6 +35,17 @@ const LANE_RULES: [&str; 13] = [
     "rust-standards/BASE-50",
     "rust-standards/PROC-1",
     "typescript-standards/EMB-5",
+];
+
+/// The rules that the `ui` job checks, in the order the script prints them,
+/// each with the line of ci.yml that runs its check.
+const UI_RULES: [(&str, &str); 3] = [
+    ("typescript-standards/BASE-2", "run: pnpm run lint"),
+    ("typescript-standards/BASE-11", "run: pnpm run knip"),
+    (
+        "typescript-standards/BASE-21",
+        "run: pnpm run schemas --check",
+    ),
 ];
 
 /// The rules bound in rust-standards.toml and ui/typescript-standards.toml
@@ -103,6 +115,16 @@ fn ids(document: &Value, prefix: &str) -> Vec<String> {
         .collect()
 }
 
+/// Returns a result that differs from `result`. The jobs a test does not
+/// judge finish with it, so an entry that took another job's result shows.
+fn other_than(result: &str) -> &'static str {
+    if result == "success" {
+        "failure"
+    } else {
+        "success"
+    }
+}
+
 /// Asserts that `entry` says what a job that finished with `result` gives.
 fn assert_judged(entry: &Value, result: &str) {
     let (expected, code) = match result {
@@ -123,19 +145,32 @@ fn assert_judged(entry: &Value, result: &str) {
 }
 
 #[test]
-fn each_result_of_the_lane_job_judges_every_rule_it_checks() {
-    for result in ["success", "failure", "cancelled", "skipped"] {
-        let document = document_of(&[&format!("lane={result}"), "contract=success", "ui=success"]);
-        assert_eq!(document["schema"], "trew/results/v1", "{document}");
-        let gates = ids(&document, "gates/");
-        let rules: Vec<String> = ids(&document, "")
-            .into_iter()
-            .filter(|id| !gates.contains(id))
-            .collect();
-        assert_eq!(rules, LANE_RULES, "{document}");
-        for rule in LANE_RULES {
-            for entry in entries(&document, rule) {
-                assert_judged(entry, result);
+fn each_result_of_a_job_judges_every_rule_it_checks_and_no_other_jobs_rule() {
+    let rules: Vec<(&str, &str)> = LANE_RULES
+        .map(|rule| (rule, "lane"))
+        .into_iter()
+        .chain(UI_RULES.map(|(rule, _)| (rule, "ui")))
+        .collect();
+    for judged in JOBS {
+        for result in ["success", "failure", "cancelled", "skipped"] {
+            let of = |job: &str| {
+                if job == judged {
+                    result
+                } else {
+                    other_than(result)
+                }
+            };
+            let args = JOBS.map(|job| format!("{job}={}", of(job)));
+            let document = document_of(&args.each_ref().map(String::as_str));
+            assert_eq!(document["schema"], "trew/results/v1", "{document}");
+            let entries: Vec<&Value> = entries(&document, "")
+                .into_iter()
+                .filter(|entry| !entry["id"].as_str().unwrap().starts_with("gates/"))
+                .collect();
+            assert_eq!(entries.len(), rules.len(), "{document}");
+            for ((rule, job), entry) in rules.iter().zip(entries) {
+                assert_eq!(entry["id"], *rule);
+                assert_judged(entry, of(job));
             }
         }
     }
@@ -145,14 +180,13 @@ fn each_result_of_the_lane_job_judges_every_rule_it_checks() {
 fn each_case_of_the_gates_suite_takes_its_own_jobs_result() {
     for judged in JOBS {
         for result in ["success", "failure", "cancelled", "skipped"] {
-            // The other two jobs finish otherwise, so a case that took
-            // another job's result would show.
-            let others = if result == "success" {
-                "failure"
-            } else {
-                "success"
+            let of = |job: &str| {
+                if job == judged {
+                    result
+                } else {
+                    other_than(result)
+                }
             };
-            let of = |job: &str| if job == judged { result } else { others };
             let args = JOBS.map(|job| format!("{job}={}", of(job)));
             let document = document_of(&args.each_ref().map(String::as_str));
             let cases = entries(&document, "gates/");
@@ -362,4 +396,36 @@ fn the_lane_job_calls_the_shared_lane_whose_clippy_and_tests_check_its_rules() {
         }),
         "the `lane` job calls the shared lane"
     );
+}
+
+/// Asserts that `lines`, a job of ci.yml, runs `run` in a step that can
+/// neither fail without failing the job nor be skipped.
+fn assert_step_decides_the_job(lines: &[String], rule: &str, run: &str) {
+    assert!(
+        !lines.iter().any(|line| line
+            .trim_start_matches("- ")
+            .starts_with("continue-on-error:")),
+        "{rule}: a step may fail without failing the job: {lines:#?}"
+    );
+    let steps: Vec<&[String]> = lines
+        .chunk_by(|_, next| !next.starts_with("- "))
+        .filter(|step| step.iter().any(|line| line.trim_start_matches("- ") == run))
+        .collect();
+    let [step] = steps.as_slice() else {
+        panic!("{rule}: not one step with `{run}` in {lines:#?}");
+    };
+    assert!(
+        !step
+            .iter()
+            .any(|line| line.trim_start_matches("- ").starts_with("if:")),
+        "{rule}: the step may be skipped: {step:#?}"
+    );
+}
+
+#[test]
+fn the_ui_job_runs_the_check_of_each_of_its_rules() {
+    let lines = job_lines("ui");
+    for (rule, run) in UI_RULES {
+        assert_step_decides_the_job(&lines, rule, run);
+    }
 }

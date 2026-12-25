@@ -3,6 +3,9 @@
 //! other. Its `standards.version` is the version Cargo.lock holds of each of
 //! those crates, so a crumbkit upgrade fails here until the map, and its
 //! index, move with it.
+//!
+//! The index of the TypeScript standards is written at the commit that
+//! ui/typescript-standards.toml adopts.
 
 #![cfg(test)]
 #![expect(
@@ -128,6 +131,18 @@ fn adopted_version() -> String {
     let text = std::fs::read_to_string(root().join("crumbkit-standards.toml")).unwrap();
     let map: toml::Table = toml::from_str(&text).unwrap();
     map["standards"]["version"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn the_typescript_index_is_written_at_the_commit_that_the_map_adopts() {
+    let read = |file: &str| -> toml::Table {
+        toml::from_str(&std::fs::read_to_string(root().join(file)).unwrap()).unwrap()
+    };
+    assert_eq!(
+        read("standards/typescript-standards.toml")["commit"],
+        read("ui/typescript-standards.toml")["standards"]["commit"],
+        "write the index again with trew's scripts/write-index at the map's standards.commit"
+    );
 }
 
 /// Returns, for each crate of `crates`, each version that the Cargo.lock

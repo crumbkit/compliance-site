@@ -4,9 +4,17 @@
 # compliance document.
 
 schema = "typescript-standards/adoption/v1"
-standards = { version = "0.1.0", commit = "0531f36f78463deb184952832fc387a3dd5e6ed9" }
+standards = { version = "0.1.0", commit = "857f0282684309ccbed269b219345bddc9467dd2" }
 
 profiles = ["base", "app", "embedded"]
+
+[[binding]]
+rule = "BASE-2"
+owners = ["biome.jsonc"]
+checks = [
+  "`pnpm run lint`, which is `biome ci --error-on-warnings .`, in the `lint` step of CI's `ui` job",
+]
+note = "biome.jsonc is the standards' baseline, except that its override for generated schemas also matches headless/src/api/generated/, and it turns no rule off beyond the overrides the baseline carries. Biome lints ui/, headless/ and react/ with it. No check compares the file with the baseline, so a reviewer of a change to biome.jsonc does."
 
 [[binding]]
 rule = "BASE-7"
@@ -16,6 +24,21 @@ checks = [
   "the owners test of @crumbkit/web, whose storage module is the only one there that touches the browser's storage",
 ]
 note = "@crumbkit/web/storage holds every call to the browser's storage, and src/storage.ts is the only module of the page that uses it: it keeps the Compliance page's view in localStorage under one key per imposed set. No module of the page names localStorage or sessionStorage. The page makes no request, so nothing calls fetch."
+
+[[binding]]
+rule = "BASE-11"
+owners = ["knip.json"]
+checks = ["`pnpm run knip` in the `knip` step of CI's `ui` job"]
+note = "knip reads ui/, headless/ and react/, each as a workspace of its own. knip.json leaves out unused exports and types under headless/src/api/generated/ alone, as the rule allows, because kubb writes a schema for every type of the compliance document."
+
+[[binding]]
+rule = "BASE-21"
+owners = ["kubb.config.ts", "headless/src/api/generated/"]
+checks = [
+  "`pnpm run schemas --check` in the `schemas` step of CI's `ui` job, which generates the zod schemas from ../tests/golden/schemas/compliance-site-compliance-v4.json, writes nothing, and fails when a file under headless/src/api/generated/ is edited, missing or extra",
+  "tests/schemas.rs in .., which CI's `lane` job runs and which fails when that JSON Schema is not the one that `compliance-site schemas show` prints",
+]
+note = "The compliance document is the one wire type that the page reads from another program. Its Rust types are its home, and kubb writes its zod schemas from the JSON Schema that compliance-site publishes. headless/src/document.ts parses the document once and extends the generated schemas where the page needs a stricter value, such as a time. src/storage.ts writes the schema of the stored view by hand, because only the page defines it. The `ui` job's result judges the rule. Neither check sees a second schema of a wire type written by hand or a value used before it is parsed, which review of a change looks for."
 
 [[binding]]
 rule = "EMB-5"
@@ -38,7 +61,7 @@ note = "ui/.node-version names an exact Node release, and each setup-node step i
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `ui` in ../.github/workflows/ci.yml, on each pull request, each push to main, each run started by hand and both schedules, which run it because `compliance` judges the suite `gates` with its result, on ubuntu-24.04. It runs every step of the pull-request lane from `install` on, in ui/. Before `acceptance` it builds compliance-site, which the acceptance tests start. The `workflows` step is the Rust lane's, in the `lane` job, which checks the same files. Its budget is twenty minutes, the job's timeout. The `gate` job, which branch protection requires, passes only when `ui` succeeded.
+- Lane: `ui` in ../.github/workflows/ci.yml, on each pull request, each push to main, each run started by hand and both schedules, which run it because `compliance` judges BASE-2, BASE-11, BASE-21 and the suite `gates` with its result, on ubuntu-24.04. It runs every step of the pull-request lane from `install` on, in ui/. Before `acceptance` it builds compliance-site, which the acceptance tests start. The `workflows` step is the Rust lane's, in the `lane` job, which checks the same files. Its budget is twenty minutes, the job's timeout. The `gate` job, which branch protection requires, passes only when `ui` succeeded.
 - Lane: `advisories` in ../.github/workflows/ci.yml, daily at 06:43 UTC, on each push to main and on each run started by hand, runs `pnpm audit` in ui/ after the Rust advisories. Nothing waits for it.
 - Lane: `advisories` in ../.github/workflows/release.yml, on each release and each pull request that changes the release workflow, the ui/headless or ui/react packages, ui/pnpm-lock.yaml or the pack and check scripts, runs `pnpm audit` in ui/ after the Rust advisories (BASE-17). The GitHub release and the npm publish of @crumbkit/compliance-headless and @crumbkit/compliance-react both wait for it.
 """
