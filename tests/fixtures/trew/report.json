@@ -3,7 +3,7 @@
   "board": {
     "rules_commit": "6d822f58355cab131b73bda9e203ab07e2214675",
     "rules_from": "crumbkit/standards",
-    "version": "trew 0.6.1"
+    "version": "trew 0.9.0"
   },
   "drift": {
     "differs": [],
@@ -747,6 +747,14 @@
     }
   ],
   "source_run": null,
+  "standards": [
+    {
+      "commit": "375a165a6da33aef97c8ead85f52dfe2756947bf",
+      "source": "acme/example-standards",
+      "standard": "example-standards",
+      "version": "0.1.0"
+    }
+  ],
   "suites": [
     {
       "cases": 2,

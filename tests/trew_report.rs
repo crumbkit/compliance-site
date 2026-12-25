@@ -123,7 +123,22 @@ fn trews_report_reads_current_and_the_page_holds_its_document() {
     let column = &document["repositories"][0];
     assert_eq!(column["name"], "acme/widgets");
     assert_eq!(column["report"], "current", "{column:#}");
-    assert_eq!(column["board_version"], "trew 0.6.1");
+    assert_eq!(column["board_version"], "trew 0.9.0");
+}
+
+#[test]
+fn the_pinned_standard_that_trews_report_names_is_the_columns_pin() {
+    let document = built();
+    assert_eq!(
+        document["repositories"][0]["standards"],
+        json!([{
+            "standard": "example-standards",
+            "source": "acme/example-standards",
+            "version": "0.1.0",
+            "commit": "375a165a6da33aef97c8ead85f52dfe2756947bf",
+            "behind": null,
+        }])
+    );
 }
 
 #[test]
