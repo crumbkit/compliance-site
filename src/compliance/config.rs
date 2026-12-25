@@ -547,7 +547,7 @@ pub(crate) struct ConfigProblem {
 }
 
 /// The kinds of problem a config can have, each with its own code.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ProblemKind {
     /// The config is not TOML, or breaks one of its other rules.
     Invalid,
@@ -563,11 +563,25 @@ pub(crate) enum ProblemKind {
         line: usize,
     },
     /// `[imposed] trial` is not a folder under `[imposed] root`.
-    TrialOutsideRoot,
-    /// `[matrix] one_row` names a group that no report carries.
-    GroupUnknown,
-    /// A rule is in two of the groups `[matrix] one_row` names.
-    GroupOverlap,
+    TrialOutsideRoot {
+        /// The folder that `[imposed] trial` names.
+        trial: String,
+        /// The folder that `[imposed] root` names.
+        root: String,
+    },
+    /// `[matrix] one_row`, or a line of a roll-up, names a group that no
+    /// report carries.
+    GroupUnknown {
+        /// The group's path.
+        group: String,
+    },
+    /// A rule or a suite is in two of the groups `[matrix] one_row` names.
+    GroupOverlap {
+        /// The rule or suite.
+        member: String,
+        /// The two groups' paths, in the order the config names them.
+        groups: [String; 2],
+    },
 }
 
 impl ConfigProblem {
@@ -609,7 +623,10 @@ fn trial_folder(
         Ok(folder.to_owned())
     } else {
         Err(ConfigProblem {
-            kind: ProblemKind::TrialOutsideRoot,
+            kind: ProblemKind::TrialOutsideRoot {
+                trial: trial.get_ref().clone(),
+                root: root.to_owned(),
+            },
             line: Some(line_of(text, trial.span().start)),
             message: format!(
                 "[imposed] trial is {}, which is not a folder under the root {root}",

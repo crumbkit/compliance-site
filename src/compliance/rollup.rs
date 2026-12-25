@@ -197,7 +197,9 @@ pub(crate) fn check(
             .find(|group| !carried.contains(group.id.as_str()))
         {
             return Err(ConfigProblem {
-                kind: ProblemKind::GroupUnknown,
+                kind: ProblemKind::GroupUnknown {
+                    group: group.id.clone(),
+                },
                 line: Some(group.line),
                 message: format!(
                     "{table} {:?} names {}, which no report carries",

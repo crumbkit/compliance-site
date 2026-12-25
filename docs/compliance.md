@@ -35,7 +35,7 @@
   the same `<DIR>` fails with `compliance-site::compliance::fetch_busy` and
   writes nothing; run it again once the first has ended. A lock that cannot
   be opened fails with `compliance-site::compliance::write_failed` and
-  writes nothing. The lock file stays in `<DIR>` as an empty file. The
+  writes nothing. Both failures name the lock file in the field `lock`. The lock file stays in `<DIR>` as an empty file. The
   lock is not reliable on a network file system that ignores `flock`.
 - Before the first repository, a fetch recovers from a fetch that was
   killed. In each configured owner's directory, it puts back each parked
@@ -66,7 +66,9 @@
   config is invalid at the `path` line when one is absolute or holds `..`,
   because a record is shared. Only a config record reads `COMPLIANCE_SITE_*` variables for the
   build. A path that is not in the board fails with `compliance-site::compliance::no_config`,
-  and a Board that does not start with `compliance-site::compliance::no_board`.
+  whose field `record` names the path and `board` the board's directory, or
+  null for the personal board, and a Board that does not start with
+  `compliance-site::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,
   because the report of the second is the record of the first.
 - It prints one row per repository, with the failed rows first. A failed
@@ -357,8 +359,9 @@ sources = ["acme/rust-standards", "acme/typescript-standards"]
 - The config's `[imposed]` table may name the folder as `trial`. When it
   is left out, the folder is `<root>/imposed/trial`, such as
   `/rules/imposed/trial`. A `trial` that is not a folder under `root` fails
-  the build with `compliance-site::compliance::trial_outside_root` and the
-  line of the key, and nothing is written.
+  the build with `compliance-site::compliance::trial_outside_root`, with the
+  line of the key and the two folders in the fields `trial` and `root`, and
+  nothing is written.
 - An imposed rule whose path is under the folder is a trial row, and the
   document gives it `trial: true`. A repository's own rule at such a path
   is not a trial row.
@@ -410,12 +413,13 @@ sources = ["acme/rust-standards", "acme/typescript-standards"]
 - The build checks the table before it writes anything:
   - A `one_row` group that no report carries, neither in its `groups` nor
     in a rule's `groups`, fails with `compliance-site::compliance::group_unknown`
-    and the line that names it. When a configured repository sent a report
+    and the line that names it, with the group's path in the field `group`. When a configured repository sent a report
     the build cannot read, such as a rules/report/v1 report or one that is
     not JSON, that report may carry the group, so the build writes the page
     and names that report instead.
   - An imposed rule or a suite in two `one_row` groups fails with
-    `compliance-site::compliance::group_overlap`, naming it and both groups.
+    `compliance-site::compliance::group_overlap`, naming it in the field
+    `member` and both groups in `groups`.
   - Any other `written` word fails with
     `compliance-site::compliance::config_invalid`, naming `[matrix] written`.
 - The document gains `joined`, one entry per joined row: the group's path
@@ -589,6 +593,10 @@ private = 5
 
 - `compliance.json`: the `compliance-site/compliance/v4` document.
 - `compliance.html`: one page that draws that document with no server.
+
+A file that cannot be written fails with
+`compliance-site::compliance::out_failed`, whose field `path` names it, and
+leaves the earlier file as it was.
 
 ## The page
 

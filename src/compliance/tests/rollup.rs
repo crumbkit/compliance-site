@@ -453,7 +453,12 @@ fn a_group_no_report_carries_is_refused_at_its_line_once_every_report_is_read() 
         .unwrap();
     let report = read(&clean()).unwrap();
     let problem = rollup::check(&plan, &[&report], true).unwrap_err();
-    assert_eq!(problem.kind, ProblemKind::GroupUnknown);
+    assert_eq!(
+        problem.kind,
+        ProblemKind::GroupUnknown {
+            group: "/rules/groups/pin".to_owned(),
+        }
+    );
     let line = 1 + CONFIG.lines().position(|line| line.contains(PINS)).unwrap();
     assert_eq!(problem.line, Some(line));
     assert!(

@@ -212,7 +212,14 @@ fn a_trial_folder_outside_the_root_is_refused_at_its_line() {
             .unwrap()
             + 1;
         let problem = Config::parse(&text).unwrap_err();
-        assert_eq!(problem.kind, ProblemKind::TrialOutsideRoot, "{folder}");
+        assert_eq!(
+            problem.kind,
+            ProblemKind::TrialOutsideRoot {
+                trial: folder.to_owned(),
+                root: "/rules".to_owned(),
+            },
+            "{folder}"
+        );
         assert_eq!(problem.line, Some(line), "{folder}: {}", problem.message);
     }
 }
