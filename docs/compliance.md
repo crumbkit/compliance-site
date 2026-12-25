@@ -758,5 +758,5 @@ private = 5
   with `compliance-site::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 122 kB brotli by the `compliance page`
+- The empty page is held under 126.02 kB brotli by the `compliance page`
   budget in `ui/package.json`.
