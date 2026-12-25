@@ -173,7 +173,9 @@ pub(crate) fn check(
     for one in &matrix.one_row {
         if !unreadable && !carried.contains(one.group.as_str()) {
             return Err(ConfigProblem {
-                kind: ProblemKind::GroupUnknown,
+                kind: ProblemKind::GroupUnknown {
+                    group: one.group.clone(),
+                },
                 line: Some(one.line),
                 message: format!(
                     "[matrix] one_row names {}, which no report carries",
@@ -189,7 +191,10 @@ pub(crate) fn check(
             .filter(|one| groups.contains(one.group.as_str()));
         if let (Some(first), Some(second)) = (named.next(), named.next()) {
             return Err(ConfigProblem {
-                kind: ProblemKind::GroupOverlap,
+                kind: ProblemKind::GroupOverlap {
+                    member: (*member).to_owned(),
+                    groups: [first.group.clone(), second.group.clone()],
+                },
                 line: Some(second.line),
                 message: format!(
                     "{member} is in two one_row groups, {} and {}",

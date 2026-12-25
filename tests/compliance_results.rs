@@ -21,13 +21,14 @@ use serde_json::Value;
 
 /// The rules that the `lane` job checks, in the order the script prints
 /// them.
-const LANE_RULES: [&str; 13] = [
+const LANE_RULES: [&str; 14] = [
     "crumbkit/KIT-2",
     "crumbkit/KIT-4",
     "crumbkit/KIT-5",
     "crumbkit/KIT-6",
     "crumbkit/KIT-7",
     "crumbkit/KIT-8",
+    "crumbkit/KIT-9",
     "crumbkit/KIT-PROC-1",
     "crumbkit/KIT-USE-2",
     "rust-standards/BASE-5",

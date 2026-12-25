@@ -24,6 +24,7 @@
 mod config;
 mod document;
 mod drift;
+mod error;
 pub mod fetch;
 mod formats;
 mod groups;
@@ -36,10 +37,9 @@ mod state;
 #[cfg(test)]
 mod tests;
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crumbkit::{Code, Failure, Program, Recovery, Then};
+use crumbkit::Code;
 
 pub(crate) use self::config::RepositoryName;
 pub use self::config::source::{BoardAccess, ConfigSource};
@@ -50,6 +50,7 @@ pub use self::document::{
     Section, SiteFiles, StandardPin, StandardVersion, StateCounts,
 };
 pub use self::drift::Drift;
+pub use self::error::ComplianceError;
 pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::standards::{
     NewestBy, NewestVersion, PinRead, StandardSource, StandardsRecord,
@@ -127,248 +128,6 @@ pub struct BuildRequest {
     /// The branch of the imposed set's repository that the build reads.
     pub rules_branch: Option<String>,
 }
-
-/// Why a compliance build or fetch gave no document.
-#[derive(Debug, Failure)]
-pub enum ComplianceError {
-    /// The config cannot be read, is not TOML, or breaks the config's
-    /// rules.
-    #[failure(
-        code = CONFIG_INVALID,
-        recovery = Recovery::after("fix the config at the line named", Then::Retry),
-        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
-    )]
-    ConfigInvalid {
-        /// The line, from 1, or `None` when the problem has no place.
-        line: Option<usize>,
-        /// What is wrong.
-        message: String,
-    },
-    /// The config names the id that compliance-site 0.1.0 read.
-    #[failure(
-        code = CONFIG_INVALID,
-        recovery = Recovery::after("write schema = \"compliance-site/config/v1\" at the line named", Then::Retry),
-        field(line = u64::try_from(*line).unwrap_or(u64::MAX)),
-    )]
-    ConfigOldSchema {
-        /// The line of `schema`, from 1.
-        line: usize,
-        /// What is wrong.
-        message: String,
-    },
-    /// A source's kind is `board`, which compliance-site 0.1.0 read.
-    #[failure(
-        code = CONFIG_INVALID,
-        recovery = Recovery::after("name the report's file with kind = \"path\" and path, or its CI artifact with kind = \"github-artifact\", workflow, artifact and branch", Then::Retry),
-        field(line = u64::try_from(*line).unwrap_or(u64::MAX)),
-    )]
-    ConfigBoardSource {
-        /// The line of the source's `kind`, from 1.
-        line: usize,
-        /// What is wrong.
-        message: String,
-    },
-    /// The config's `[imposed] trial` is not a folder under its `[imposed]
-    /// root`.
-    #[failure(
-        code = TRIAL_OUTSIDE_ROOT,
-        recovery = Recovery::after("name a folder under [imposed] root in [imposed] trial, or leave it out for <root>/imposed/trial", Then::Retry),
-        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
-    )]
-    TrialOutsideRoot {
-        /// The line, from 1, of the `trial` key.
-        line: Option<usize>,
-        /// What is wrong.
-        message: String,
-    },
-    /// The config's `[matrix] one_row`, or a line of a roll-up, names a group
-    /// that no report carries.
-    #[failure(
-        code = GROUP_UNKNOWN,
-        recovery = Recovery::after("fix the group's path in the config, or write the group record", Then::Retry),
-        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
-    )]
-    GroupUnknown {
-        /// The line, from 1, that names the group.
-        line: Option<usize>,
-        /// What is wrong.
-        message: String,
-    },
-    /// The config's `[matrix] one_row` names two groups that share a rule
-    /// or a suite.
-    #[failure(
-        code = GROUP_OVERLAP,
-        recovery = Recovery::after("narrow one group's members so each rule and suite draws in one row", Then::Retry),
-        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
-    )]
-    GroupOverlap {
-        /// The line, from 1, that names the second group.
-        line: Option<usize>,
-        /// What is wrong.
-        message: String,
-    },
-    /// The document cannot be written into the `--out` directory.
-    #[failure(
-        code = OUT_FAILED,
-        recovery = Recovery::after("create the directory or make it writable", Then::Retry),
-    )]
-    OutFailed {
-        /// What failed.
-        message: String,
-    },
-    /// The page embedded in the binary has no place for the document, so
-    /// only `compliance.json` was written.
-    #[failure(
-        code = NO_PAGE,
-        recovery = Recovery::program(Program::new("pnpm"), ["--dir", "ui", "run", "build"]),
-    )]
-    NoPage,
-    /// The board does not hold the config record, or Board refused to read
-    /// it. Nothing was written.
-    #[failure(
-        code = NO_CONFIG,
-        recovery = Recovery::after("put the config record in the board, or name the one it holds", Then::Retry),
-        field(board_code = code.as_deref().map_or(crumbkit::FieldValue::Null, crumbkit::FieldValue::from)),
-    )]
-    NoConfig {
-        /// Board's code, when it printed one.
-        code: Option<String>,
-        /// What is wrong.
-        message: String,
-    },
-    /// Board, which reads the config record, cannot be found or started.
-    /// Nothing was written.
-    #[failure(
-        code = NO_BOARD,
-        recovery = Recovery::after("install Board, or set COMPLIANCE_SITE_BOARD_PROGRAM to its path", Then::Retry),
-    )]
-    NoBoard {
-        /// What failed.
-        message: String,
-    },
-    /// gh, which the fetch reads GitHub through, does not start. Nothing
-    /// was written.
-    #[failure(
-        code = fetch::NO_GH,
-        recovery = Recovery::after("install gh on PATH, give it a token with Actions read on each repository in GH_TOKEN", Then::Retry),
-    )]
-    NoGh {
-        /// What failed.
-        message: String,
-    },
-    /// Another fetch holds the lock of the reports directory. Nothing was
-    /// written.
-    #[failure(
-        code = fetch::FETCH_BUSY,
-        recovery = Recovery::after("wait for the other fetch to end", Then::Retry),
-    )]
-    FetchBusy {
-        /// The lock file.
-        lock: PathBuf,
-    },
-    /// The fetch cannot create the reports directory or its lock file, or
-    /// cannot take the lock. Nothing was written.
-    #[failure(
-        code = fetch::WRITE_FAILED,
-        recovery = Recovery::after("make the reports directory writable", Then::Retry),
-    )]
-    FetchLockUnwritable {
-        /// The lock file.
-        lock: PathBuf,
-        /// What failed.
-        message: String,
-    },
-    /// The fetch cannot write the standards record. The reports it fetched
-    /// are in place, and the record of an earlier fetch is as it was.
-    #[failure(
-        code = fetch::WRITE_FAILED,
-        recovery = Recovery::after("make the reports directory writable", Then::Retry),
-    )]
-    StandardsUnwritable {
-        /// What failed.
-        message: String,
-    },
-}
-
-/// The end of each error line whose failure wrote no file.
-const NOTHING_WRITTEN: &str = "; nothing was written";
-
-impl fmt::Display for ComplianceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ConfigInvalid {
-                line: Some(line),
-                message,
-            } => write!(f, "the config is invalid at line {line}: {message}"),
-            Self::ConfigInvalid {
-                line: None,
-                message,
-            } => write!(f, "the config is invalid: {message}"),
-            Self::ConfigOldSchema { line, message } | Self::ConfigBoardSource { line, message } => {
-                write!(
-                    f,
-                    "the config is invalid at line {line}: {message}{NOTHING_WRITTEN}"
-                )
-            }
-            Self::TrialOutsideRoot {
-                line: Some(line),
-                message,
-            }
-            | Self::GroupUnknown {
-                line: Some(line),
-                message,
-            }
-            | Self::GroupOverlap {
-                line: Some(line),
-                message,
-            } => write!(
-                f,
-                "the config is invalid at line {line}: {message}{NOTHING_WRITTEN}"
-            ),
-            Self::TrialOutsideRoot {
-                line: None,
-                message,
-            }
-            | Self::GroupUnknown {
-                line: None,
-                message,
-            }
-            | Self::GroupOverlap {
-                line: None,
-                message,
-            } => write!(f, "the config is invalid: {message}{NOTHING_WRITTEN}"),
-            Self::OutFailed { message } => write!(
-                f,
-                "cannot write the site: {message}; the earlier file that failed to be replaced is unchanged"
-            ),
-            Self::NoPage => write!(
-                f,
-                "the page embedded in compliance-site has no place for the document, so only {OUT_FILE} was written; build compliance-site again after the page is rebuilt"
-            ),
-            Self::NoGh { message } => write!(f, "gh does not start: {message}{NOTHING_WRITTEN}"),
-            Self::FetchBusy { lock } => write!(
-                f,
-                "another fetch holds {}, so this fetch did not start{NOTHING_WRITTEN}",
-                lock.display()
-            ),
-            Self::FetchLockUnwritable { lock, message } => write!(
-                f,
-                "the fetch cannot open its lock {}: {message}{NOTHING_WRITTEN}",
-                lock.display()
-            ),
-            Self::StandardsUnwritable { message } => write!(
-                f,
-                "the fetch cannot write the standards record: {message}; the reports are written, and an earlier record is unchanged"
-            ),
-            Self::NoConfig { message, .. } => write!(f, "{message}{NOTHING_WRITTEN}"),
-            Self::NoBoard { message } => {
-                write!(f, "Board does not start: {message}{NOTHING_WRITTEN}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ComplianceError {}
 
 /// Builds the compliance document that `request` asks for.
 ///
@@ -573,13 +332,35 @@ pub fn write_out_with(
     })
 }
 
+/// The start of the name of each temporary file that [`write_file`]
+/// creates in the `--out` directory.
+const TEMPORARY_PREFIX: &str = ".compliance-";
+
+/// Returns why `error` happened, without the ` at path "<file>"` that
+/// tempfile adds when `<file>` is one of [`write_file`]'s temporary files:
+/// that file is gone when the failure prints, and no field carries it.
+fn reason(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match text.rsplit_once(" at path ") {
+        Some((reason, path))
+            if Path::new(path.trim_matches('"'))
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with(TEMPORARY_PREFIX)) =>
+        {
+            reason.to_owned()
+        }
+        _ => text,
+    }
+}
+
 /// Writes `bytes` to `name` in `out` through a temporary file that is
 /// renamed over the old file only once it is whole.
 fn write_file(out: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, ComplianceError> {
-    let failed = |error: std::io::Error| ComplianceError::OutFailed {
-        message: format!("{}: {error}", out.join(name).display()),
-    };
     let path = out.join(name);
-    crate::files::write_whole(out, ".compliance-", &path, bytes).map_err(failed)?;
+    let failed = |error: std::io::Error| ComplianceError::OutFailed {
+        path: path.clone(),
+        message: format!("{}: {}", path.display(), reason(&error)),
+    };
+    crate::files::write_whole(out, TEMPORARY_PREFIX, &path, bytes).map_err(failed)?;
     Ok(path)
 }

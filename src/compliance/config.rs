@@ -25,12 +25,14 @@ use crate::spawn::{ArtifactName, BranchName, WorkflowName};
 
 mod checks;
 mod lenient;
+mod problem;
 pub(super) mod rollup;
 pub(super) mod rows;
 pub(super) mod source;
 mod sources;
 mod v3;
 
+pub(crate) use self::problem::ProblemKind;
 use self::rollup::{Kind, LeftOutFile, RollUpFile, RollUpPlan};
 use self::rows::NamedRow;
 use self::v3::matrix_of;
@@ -546,30 +548,6 @@ pub(crate) struct ConfigProblem {
     pub(crate) message: String,
 }
 
-/// The kinds of problem a config can have, each with its own code.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ProblemKind {
-    /// The config is not TOML, or breaks one of its other rules.
-    Invalid,
-    /// `schema` at `line` names the id that compliance-site 0.1.0 read.
-    OldSchema {
-        /// The line of `schema`, from 1.
-        line: usize,
-    },
-    /// The `kind` at `line` of `[source]` or of a repository's source is
-    /// `board`, which compliance-site 0.1.0 read.
-    BoardSource {
-        /// The line of `kind`, from 1.
-        line: usize,
-    },
-    /// `[imposed] trial` is not a folder under `[imposed] root`.
-    TrialOutsideRoot,
-    /// `[matrix] one_row` names a group that no report carries.
-    GroupUnknown,
-    /// A rule is in two of the groups `[matrix] one_row` names.
-    GroupOverlap,
-}
-
 impl ConfigProblem {
     /// An invalid config at `line`.
     const fn invalid(line: Option<usize>, message: String) -> Self {
@@ -609,7 +587,10 @@ fn trial_folder(
         Ok(folder.to_owned())
     } else {
         Err(ConfigProblem {
-            kind: ProblemKind::TrialOutsideRoot,
+            kind: ProblemKind::TrialOutsideRoot {
+                trial: trial.get_ref().clone(),
+                root: root.to_owned(),
+            },
             line: Some(line_of(text, trial.span().start)),
             message: format!(
                 "[imposed] trial is {}, which is not a folder under the root {root}",

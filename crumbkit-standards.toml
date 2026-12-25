@@ -6,7 +6,7 @@
 # Cargo.lock, this table and the index together.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.19", commit = "3782b878127f9233b187ee40e0a506b6d0d46304" }
+standards = { version = "0.9.0", commit = "1227473298dc32eeee2e0d7819ff1fe0c5f4279c" }
 
 # Cargo.toml names crumbkit, and crumbkit-test as a dev-dependency, which
 # the crumbkit profile covers, crumbkit-process and crumbkit-usage.
@@ -70,6 +70,12 @@ rule = "KIT-8"
 owners = ["src/main.rs"]
 checks = ["tests/usage.rs runs the built `compliance-site` with `XDG_STATE_HOME` set to a temporary folder and reads exactly one line from `<folder>/compliance-site/usage.jsonl`, in the `lane` job"]
 note = "compliance-site releases one binary, `compliance-site`, whose main starts crumbkit-usage's log."
+
+[[binding]]
+rule = "KIT-9"
+owners = ["src/spawn/gh.rs", "src/spawn/board.rs"]
+checks = ["check_process_starts, through crumbkit_test::conventions! in tests/conventions.rs, which reads the source under src"]
+note = "spawn::gh gives each gh query its own deadline, and spawn::board gives every query of one Board call one shared deadline; both pass it to crumbkit_process::run."
 
 [[binding]]
 rule = "KIT-PROC-1"

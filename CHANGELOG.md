@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Seven failures now give the paths, groups and records that their message
+  names as fields too. The message of `out_failed` no longer ends with the
+  path of a temporary file that is already gone.
+
 ## [0.6.0] - 2026-12-25
 
 - The page shows which version of each standard every repository pins, and

@@ -182,7 +182,12 @@ fn a_joined_cell_whose_worst_member_cannot_be_read_names_that_member() {
 fn an_unknown_one_row_group_is_refused_with_its_line() {
     let matrix = "[matrix]\none_row = [\"/rules/groups/toolchain\"]\n";
     let problem = checked(matrix).unwrap_err();
-    assert_eq!(problem.kind, ProblemKind::GroupUnknown);
+    assert_eq!(
+        problem.kind,
+        ProblemKind::GroupUnknown {
+            group: "/rules/groups/toolchain".to_owned(),
+        }
+    );
     let line = format!("{CONFIG}\n{matrix}")
         .lines()
         .position(|line| line.starts_with("one_row"))
@@ -205,7 +210,16 @@ fn a_rule_in_two_one_row_groups_is_refused_naming_both() {
     let problem =
         checked("[matrix]\none_row = [\"/rules/groups/rust\", \"/rules/groups/server\"]\n")
             .unwrap_err();
-    assert_eq!(problem.kind, ProblemKind::GroupOverlap);
+    assert_eq!(
+        problem.kind,
+        ProblemKind::GroupOverlap {
+            member: "/rules/rust/server".to_owned(),
+            groups: [
+                "/rules/groups/rust".to_owned(),
+                "/rules/groups/server".to_owned(),
+            ],
+        }
+    );
     assert_eq!(
         problem.message,
         "/rules/rust/server is in two one_row groups, /rules/groups/rust and /rules/groups/server"
