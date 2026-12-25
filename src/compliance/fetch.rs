@@ -4,7 +4,8 @@
 //!
 //! For a `github-artifact` source, [`fetch`] lists the newest finished runs
 //! of the source's workflow on its branch, finds the newest one that holds
-//! the artifact, downloads it, and writes `<owner>/<repo>.json`, the report
+//! the artifact, downloads that run's newest artifact of the name
+//! ([`artifact`]), and writes `<owner>/<repo>.json`, the report
 //! unchanged, and `<owner>/<repo>.fetch.json`, a
 //! `compliance-site/fetch/v1` record of the newest run, the run the
 //! report came from and the commits on the branch since the report's
@@ -44,6 +45,7 @@
 //! in place, then removes the `.fetch-*` temporary files and directories,
 //! which the lock shows belong to no live fetch.
 
+mod artifact;
 mod fetched;
 mod gh;
 pub(crate) mod record;
@@ -88,7 +90,8 @@ pub const NO_SOURCE: Code = Code::from_spelling("compliance-site::compliance::no
 /// The code of a `path` source whose file cannot be read.
 pub const SOURCE_MISSING: Code = Code::from_spelling("compliance-site::compliance::source_missing");
 
-/// The code of an artifact that does not hold exactly one file.
+/// The code of an artifact that does not hold exactly one file, and of a
+/// run whose two newest artifacts of the name were created at one time.
 pub const ARTIFACT_UNEXPECTED: Code =
     Code::from_spelling("compliance-site::compliance::artifact_unexpected");
 
@@ -543,19 +546,6 @@ struct RunsJson {
     workflow_runs: Vec<RunJson>,
 }
 
-/// One artifact as GitHub's list of a run's artifacts gives it.
-#[derive(Deserialize)]
-struct ArtifactJson {
-    name: String,
-    expired: bool,
-}
-
-/// GitHub's page of a run's artifacts.
-#[derive(Deserialize)]
-struct ArtifactsJson {
-    artifacts: Vec<ArtifactJson>,
-}
-
 /// The part of a report that the fetch reads: the commit it measured.
 #[derive(Deserialize)]
 struct ReportCommit {
@@ -648,7 +638,7 @@ fn from_github(
         "a list of runs",
     )?;
     let mut newest: Option<FetchedRun> = None;
-    let mut report: Option<FetchedRun> = None;
+    let mut report: Option<(FetchedRun, u64)> = None;
     for run in runs.workflow_runs.iter().filter(|run| run.own(name)) {
         if !run.html_url.starts_with(RUN_URL_PREFIX) {
             return Err(Failed::new(
@@ -659,21 +649,15 @@ fn from_github(
                 ),
             ));
         }
-        let artifacts: ArtifactsJson = parsed(
-            &ask(
-                gh,
-                &GhQuery::Artifacts {
-                    repository: name,
-                    run_id: run.id,
-                    artifact,
-                },
-            )?,
-            "a list of artifacts",
-        )?;
-        let uploaded = artifacts
-            .artifacts
-            .iter()
-            .any(|listed| listed.name == artifact.as_str() && !listed.expired);
+        let listed = artifact::listed(&ask(
+            gh,
+            &GhQuery::Artifacts {
+                repository: name,
+                run_id: run.id,
+                artifact,
+            },
+        )?)?;
+        let held = artifact::newest(&listed, artifact.as_str(), run.id)?;
         let fetched = FetchedRun {
             run_id: run.id,
             run_number: run.run_number,
@@ -687,13 +671,13 @@ fn from_github(
                 .clone()
                 .unwrap_or_else(|| run.created_at.clone()),
             url: run.html_url.clone(),
-            uploaded,
+            uploaded: held.is_some(),
         };
         if newest.is_none() {
             newest = Some(fetched.clone());
         }
-        if uploaded {
-            report = Some(fetched);
+        if let Some(artifact_id) = held {
+            report = Some((fetched, artifact_id));
             break;
         }
     }
@@ -706,12 +690,12 @@ fn from_github(
         branch: branch.as_str().to_owned(),
         artifact: artifact.as_str().to_owned(),
         newest_run: newest,
-        report_run: report,
+        report_run: report.as_ref().map(|(run, _)| run.clone()),
         commits_since: None,
         commits_since_code: None,
     };
-    if let Some(run) = &record.report_run {
-        let downloaded = download(gh, place, name, run.run_id, artifact)?;
+    if let Some((run, artifact_id)) = &report {
+        let downloaded = download(gh, place, (name, artifact), run.run_id, *artifact_id)?;
         match report_commit(&downloaded.bytes) {
             None => record.commits_since_code = Some(NO_COMMIT.as_str().to_owned()),
             Some(commit) => match commits_since(gh, name, &commit, branch) {
@@ -750,56 +734,30 @@ struct Downloaded {
     _dir: tempfile::TempDir,
 }
 
-/// Downloads `run_id`'s artifact into a temporary directory in the owner's
-/// directory, so the report can be renamed into place, and returns its one
-/// file.
+/// Downloads the artifact `artifact_id` of run `run_id` and writes its one
+/// file into a temporary directory in the owner's directory, so the report
+/// can be renamed into place.
 fn download(
     gh: &Program,
     place: &Place,
-    repository: &RepositoryName,
+    (repository, artifact): (&RepositoryName, &ArtifactName),
     run_id: u64,
-    artifact: &ArtifactName,
+    artifact_id: u64,
 ) -> Result<Downloaded, Failed> {
-    let dir = files::temporary_dir_in(&place.dir, TEMPORARY_PREFIX)
-        .map_err(|error| write_failed(&place.dir, &error))?;
-    ask(
+    let zip = ask(
         gh,
         &GhQuery::Download {
             repository,
-            run_id,
-            artifact,
-            dir: dir.path().to_path_buf(),
+            artifact_id,
         },
     )?;
-    let entries: Vec<PathBuf> = files::read_dir(dir.path())
-        .map_err(|error| write_failed(dir.path(), &error))?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .collect();
-    let [path] = entries.as_slice() else {
-        return Err(Failed::new(
-            ARTIFACT_UNEXPECTED,
-            format!(
-                "the artifact {} of run {run_id} holds {} files, and the fetch reads one report",
-                artifact.as_str(),
-                entries.len()
-            ),
-        ));
-    };
-    if !files::is_file(path) {
-        return Err(Failed::new(
-            ARTIFACT_UNEXPECTED,
-            format!(
-                "the artifact {} of run {run_id} holds a directory, and the fetch reads one report",
-                artifact.as_str()
-            ),
-        ));
-    }
-    let bytes = read_limited(path).map_err(|error| {
-        Failed::new(ARTIFACT_UNEXPECTED, format!("{}: {error}", path.display()))
-    })?;
+    let bytes = artifact::report_in(&zip, artifact.as_str(), run_id)?;
+    let dir = files::temporary_dir_in(&place.dir, TEMPORARY_PREFIX)
+        .map_err(|error| write_failed(&place.dir, &error))?;
+    let path = dir.path().join("report.json");
+    write_file(dir.path(), &path, &bytes)?;
     Ok(Downloaded {
-        path: path.clone(),
+        path,
         bytes,
         _dir: dir,
     })

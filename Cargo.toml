@@ -71,6 +71,9 @@ serde_path_to_error = { version = "0.1.20", default-features = false }
 # tempfile stages each fetched report and the written page in the target
 # directory, so a failed run leaves no partial file.
 tempfile = { version = "3.27.0", default-features = false }
+# zip unpacks the artifact that the fetch downloads by its id, which GitHub
+# serves as a zip; reports are deflated, so only that method is built.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # crumbkit-process runs gh and Board: it starts the child in a process group
 # of its own on Unix or a job object on Windows, reads its output within
 # limits and a deadline, stops it, and reaps it.

@@ -10,6 +10,11 @@
   - It lists the newest 10 finished runs of the source's `workflow` on its
     `branch`, and takes the report from the newest run that holds an
     unexpired artifact named `artifact`. The artifact must hold one file.
+  - When that run holds more than one unexpired artifact named
+    `artifact`, as a rerun leaves one for each attempt, it reads the one
+    GitHub created last and downloads it by its id. When the newest two
+    were created at the same time, the row fails with
+    `compliance-site::compliance::artifact_unexpected`.
   - It passes over a run of a `pull_request` or `pull_request_target`
     event, and over a run whose code came from another repository, such
     as a fork's branch that is also named `main`. Such a run is neither
