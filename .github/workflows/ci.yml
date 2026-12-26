@@ -137,7 +137,7 @@ jobs:
       # `standards.version`. compliance-site has no agent skill yet, so the
       # step checks only that the release installs and runs.
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.9.0 --locked
+        run: cargo install cargo-crumbkit --version 0.9.2 --locked
       - name: cargo-crumbkit
         run: cargo crumbkit --version
 

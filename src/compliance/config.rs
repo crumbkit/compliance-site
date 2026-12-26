@@ -16,6 +16,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::path::PathBuf;
 
+use crumbkit::line_of;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
@@ -803,10 +804,8 @@ fn typed(text: &str, version: Version) -> Result<(ConfigFileV3, Option<u64>), Co
         Version::V3 => toml::from_str(text),
     }
     .map_err(|error| {
-        ConfigProblem::invalid(
-            error.span().map(|span| line_of(text, span.start)),
-            error.message().trim_end().to_owned(),
-        )
+        let problem = crumbkit::toml_problem(text, &error);
+        ConfigProblem::invalid(problem.line, problem.message)
     })?;
     Ok((file, left_out_private))
 }
@@ -832,8 +831,5 @@ fn needs_kind(
     ))
 }
 
-/// Returns the line, from 1, that holds the byte at `offset` of `text`.
-fn line_of(text: &str, offset: usize) -> usize {
-    let before = text.get(..offset).unwrap_or(text);
-    before.bytes().filter(|byte| *byte == b'\n').count() + 1
-}
+#[cfg(test)]
+mod tests;

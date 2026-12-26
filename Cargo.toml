@@ -41,9 +41,10 @@ clap = { version = "4.6.7", default-features = false, features = [
 ] }
 # crumbkit parses the command line and mounts `commands list`, `schemas
 # list`, `schemas show` and the `completion` commands. The `derive` feature
-# writes the `Failure` impls, and the `complete` feature answers a shell's
-# completion request.
-crumbkit = { version = "0.9.0", default-features = false, features = ["derive", "complete"] }
+# writes the `Failure` impls, the `complete` feature answers a shell's
+# completion request, and the `toml` feature writes a config's TOML error
+# on one line with its line.
+crumbkit = { version = "0.9.2", default-features = false, features = ["derive", "complete", "toml"] }
 # starmap's `derive` feature reads the variables that starmap.toml declares
 # into the struct in src/environment.rs, which embeds the file.
 starmap = { version = "0.4.11", default-features = false, features = ["derive"] }
@@ -77,16 +78,16 @@ zip = { version = "9.10.1", default-features = false, features = ["deflate-flate
 # crumbkit-process runs gh and Board: it starts the child in a process group
 # of its own on Unix or a job object on Windows, reads its output within
 # limits and a deadline, stops it, and reaps it.
-crumbkit-process = { version = "0.9.0", default-features = false }
+crumbkit-process = { version = "0.9.2", default-features = false }
 # crumbkit-usage keeps compliance-site's usage log, one line per run in
 # usage.jsonl under compliance-site's folder of the state directory, and
 # gives the `self` commands that read it back.
-crumbkit-usage = { version = "0.9.0", default-features = false }
+crumbkit-usage = { version = "0.9.2", default-features = false }
 
 [dev-dependencies]
 # crumbkit-test holds the command tree, help, failure codes, recoveries,
 # twins and documents to crumbkit's conventions (KIT-6).
-crumbkit-test = { version = "0.9.0", default-features = false }
+crumbkit-test = { version = "0.9.2", default-features = false }
 # starmap-test checks that the struct in src/environment.rs reads exactly
 # the variables that starmap.toml declares.
 starmap-test = { version = "0.4.11", default-features = false }

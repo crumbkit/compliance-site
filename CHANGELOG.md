@@ -9,6 +9,9 @@
   report lists both, and CLI-16, as not reported.
 - A pull request to compliance-site fails when it adds a source file over
   400 lines, takes one past 400, or grows one already over 400 (REPO-12).
+- compliance-site builds on crumbkit 0.9.2. A config error whose TOML
+  message spans lines, such as one that quotes a multi-line string, is now
+  printed on one line.
 
 ## [0.6.1] - 2026-12-25
 

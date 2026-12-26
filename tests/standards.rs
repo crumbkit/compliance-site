@@ -19,7 +19,7 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-/// The crumbkit crates that have a profile at crumbkit 0.9.0. A crumbkit
+/// The crumbkit crates that have a profile at crumbkit 0.9.2. A crumbkit
 /// crate outside this list, such as crumbkit-starmap, has no rules for
 /// compliance-site to adopt.
 const PROFILED_CRATES: [&str; 5] = [
