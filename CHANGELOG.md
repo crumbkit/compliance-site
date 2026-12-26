@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `@crumbkit/compliance-headless` and `@crumbkit/compliance-react` now depend
+  on `@crumbkit/ui` 0.3.0. The page is unchanged.
+
 ## [0.6.1] - 2026-12-25
 
 - Seven failures now give the paths, groups and records that their message

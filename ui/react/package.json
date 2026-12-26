@@ -55,7 +55,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1",
+    "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.3.0",
     "@crumbkit/compliance-headless": "workspace:*"
   },
   "peerDependencies": {
