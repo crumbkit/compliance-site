@@ -5,6 +5,9 @@ import { fieldValueSchema } from './fieldValueSchema.ts'
 import { relatedSchema } from './relatedSchema.ts'
 import { z } from '@crumbkit/web/zod'
 
+/**
+ * compliance-site/compliance/v4
+ */
 export const complianceEnvelopeSchema = z.object({
   data: complianceDocumentSchema,
   dry_run: z.literal(true).optional(),

@@ -115,7 +115,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1",
+    "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.3.0",
     "@crumbkit/web": "git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0",
     "zod": "4.6.7"
   },
