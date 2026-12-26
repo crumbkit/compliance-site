@@ -916,6 +916,52 @@ const BOARD_SOURCE_REPAIR: &str = "name the report's file with kind = \"path\" a
 /// The config record the fake board holds.
 const CONFIG_RECORD: &str = "board:/projects/flightdeck/compliance/crumbverse.toml";
 
+/// Writes a line to a child's standard input that the child must never
+/// read. A child that has already exited, such as one that refuses its
+/// config at once, leaves the pipe with no reader, and the write fails with
+/// `BrokenPipe`. That one error is expected, and the caller still checks the
+/// child's exit code and output. Every other error fails the test.
+fn offer_unread_line(stdin: &mut impl std::io::Write) {
+    match stdin.write_all(b"a line no child may read\n") {
+        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {}
+        written => written.unwrap(),
+    }
+}
+
+#[test]
+fn a_child_that_exits_before_it_reads_its_input_still_gets_the_line_offered() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "exit 0"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    // The child has exited, so the pipe has no reader when the line is
+    // written.
+    assert!(child.wait().unwrap().success());
+
+    offer_unread_line(&mut stdin);
+}
+
+/// A writer whose every write fails with `kind`.
+struct Failing(std::io::ErrorKind);
+
+impl std::io::Write for Failing {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(self.0.into())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+#[should_panic(expected = "PermissionDenied")]
+fn an_offered_line_that_fails_other_than_on_a_closed_pipe_fails_the_test() {
+    offer_unread_line(&mut Failing(std::io::ErrorKind::PermissionDenied));
+}
+
 /// The config record the fake board holds whose source is a board, on line
 /// 10.
 const BOARD_SOURCE_RECORD: &str = "board:/projects/flightdeck/compliance/board-source.toml";
@@ -933,8 +979,6 @@ impl Place {
     /// closes before flightdeck ends, which a child that inherited it would
     /// read.
     fn with_board(&self, args: &[&str], with_board: bool) -> Output {
-        use std::io::Write as _;
-
         let bin = if with_board {
             here("tests/fixtures/compliance/board/bin")
         } else {
@@ -956,7 +1000,7 @@ impl Place {
             .spawn()
             .unwrap();
         let mut stdin = child.stdin.take().unwrap();
-        stdin.write_all(b"a line no child may read\n").unwrap();
+        offer_unread_line(&mut stdin);
         let output = child.wait_with_output().unwrap();
         drop(stdin);
         output
