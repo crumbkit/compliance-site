@@ -143,3 +143,16 @@ overflow-checks = true
 lto = false
 codegen-units = 16
 strip = "none"
+
+# BASE-59 of crumbkit/rust-standards: development and test builds keep line
+# tables for the package's own code and no debug information for
+# dependencies, which makes test builds faster and target/ smaller. A debugger
+# then shows files and lines but no local variables, and
+# `cargo build --config 'profile.dev.debug=true'` builds once with them. The
+# shared lane's `debug profile` step fails when either key differs here, in
+# `[profile.test]` or in a Cargo config file.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

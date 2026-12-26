@@ -4,6 +4,9 @@
 
 - `@crumbkit/compliance-headless` and `@crumbkit/compliance-react` now depend
   on `@crumbkit/ui` 0.3.0. The page is unchanged.
+- CI checks BASE-59 and BASE-60 of the Rust standards with the shared lane's
+  `debug profile` and `rebuild` steps. compliance-site's own compliance
+  report lists both, and CLI-16, as not reported.
 
 ## [0.6.1] - 2026-12-25
 

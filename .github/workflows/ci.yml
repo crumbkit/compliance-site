@@ -51,12 +51,15 @@ jobs:
   # the test binary that needs the pinned Board, through `default-filter` in
   # .config/nextest.toml, because the shared lane cannot install it.
   # compliance-site is not a library, so the lane leaves out `rustdoc` and
-  # `features`. It also runs on both schedules, because `compliance` runs on
-  # them and judges the lane's rules and the suite `gates` with its result.
+  # `features`. Its `debug profile` step checks the debug settings in
+  # Cargo.toml (BASE-59), and its `rebuild` step fails when an empty commit
+  # rebuilds anything (BASE-60). It also runs on both schedules, because
+  # `compliance` runs on them and judges the lane's rules and the suite
+  # `gates` with its result.
   lane:
     permissions:
       contents: read # The lane's actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@5ba71ff31c5f5d8e69b34d04bb65bd0177f7ebeb
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@7ad4ffecb47e47e3f975d8434d66f67a6d9697f6
     with:
       library: false
       # The pull-request lane's time budget (BASE-25).
