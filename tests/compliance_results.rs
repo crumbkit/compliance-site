@@ -399,6 +399,39 @@ fn the_lane_job_calls_the_shared_lane_whose_clippy_and_tests_check_its_rules() {
     );
 }
 
+/// The shared lane's `debug profile` and `rebuild` steps check BASE-59 and
+/// BASE-60, so the lane runs the commit of the Rust standards that the index
+/// is written at, the index lists both rules, and the map's `lane-commit`
+/// decision names the same commit.
+#[test]
+fn the_lane_runs_the_rust_standards_commit_that_the_index_and_the_lane_commit_decision_name() {
+    let prefix = "uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@";
+    let lines = job_lines("lane");
+    let lane_commit = lines
+        .iter()
+        .find_map(|line| line.strip_prefix(prefix))
+        .expect("the `lane` job calls the shared lane");
+    let text = std::fs::read_to_string(root().join("standards/rust-standards.toml")).unwrap();
+    let index: toml::Table = toml::from_str(&text).unwrap();
+    assert_eq!(index["commit"].as_str(), Some(lane_commit));
+    for rule in ["BASE-59", "BASE-60"] {
+        assert!(index["rules"].get(rule).is_some(), "the index lists {rule}");
+    }
+    let text = std::fs::read_to_string(root().join("rust-standards.toml")).unwrap();
+    let map: toml::Table = toml::from_str(&text).unwrap();
+    let decision = map["decision"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|decision| decision["id"].as_str() == Some("lane-commit"))
+        .expect("rust-standards.toml has a `lane-commit` decision");
+    let requirement = decision["requirement"].as_str().unwrap();
+    assert!(
+        requirement.contains(&format!("commit {lane_commit},")),
+        "the `lane-commit` decision names {lane_commit}: {requirement}"
+    );
+}
+
 /// Asserts that `lines`, a job of ci.yml, runs `run` in a step that can
 /// neither fail without failing the job nor be skipped.
 fn assert_step_decides_the_job(lines: &[String], rule: &str, run: &str) {
