@@ -3,7 +3,8 @@
 //! `compliance` job reports with. Each rule that the `lane` job's Clippy and
 //! tests check takes that job's result, each rule that a step of the `ui` job
 //! checks takes that one's, each case of the suite `gates` takes its own
-//! job's, and the script refuses a command line it cannot judge.
+//! job's, and the script refuses a command line it cannot judge. The
+//! `file-size` job checks REPO-12 at the commit of the repo-standards index.
 
 #![cfg(test)]
 // The script is a POSIX shell script, which CI runs on Linux, so the tests
@@ -429,4 +430,36 @@ fn the_ui_job_runs_the_check_of_each_of_its_rules() {
     for (rule, run) in UI_RULES {
         assert_step_decides_the_job(&lines, rule, run);
     }
+}
+
+/// REPO-12: the `file-size` job runs crumbkit/standards' file-size.yml on
+/// each pull request and in the merge queue. That workflow downloads
+/// bin/file-size from the commit that standards/repo-standards.toml names,
+/// so the job pins file-size.yml at the same commit, and the index lists
+/// REPO-12.
+#[test]
+fn the_file_size_job_runs_on_each_pull_request_and_in_the_merge_queue_at_the_index_commit() {
+    let text = std::fs::read_to_string(root().join("standards/repo-standards.toml")).unwrap();
+    let index: toml::Table = toml::from_str(&text).unwrap();
+    let commit = index["commit"].as_str().expect("the index names a commit");
+    assert!(
+        index["rules"]
+            .as_table()
+            .is_some_and(|rules| rules.contains_key("REPO-12")),
+        "the index lists REPO-12"
+    );
+    let lines = job_lines("file-size");
+    assert!(
+        lines.contains(
+            &"if: github.event_name == 'pull_request' || github.event_name == 'merge_group'"
+                .to_owned()
+        ),
+        "the `file-size` job runs on pull requests and in the merge queue: {lines:?}"
+    );
+    assert!(
+        lines.contains(&format!(
+            "uses: crumbkit/standards/.github/workflows/file-size.yml@{commit}"
+        )),
+        "the `file-size` job calls file-size.yml at the index's commit {commit}: {lines:?}"
+    );
 }

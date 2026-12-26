@@ -9,7 +9,8 @@
 # every run on main that is not a pull request or the merge queue, with the
 # results file that `results` writes from the results of `lane`, `contract`
 # and `ui`, so those three also run on both schedules. `standards` runs
-# trew's gate on each pull request and in the merge queue.
+# trew's gate on each pull request and in the merge queue, and `file-size`
+# checks REPO-12 there too.
 name: CI
 
 on:
@@ -259,6 +260,18 @@ jobs:
     uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
       gate: true
+
+  # REPO-12: crumbkit/standards' file-size.yml fails a pull request that
+  # adds a source file over 400 lines, takes one past 400, or grows one
+  # already over 400. It downloads bin/file-size from the commit that
+  # standards/repo-standards.toml names, and the pin below is that same
+  # commit, so the two move together. It compares a pull request or a merge
+  # queue entry with its base, so it runs on those two events only.
+  file-size:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/standards/.github/workflows/file-size.yml@b32c7266a366e3a69cf931d0f392aa4d7ee71606
 
   # The tests on Windows, where crumbkit-process runs gh and Board in a job
   # object.
