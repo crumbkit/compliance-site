@@ -937,7 +937,8 @@ fn a_child_that_exits_before_it_reads_its_input_still_gets_the_line_offered() {
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();
     // The child has exited, so the pipe has no reader when the line is
-    // written.
+    // written. nextest runs each test in a process of its own, so no other
+    // test's child can hold the pipe's read end.
     assert!(child.wait().unwrap().success());
 
     offer_unread_line(&mut stdin);
@@ -1127,8 +1128,18 @@ fn a_refused_board_source_leaves_the_last_reports_and_page_as_they_were() {
     std::fs::create_dir(place.site()).unwrap();
     let page = place.site().join("compliance.html");
     std::fs::write(&page, "old page\n").unwrap();
-    assert_exit(&place.board_fetch("compliance.toml", &[], true), 1);
-    assert_exit(&place.board_build("compliance.toml", &[]), 1);
+    for output in [
+        place.board_fetch("compliance.toml", &[], true),
+        place.board_build("compliance.toml", &[]),
+    ] {
+        assert_exit(&output, 1);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            format!(
+                "error: the config is invalid at line 14: the source's kind is board, which compliance-site no longer reads; nothing was written\n  help:  {BOARD_SOURCE_REPAIR}, then run the same command again\n  code:  compliance-site::compliance::config_invalid\n"
+            )
+        );
+    }
     assert_eq!(
         std::fs::read_to_string(place.report("owner/home.json")).unwrap(),
         "old report\n"
