@@ -76,7 +76,7 @@ realizations = [".github/workflows/ci.yml", ".config/nextest.toml", "scripts/ins
 [[decision]]
 id = "lane-commit"
 requirement = "The `lane` job in .github/workflows/ci.yml calls rust-lane.yml at crumbkit/rust-standards commit 7ad4ffecb47e47e3f975d8434d66f67a6d9697f6, the commit that standards/rust-standards.toml is written at, which is ahead of `standards.commit` (7c9a7577fed4fe5ba0682960c0380af0a75dace4). Cargo.toml sets `[profile.dev] debug = \"line-tables-only\"` and `[profile.dev.package.\"*\"] debug = false`, which the lane's `debug profile` step checks."
-reason = "rust-lane.yml first exists at 5ba71ff, and 7ad4ffe is the first commit whose lane runs the `debug profile` and `rebuild` steps of BASE-59 and BASE-60. This map binds neither rule, so the report shows both as not_reported. compliance-site moves `standards.commit` to the lane's commit in a change of its own, as flightdeck does."
+reason = "rust-lane.yml first exists at 5ba71ff, and 7ad4ffe is the first commit on main whose lane runs the `debug profile` and `rebuild` steps of BASE-59 and BASE-60. This map binds neither rule, so the report shows both as not_reported. compliance-site moves `standards.commit` to the lane's commit in a change of its own, as flightdeck does."
 realizations = [".github/workflows/ci.yml", "Cargo.toml"]
 
 [[decision]]
