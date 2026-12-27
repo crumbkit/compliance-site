@@ -9,10 +9,7 @@
 //! needs the Board that `scripts/install-test-tools.sh` installs.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary and the pinned board"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};

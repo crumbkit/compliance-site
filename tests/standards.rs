@@ -9,10 +9,7 @@
 //! at the commit of the shared lane that CI calls.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the adoption maps and Cargo.lock"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -57,10 +54,6 @@ fn adopted_profiles() -> Vec<String> {
 /// package.
 fn package_metadata() -> Value {
     let cargo = env!("CARGO");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "KIT-7's check reads the package's dependencies from cargo metadata"
-    )]
     let output = Command::new(cargo)
         .args([
             "metadata",

@@ -10,10 +10,7 @@
 //! once compliance-site adopts that suite.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the golden copies and give the binary a temporary state directory"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::Path;
 use std::process::Command;
@@ -35,10 +32,6 @@ const IDS: &[&str] = &[
 /// `id`.
 fn shown(id: &str) -> Value {
     let state = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary to read the schema it publishes"
-    )]
     let output = Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args(["schemas", "show", "--json", "--no-input", "--", id])
         .env_clear()

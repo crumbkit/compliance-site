@@ -6,10 +6,7 @@
 //! file and draw its pages; these tests read its bytes.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};

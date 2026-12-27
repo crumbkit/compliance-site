@@ -9,6 +9,8 @@
 //! [`spawn`] modules for the program's tests. Its API makes no stability
 //! promise.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 mod cli;
 pub mod commit;
 pub mod compliance;

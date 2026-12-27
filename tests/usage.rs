@@ -7,10 +7,7 @@
 // The runs give the binary a Unix PATH and Unix state folders, so they run
 // on Unix alone, as tests/conventions.rs does.
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start the compliance-site binary, copy the fixture and read the usage log it writes"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};

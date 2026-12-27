@@ -9,10 +9,7 @@
 //! show whether the page still reads it.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start the compliance-site binary, and the script with sh as CI does"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

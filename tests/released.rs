@@ -16,10 +16,7 @@
 //! commands are left out: crumbkit versions them.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the frozen copies and copy them to a temporary directory"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -52,10 +49,6 @@ const CRUMBKIT_DOCUMENTS: &[&str] = &[
 /// `data`.
 fn schemas(verb: &str, ids: &[&str]) -> Value {
     let state = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary to read the schemas it publishes"
-    )]
     let output = Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args(["schemas", verb, "--json", "--no-input"])
         .args(if ids.is_empty() { &[][..] } else { &["--"] })
