@@ -2,11 +2,6 @@
 //! came after it, and what the build reads. `tests/pins.rs` runs the
 //! fetch itself against a fake gh.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests write a record into a temporary directory"
-)]
-
 use serde_json::json;
 
 use super::questions::{ReleaseJson, lines, releases_after, version_of};

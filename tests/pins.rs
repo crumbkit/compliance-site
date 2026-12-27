@@ -9,11 +9,6 @@
 
 #![cfg(test)]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests start the binary and write gh's answers and the reports into a temporary directory"
-)]
-
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};

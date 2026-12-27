@@ -9,11 +9,6 @@
 //! Rust file under src/ and tests/.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the text of each Rust file and of rust-standards.toml"
-)]
-
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

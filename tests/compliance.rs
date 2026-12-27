@@ -9,11 +9,6 @@
 //! needs the Board that `scripts/install-test-tools.sh` installs.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary and the pinned board"
-)]
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 

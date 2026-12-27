@@ -7,11 +7,6 @@
 //! `SNAPSHOTS=overwrite cargo test` rewrites it.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start the compliance-site binary"
-)]
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
