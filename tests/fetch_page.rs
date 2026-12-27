@@ -21,7 +21,7 @@ const REPOSITORIES: usize = 25;
 
 /// A folder that holds one report and a config of [`REPOSITORIES`]
 /// repositories, each of which copies that report, so the fetch starts no
-/// gh. The first `missing` of them copy a file that does not exist, so
+/// gh. The last `missing` of them copy a file that does not exist, so
 /// they fail.
 fn place(missing: usize) -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
@@ -35,7 +35,7 @@ fn place(missing: usize) -> tempfile::TempDir {
          [imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n",
     );
     for number in 1..=REPOSITORIES {
-        let file = if number <= missing {
+        let file = if number > REPOSITORIES - missing {
             "missing.json"
         } else {
             "report.json"
@@ -122,7 +122,7 @@ fn a_json_fetch_of_25_repositories_keeps_all_25_with_the_total() {
 }
 
 #[test]
-fn a_fetch_cut_to_one_row_exits_with_1_when_a_repository_it_leaves_out_failed() {
+fn a_fetch_cut_to_one_row_prints_a_failed_repository_from_the_end_of_the_config_and_exits_with_1() {
     let place = place(2);
     let output = run(place.path(), &["--limit", "1"]);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
