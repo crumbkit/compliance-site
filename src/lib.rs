@@ -10,7 +10,6 @@
 //! promise.
 
 mod cli;
-mod clock;
 pub mod commit;
 pub mod compliance;
 mod environment;
@@ -193,7 +192,7 @@ fn build(
         config: args.config.clone(),
         board,
         reports: args.reports.clone(),
-        built_at: args.built_at.unwrap_or_else(clock::now),
+        built_at: args.built_at.unwrap_or_else(crumbkit_clock::timestamp),
         build_run: args.build_run.clone(),
         build_url: args.build_url.clone(),
         rules_commit: args.rules_commit.clone().map(commit::Commit::into_string),
@@ -233,7 +232,7 @@ fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]
         board: board_access(&environment),
         reports: args.reports.clone(),
         gh: spawn::Program::at_launch("gh", launch.as_deref(), environment.path()),
-        fetched_at: clock::now(),
+        fetched_at: crumbkit_clock::timestamp(),
     };
     let result = compliance::fetch(&request);
     let note = result.as_ref().ok().and_then(compliance::Fetched::note);

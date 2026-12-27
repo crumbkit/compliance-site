@@ -355,7 +355,7 @@ pub(crate) fn run_gh(program: &Program, query: &GhQuery<'_>) -> Result<Finished,
     let settings = RunOptions::new()
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(crate::clock::deadline(query.limit()));
+        .deadline(crumbkit_clock::deadline_in(query.limit()));
     let finished = crumbkit_process::run(program.command(&query.words()), &settings)?;
     let exit = match finished.outcome() {
         Outcome::TimedOut => Exit::TimedOut,
