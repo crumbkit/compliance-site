@@ -1,0 +1,199 @@
+{
+  "$defs": {
+    "FetchRow": {
+      "description": "One repository's line in what `compliance-site fetch` prints.",
+      "properties": {
+        "code": {
+          "description": "Why the repository failed, or why its commits since are null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commits_since": {
+          "description": "Commits on the branch since the report's commit; null when not\ncounted.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "What gh or the file system said, for people; null when nothing\nfailed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "newest_run": {
+          "description": "The number of the newest finished run on the branch; null when the\nworkflow has none or the fetch failed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "report_run": {
+          "description": "The number of the run the written report came from; null when none\nholds the artifact.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "repository": {
+          "description": "The repository, `owner/repo`.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/FetchState",
+          "description": "`fetched`, `no_report`, `copied` or `failed`."
+        }
+      },
+      "required": [
+        "repository",
+        "state",
+        "newest_run",
+        "report_run",
+        "commits_since",
+        "code"
+      ],
+      "type": "object"
+    },
+    "FetchState": {
+      "description": "What the fetch did for one repository.",
+      "oneOf": [
+        {
+          "const": "fetched",
+          "description": "The newest run uploaded its report, which the fetch wrote.",
+          "type": "string"
+        },
+        {
+          "const": "no_report",
+          "description": "The newest run uploaded no report. The fetch wrote an earlier run's\nreport when one holds it, or else removed the old report.",
+          "type": "string"
+        },
+        {
+          "const": "copied",
+          "description": "The `path` source's file was copied.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "Nothing was written, and the repository's old files are as they\nwere. The one exception is a fetch whose new report is in place when\nwriting its record fails and moving the old report back fails too.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
+  "properties": {
+    "cut": {
+      "additionalProperties": false,
+      "description": "Present when the output budget cut the result short, so data holds only its first rows.",
+      "properties": {
+        "budget": {
+          "description": "The most bytes that the run printed on standard output.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code": {
+          "description": "The over-budget code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "budget"
+      ],
+      "type": "object"
+    },
+    "data": {
+      "description": "The rows of the page, up to the limit.",
+      "items": {
+        "$ref": "#/$defs/FetchRow"
+      },
+      "type": "array"
+    },
+    "dry_run": {
+      "const": true,
+      "description": "Present, and true, when the run was a dry run that changed nothing."
+    },
+    "next": {
+      "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "commands": {
+            "description": "The commands that carry out the step, in order.",
+            "items": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "call": {
+                      "description": "A command line of this tool.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "call"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "run": {
+                      "description": "A command line of another program.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "run"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The sentence or phrase that the text prints for the step.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "commands"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "compliance-site/fetched/v2",
+      "description": "The id of this document."
+    },
+    "total": {
+      "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "truncated": {
+      "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "data",
+    "truncated"
+  ],
+  "title": "compliance-site/fetched/v2",
+  "type": "object"
+}

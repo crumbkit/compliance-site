@@ -683,8 +683,8 @@ fn the_note_leaves_the_printed_rows_as_they_are_with_json() {
     );
     let printed: Value = serde_json::from_slice(&output.stdout).unwrap();
     let keys: Vec<&String> = printed.as_object().unwrap().keys().collect();
-    assert_eq!(keys, ["data", "schema"]);
-    assert_eq!(printed["schema"], "compliance-site/fetched/v1");
+    assert_eq!(keys, ["data", "schema", "total", "truncated"]);
+    assert_eq!(printed["schema"], "compliance-site/fetched/v2");
     let note = String::from_utf8(output.stderr).unwrap();
     assert!(note.starts_with("note: "), "{note}");
 }

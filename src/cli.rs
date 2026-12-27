@@ -10,7 +10,7 @@ use crumbkit::completion::{
 };
 use crumbkit::help::{Effects, Example, Help, Leaf};
 use crumbkit::schemas::{SCHEMAS_LIST, SCHEMAS_SHOW, SchemasList, SchemasShow};
-use crumbkit::{NoInput, Tool, ViewFlags};
+use crumbkit::{NoInput, Page, Tool, ViewFlags};
 use crumbkit_usage::{
     SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST, SelfFigures, SelfRuns, SelfRunsExport,
     SelfUsage,
@@ -104,6 +104,10 @@ pub const TOOL: Tool = Tool::new().help(
                         "Read the config from the board's record, and write each repository's newest report",
                     )
                     .needs(&["board"]),
+                    Example::new(
+                        &["--config", "local.toml", "--reports", "out"],
+                        "Copy each repository's report from the file that the config names, and print one line per repository",
+                    ),
                 ])
                 .effects(Effects::additive().idempotent().open_world())
                 .document(COMPLIANCE_FETCH),
@@ -286,8 +290,16 @@ pub(crate) struct FetchArgs {
     /// The directory to write each report into, at <owner>/<repo>.json,
     /// with its record at <owner>/<repo>.fetch.json, and the newest versions
     /// of the pinned standards at standards.fetch.json.
+    ///
+    /// The fetch writes every repository's report; --limit and --all choose
+    /// only how many rows it prints.
     #[arg(long, value_name = "DIR")]
     pub(crate) reports: PathBuf,
+
+    /// How many repositories to print, failed ones first. The fetch writes
+    /// every repository's report whatever the limit.
+    #[command(flatten)]
+    pub(crate) page: Page<1000>,
 }
 
 /// The arguments of `compliance-site build`.

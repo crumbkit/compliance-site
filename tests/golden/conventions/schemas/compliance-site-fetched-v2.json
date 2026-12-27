@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "compliance-site/fetched/v1",
+  "title": "compliance-site/fetched/v2",
   "description": "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
   "type": "object",
   "properties": {
@@ -25,7 +25,7 @@
       ]
     },
     "data": {
-      "description": "The rows, in order.",
+      "description": "The rows of the page, up to the limit.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/FetchRow"
@@ -35,14 +35,76 @@
       "description": "Present, and true, when the run was a dry run that changed nothing.",
       "const": true
     },
+    "next": {
+      "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "description": "The commands that carry out the step, in order.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call": {
+                      "description": "A command line of this tool.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "call"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "description": "A command line of another program.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "run"
+                  ]
+                }
+              ]
+            }
+          },
+          "text": {
+            "description": "The sentence or phrase that the text prints for the step.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "commands"
+        ]
+      }
+    },
     "schema": {
       "description": "The id of this document.",
-      "const": "compliance-site/fetched/v1"
+      "const": "compliance-site/fetched/v2"
+    },
+    "total": {
+      "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+      "type": "boolean"
     }
   },
   "required": [
     "schema",
-    "data"
+    "data",
+    "truncated"
   ],
   "$defs": {
     "FetchRow": {

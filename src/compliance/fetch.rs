@@ -56,7 +56,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use crumbkit::help::FileFormat;
-use crumbkit::{Code, Document, Problem, Row};
+use crumbkit::{Code, Document, Listing, Problem, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -135,10 +135,10 @@ const PULL_REQUEST_EVENTS: &[&str] = &["pull_request", "pull_request_target"];
 const MESSAGE_LIMIT: usize = 300;
 
 /// The document that `compliance-site fetch` prints.
-pub(crate) const COMPLIANCE_FETCH: Document<Vec<FetchRow>> = Document::new(
+pub(crate) const COMPLIANCE_FETCH: Document<Listing<FetchRow>> = Document::new(
     "compliance-site",
     "fetched",
-    1,
+    2,
     "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
 );
 

@@ -24,3 +24,7 @@ from = "owner/controls"
 [[repositories]]
 name = "owner/app"
 source = { kind = "path", path = "reports/owner/app.json" }
+
+[[repositories]]
+name = "owner/api"
+source = { kind = "path", path = "reports/owner/api.json" }

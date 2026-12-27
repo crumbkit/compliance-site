@@ -216,7 +216,8 @@ fn build(
 }
 
 /// Runs `compliance-site fetch` with the gh found on the `PATH` of `vars`,
-/// and prints a line per repository. A note on standard error names each
+/// and prints a line per repository, failed ones first, as many as its page
+/// asks for; it fetches every one. A note on standard error names each
 /// source of a pinned standard that the config does not.
 fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]) -> ExitCode {
     let environment = match Environment::from_vars(vars.iter().cloned()) {
@@ -241,7 +242,7 @@ fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]
     let exit = crumbkit::finish(
         run,
         compliance::fetch::COMPLIANCE_FETCH,
-        result.map(|fetched| fetched.rows),
+        result.map(|fetched| args.page.first_of(fetched.rows).described("repositories")),
     );
     if let Some(note) = note {
         print_note(&note);
@@ -254,7 +255,7 @@ fn fetch(mut run: crumbkit::Run, args: &FetchArgs, vars: &[(OsString, OsString)]
 fn print_note(note: &str) {
     #[expect(
         clippy::disallowed_methods,
-        reason = "CLI-1: crumbkit prints a note only beside a listing, a batch or prose, whose documents hold fields that compliance-site/fetched/v1 does not"
+        reason = "CLI-1: crumbkit prints a listing's note in text alone, and this note names sources that compliance-site/fetched/v2 does not hold, so it prints under --json too"
     )]
     let mut standard_error = std::io::stderr();
     let _ = writeln!(standard_error, "{note}");

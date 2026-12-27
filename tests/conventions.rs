@@ -20,7 +20,8 @@ use crumbkit_compliance_site::compliance::{
 };
 use crumbkit_compliance_site::{CODES, Cli, ENVIRONMENT_INVALID, TOOL};
 use crumbkit_test::{
-    Allow, Examples, Failing, PathBudgets, Recoveries, Rule, Suite, Twin, Twins, Unprovoked,
+    Allow, Budget, Budgets, Examples, Failing, PathBudgets, Recoveries, Rule, Suite, Twin, Twins,
+    Unprovoked,
 };
 
 /// The directory that each run of an example, a twin or a recovery starts
@@ -231,6 +232,12 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
 /// The reason that `self environment list` has no `--limit` or `--all`.
 const ENVIRONMENT_LIST: &str = "crumbkit-starmap mounts the command with its own arguments, and the list holds the few variables starmap.toml declares and those crumbkit reads, so it never needs a page.";
 
+/// The reason that `self environment list` is excused from the screen
+/// check, which fails it because it has no `--limit` or `--all`. Its rows
+/// are also wider than 80 columns, so its 12 rows fill more than 22 screen
+/// rows when they are not cut to the terminal's width.
+const ENVIRONMENT_SCREEN: &str = "self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.";
+
 /// The reason that the example check skips the examples of `self usage`,
 /// `self figures list` and `self runs list`.
 const DAILY: &str = "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.";
@@ -243,6 +250,7 @@ const STATE_PATH_WIDTH: &str = "The text table pads each column to its widest va
 /// check reads.
 const ALLOW: &[Allow] = &[
     Allow::new(Rule::ListPages, "self environment list", ENVIRONMENT_LIST),
+    Allow::new(Rule::OneScreen, "self environment list", ENVIRONMENT_SCREEN),
     Allow::new(Rule::Examples, "self usage", DAILY),
     Allow::new(Rule::Examples, "self figures list", DAILY),
     Allow::new(Rule::Examples, "self runs list", DAILY),
@@ -264,6 +272,14 @@ const TWINS: Twins<'_> = Twins::lists(EXAMPLES, CODES)
     .pairs(PAIRS)
     .unprovoked(UNPROVOKED);
 
+/// The budget of `self usage -h`, whose every line but the examples is
+/// crumbkit-usage's text, and which repeats nothing.
+const SELF_USAGE_PAGE: &str = "crumbkit-usage writes this page, and the --limit and --all lines it gained in crumbkit 0.9.4 take it past 1200 bytes; the page repeats nothing that could go.";
+
+/// The budgets of compliance-site's help pages: crumbkit's defaults, and
+/// a larger one for `self usage -h`.
+const BUDGETS: Budgets = Budgets::new().nodes(&[Budget::new("self usage", 1_250, SELF_USAGE_PAGE)]);
+
 /// The budgets of the paths through compliance-site's help, which are
 /// crumbkit's defaults.
 const PATH_BUDGETS: PathBudgets<'_> = PathBudgets::new("tests/golden/conventions/examples");
@@ -277,6 +293,7 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)
     .twins(TWINS)
+    .budgets(BUDGETS)
     .path_budgets(PATH_BUDGETS);
 
 crumbkit_test::conventions!(SUITE);
