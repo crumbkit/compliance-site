@@ -14,6 +14,10 @@
   printed on one line.
 - `@crumbkit/compliance-headless` now depends on `@crumbkit/web` 0.1.1.
   The page is unchanged.
+- compliance-site builds on crumbkit 0.9.3 and reads the clock through
+  crumbkit-clock, so it keeps no clock module of its own. The times that
+  `build` and `fetch` write and the time limits of gh and Board are
+  unchanged.
 
 ## [0.6.1] - 2026-12-25
 

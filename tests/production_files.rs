@@ -2,12 +2,12 @@
 //! file under src/ except a file named `tests.rs` and the files under a
 //! folder named `tests`.
 //!
-//! BASE-5: src/clock.rs is the one production file that reads the clock,
-//! src/files.rs the one that reaches the file system, and the BASE-5 binding
-//! in rust-standards.toml lists exactly those two. clippy.toml refuses each
-//! call outside its owner, but clippy checks no call in code that an
-//! `expect(clippy::disallowed_methods)` covers, so these tests also search
-//! the text of every production file.
+//! BASE-5: no production file reads the clock, because the crumbkit_clock
+//! crate does. src/files.rs is the one production file that reaches the
+//! file system, and the BASE-5 binding in rust-standards.toml lists exactly
+//! that file. clippy.toml refuses each call outside its owner, but clippy
+//! checks no call in code that an `expect(clippy::disallowed_methods)`
+//! covers, so these tests also search the text of every production file.
 //!
 //! BASE-21: a production file has at most 1,000 lines, counting every line.
 
@@ -144,20 +144,17 @@ fn the_base_5_binding_lists_exactly_the_files_that_allow_an_effect() {
     assert_eq!(
         files_holding(&[allowance.as_str()]),
         base_5_owners(),
-        "BASE-5: a production file allows a clock read or a file-system call only when the binding's owners list it"
+        "BASE-5: a production file allows a file-system call only when the binding's owners list it"
     );
 }
 
 #[test]
-fn src_clock_rs_is_the_one_production_file_that_reads_the_clock() {
-    let readers = files_holding(&CLOCK_TEXTS);
-
+fn no_production_file_reads_the_clock() {
     assert_eq!(
-        readers,
-        BTreeSet::from(["src/clock.rs".to_owned()]),
-        "BASE-5: only src/clock.rs reads the clock"
+        files_holding(&CLOCK_TEXTS),
+        BTreeSet::new(),
+        "BASE-5: read the time through crumbkit_clock"
     );
-    assert!(readers.is_subset(&base_5_owners()));
 }
 
 #[test]
