@@ -149,7 +149,7 @@ fn the_compliance_formats_are_released() {
         "compliance-site/config/v2",
         "compliance-site/config/v3",
         "compliance-site/fetch/v1",
-        "compliance-site/fetched/v1",
+        "compliance-site/fetched/v2",
         "compliance-site/standards/v1",
     ] {
         assert!(published.contains_key(id), "{id} is not published");
@@ -195,12 +195,12 @@ fn the_check_fails_on_a_removed_frozen_copy() {
 fn the_check_fails_on_a_frozen_copy_of_an_id_no_longer_published() {
     let mut published = published();
     let copy = copy_of_released();
-    published.remove("compliance-site/fetched/v1");
+    published.remove("compliance-site/fetched/v2");
     let problems = problems(&published, copy.path());
     assert_eq!(
         problems,
         [
-            "compliance-site-fetched-v1.json is the frozen copy of an id that compliance-site no longer publishes"
+            "compliance-site-fetched-v2.json is the frozen copy of an id that compliance-site no longer publishes"
         ]
     );
 }

@@ -9,8 +9,8 @@ tests/conventions.rs starts in, a fresh copy each time.
 - invalid.toml, board-source.toml, trial-outside.toml, unknown-group.toml
   and overlap-group.toml each differ from compliance.toml in one value that
   `build` refuses.
-- local.toml reads one repository's report from a file, so a fetch of it
-  starts no gh.
+- local.toml reads two repositories' reports from files, so a fetch of it
+  starts no gh, and `fetch --limit 1` leaves a row out.
   A fetch that names it as its reports directory cannot open its lock in
   it, because it is a file.
 - bin/board is a Board that answers with text that is not a document.

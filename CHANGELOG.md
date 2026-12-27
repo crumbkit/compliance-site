@@ -21,6 +21,13 @@
 - Test code calls the methods that clippy.toml refuses without an
   exception of its own, as BASE-5 of the Rust standards now allows.
   Production code is checked as before.
+- compliance-site builds on crumbkit 0.9.5. `fetch` prints at most 20
+  repositories as text, failed ones first, then a line that names the
+  command that prints every one; it still writes every report. It takes
+  `--limit` and `--all`, and its JSON is now `compliance-site/fetched/v2`,
+  which adds `total`, `truncated` and an optional `next`, and keeps up to
+  1,000 rows unless `--all` or a larger `--limit` is given. `schemas list`
+  prints one id per line, and `commands list` one row per group.
 
 ## [0.6.1] - 2026-12-25
 

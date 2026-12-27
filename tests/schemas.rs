@@ -24,7 +24,7 @@ const IDS: &[&str] = &[
     "compliance-site/config/v2",
     "compliance-site/config/v3",
     "compliance-site/fetch/v1",
-    "compliance-site/fetched/v1",
+    "compliance-site/fetched/v2",
     "compliance-site/standards/v1",
 ];
 

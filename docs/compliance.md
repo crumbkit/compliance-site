@@ -80,8 +80,11 @@
   `compliance-site::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,
   because the report of the second is the record of the first.
-- It prints one row per repository, with the failed rows first. A failed
-  row makes the command exit with 1. When any source is `github-artifact`
+- It prints one row per repository, with the failed rows first. Text
+  prints at most 20 rows, then a line that names the command with `--all`,
+  unless `--limit` or `--all` is given; the fetch still writes every
+  repository. A failed repository makes the command exit with 1, also when
+  its row is left out. When any source is `github-artifact`
   and `gh` does not start, the command fails with
   `compliance-site::compliance::no_gh` and writes nothing.
 - After the reports, it writes `<DIR>/standards.fetch.json`, a

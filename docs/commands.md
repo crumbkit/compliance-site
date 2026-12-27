@@ -63,7 +63,11 @@ Download each repository's newest rules report
 ### Arguments
 
 - `--config <FILE>`: The compliance-site/config/v3, v2 or v1 file, whose sources say where each report comes from, or board:\<path\> for a record in the board that COMPLIANCE\_SITE\_BOARD names, or the personal board. Required.
-- `--reports <DIR>`: The directory to write each report into, at \<owner\>/\<repo\>.json, with its record at \<owner\>/\<repo\>.fetch.json, and the newest versions of the pinned standards at standards.fetch.json. Required.
+- `--reports <DIR>`: The directory to write each report into, at \<owner\>/\<repo\>.json, with its record at \<owner\>/\<repo\>.fetch.json, and the newest versions of the pinned standards at standards.fetch.json.
+
+  The fetch writes every repository's report; --limit and --all choose only how many rows it prints. Required.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `1000`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -77,6 +81,12 @@ Read the config from the board's record, and write each repository's newest repo
 
 ```sh
 compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports
+```
+
+Copy each repository's report from the file that the config names, and print one line per repository.
+
+```sh
+compliance-site fetch --config local.toml --reports out
 ```
 
 ### Columns
@@ -109,7 +119,7 @@ List a branch of compliance-site's commands with their arguments, examples and c
 ### Arguments
 
 - `<PATH>`: The names of the commands below the root that lead to the branch, such as `books list`. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -233,7 +243,7 @@ List the JSON documents that compliance-site prints, with a description of each
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -256,6 +266,8 @@ compliance-site schemas list
 - `commands`: The command lines that print the document. It is empty for the failure document, which every command prints when it fails with --json, and for a file format.
 
 Effects: read-only, closed-world.
+
+Text: one line per row, `<ID>`; --fields and --long print a table.
 
 ## `compliance-site schemas show`
 
@@ -349,6 +361,8 @@ Report the patterns in compliance-site's usage log where callers waste effort
 - `--since <DURATION>`: How far back to read the usage log, such as 12h, 7d or 2w. Default: `7d`.
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -391,7 +405,7 @@ List the figures of each command in compliance-site's usage log
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -443,7 +457,7 @@ List each run in compliance-site's usage log, grouped by session
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
