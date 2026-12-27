@@ -19,7 +19,7 @@
     "@crumbkit/compliance-headless": "workspace:*",
     "@crumbkit/compliance-react": "workspace:*",
     "@crumbkit/ui": "git+https://github.com/crumbkit/crumbkit-ui.git#v0.3.0",
-    "@crumbkit/web": "git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0",
+    "@crumbkit/web": "git+https://github.com/crumbkit/crumbkit-web.git#v0.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

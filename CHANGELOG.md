@@ -12,6 +12,8 @@
 - compliance-site builds on crumbkit 0.9.2. A config error whose TOML
   message spans lines, such as one that quotes a multi-line string, is now
   printed on one line.
+- `@crumbkit/compliance-headless` now depends on `@crumbkit/web` 0.1.1.
+  The page is unchanged.
 
 ## [0.6.1] - 2026-12-25
 
