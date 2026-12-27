@@ -9,6 +9,8 @@
 //! needs the Board that `scripts/install-test-tools.sh` installs.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 

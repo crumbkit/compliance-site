@@ -4,11 +4,13 @@
 //!
 //! clippy.toml refuses the lock, wait and poison methods outside src/lock.rs,
 //! but clippy checks no call in code that an
-//! `expect(clippy::disallowed_methods)` covers, and several test files carry
-//! a file-wide one. So the second test here also searches the text of every
-//! Rust file under src/ and tests/.
+//! `expect(clippy::disallowed_methods)` covers, nor in test code, which the
+//! crate roots exempt from that lint (BASE-5). So the second test here also
+//! searches the text of every Rust file under src/ and tests/.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

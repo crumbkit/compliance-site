@@ -10,6 +10,8 @@
 // The script is a POSIX shell script, which CI runs on Linux, so the tests
 // run on Unix alone.
 #![cfg(unix)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 

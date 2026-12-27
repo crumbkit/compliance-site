@@ -18,6 +18,9 @@
   crumbkit-clock, so it keeps no clock module of its own. The times that
   `build` and `fetch` write and the time limits of gh and Board are
   unchanged.
+- Test code calls the methods that clippy.toml refuses without an
+  exception of its own, as BASE-5 of the Rust standards now allows.
+  Production code is checked as before.
 
 ## [0.6.1] - 2026-12-25
 

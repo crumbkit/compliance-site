@@ -6,6 +6,8 @@
 //! file and draw its pages; these tests read its bytes.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
