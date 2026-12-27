@@ -162,22 +162,29 @@ fn the_base_5_binding_lists_exactly_the_files_that_allow_an_effect() {
 
 #[test]
 fn only_src_lib_rs_lifts_the_effect_lint_and_only_for_test_code() {
+    // rustfmt splits a long attribute over lines, so the search ignores
+    // whitespace.
     let lifting = "allow(clippy::disallowed_methods";
+    let lifts = |text: &str| {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        compact.matches(lifting).count()
+    };
+    let files = production_files();
+    let lifters: BTreeMap<&str, usize> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), lifts(text)))
+        .filter(|(_, count)| *count > 0)
+        .collect();
 
     assert_eq!(
-        files_holding(&[lifting]),
-        BTreeSet::from(["src/lib.rs".to_owned()]),
-        "BASE-5: only the crate root lifts the lint, and only for test code"
-    );
-    let files = production_files();
-    let lib = &files["src/lib.rs"];
-    assert_eq!(
-        lib.matches(lifting).count(),
-        1,
-        "src/lib.rs lifts the lint once"
+        lifters,
+        BTreeMap::from([("src/lib.rs", 1)]),
+        "BASE-5: only the crate root lifts the lint, once, and only for test code"
     );
     assert!(
-        lib.lines().any(|line| line == TEST_CODE_ALLOWANCE),
+        files["src/lib.rs"]
+            .lines()
+            .any(|line| line == TEST_CODE_ALLOWANCE),
         "src/lib.rs lifts the lint with exactly {TEST_CODE_ALLOWANCE}"
     );
 }
