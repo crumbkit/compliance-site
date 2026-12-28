@@ -47,10 +47,11 @@ index = "standards/crumbkit.toml"
 file = "repo-standards.toml"
 index = "standards/repo-standards.toml"
 
-# The three jobs of .github/workflows/ci.yml that `gate` requires, as one
-# result in the concern group Tests. Each job's `[[job]]` below gives its
-# case that job's result. A job that `gate` starts to require gets a case
-# here, a `[[job]]` and a place in the `needs` of `compliance`.
+# The three jobs of .github/workflows/ci.yml that `gate` requires besides
+# `file-size`, as one result in the concern group Tests. Each job's
+# `[[job]]` below gives its case that job's result. A job other than
+# `file-size` that `gate` starts to require gets a case here, a `[[job]]`
+# and a place in the `needs` of `compliance`.
 [[suite]]
 name = "gates"
 groups = ["testing"]
