@@ -4,7 +4,8 @@
 //! from-jobs` gives each rule that the `lane` job's Clippy and tests check
 //! that job's result, each rule that a step of the `ui` job checks that
 //! one's, and each case of the suite `gates` its own job's. The `file-size`
-//! job checks REPO-12 at the commit of the repo-standards index.
+//! job checks REPO-12 at the commit of the repo-standards index, and its
+//! `[[job]]` gives REPO-12 that job's result.
 
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
@@ -45,8 +46,9 @@ const UI_RULES: [(&str, &str); 3] = [
 /// that `trew report` judges by the version pin in their index.
 const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
 
-/// The jobs that a `[[job]]` names, each a case of the suite `gates`, in
-/// the order of the entries.
+/// The jobs that a `[[job]]` names and that are each a case of the suite
+/// `gates`, in the order of the entries. The `file-size` job's entry comes
+/// after them.
 const JOBS: [&str; 3] = ["lane", "contract", "ui"];
 
 /// trew's reusable workflow, which the `compliance` job calls.
@@ -123,7 +125,7 @@ fn job_lines(job: &str) -> Vec<String> {
 }
 
 #[test]
-fn each_job_judges_the_rules_it_checks_and_then_its_own_case_of_the_gates_suite() {
+fn each_job_judges_the_rules_it_checks_and_each_gates_job_then_its_own_case() {
     assert_eq!(
         standards()["schema"].as_str(),
         Some("trew/standards/v3"),
@@ -137,6 +139,7 @@ fn each_job_judges_the_rules_it_checks_and_then_its_own_case_of_the_gates_suite(
         ("lane", lane),
         ("contract", vec!["gates/contract"]),
         ("ui", ui),
+        ("file-size", vec!["repo-standards/REPO-12"]),
     ];
     let owned = jobs();
     let entries: Vec<(&str, Vec<&str>)> = owned
@@ -147,7 +150,7 @@ fn each_job_judges_the_rules_it_checks_and_then_its_own_case_of_the_gates_suite(
 }
 
 #[test]
-fn the_gates_suites_cases_are_the_jobs_that_a_job_entry_names_and_gate_and_compliance_need() {
+fn the_gates_cases_have_job_entries_before_file_size_and_gate_and_compliance_need_them() {
     let standards = standards();
     let [suite] = standards["suite"].as_array().unwrap().as_slice() else {
         panic!("one suite");
@@ -161,11 +164,14 @@ fn the_gates_suites_cases_are_the_jobs_that_a_job_entry_names_and_gate_and_compl
         .collect();
     assert_eq!(cases, JOBS);
     let names: Vec<String> = jobs().into_iter().map(|(name, _)| name).collect();
-    assert_eq!(names, JOBS);
-    let needs = format!("needs: [{}]", JOBS.join(", "));
-    for job in ["gate", "compliance"] {
-        assert!(job_lines(job).contains(&needs), "{job} has no `{needs}`");
-    }
+    assert_eq!(names, [JOBS[0], JOBS[1], JOBS[2], "file-size"]);
+    let gate = format!("needs: [{}]", JOBS.join(", "));
+    assert!(job_lines("gate").contains(&gate), "gate has no `{gate}`");
+    let compliance = format!("needs: [{}, file-size]", JOBS.join(", "));
+    assert!(
+        job_lines("compliance").contains(&compliance),
+        "compliance has no `{compliance}`"
+    );
 }
 
 #[test]
@@ -334,12 +340,12 @@ fn the_ui_job_runs_the_check_of_each_of_its_rules() {
 }
 
 /// REPO-12: the `file-size` job runs crumbkit/standards' file-size.yml on
-/// each pull request and in the merge queue. That workflow downloads
-/// bin/file-size from the commit that standards/repo-standards.toml names,
-/// so the job pins file-size.yml at the same commit, and the index lists
-/// REPO-12.
+/// each pull request, in the merge queue and in each run on main. That
+/// workflow downloads bin/file-size from the commit that
+/// standards/repo-standards.toml names, so the job pins file-size.yml at the
+/// same commit, and the index lists REPO-12.
 #[test]
-fn the_file_size_job_runs_on_each_pull_request_and_in_the_merge_queue_at_the_index_commit() {
+fn the_file_size_job_runs_on_pull_requests_in_the_merge_queue_and_on_main_at_the_index_commit() {
     let text = std::fs::read_to_string(root().join("standards/repo-standards.toml")).unwrap();
     let index: toml::Table = toml::from_str(&text).unwrap();
     let commit = index["commit"].as_str().expect("the index names a commit");
@@ -352,10 +358,11 @@ fn the_file_size_job_runs_on_each_pull_request_and_in_the_merge_queue_at_the_ind
     let lines = job_lines("file-size");
     assert!(
         lines.contains(
-            &"if: github.event_name == 'pull_request' || github.event_name == 'merge_group'"
+            &"if: github.event_name == 'pull_request' || github.event_name == 'merge_group' \
+              || github.ref == 'refs/heads/main'"
                 .to_owned()
         ),
-        "the `file-size` job runs on pull requests and in the merge queue: {lines:?}"
+        "the `file-size` job runs on pull requests, in the merge queue and on main: {lines:?}"
     );
     assert!(
         lines.contains(&format!(
