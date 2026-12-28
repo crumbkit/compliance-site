@@ -21,9 +21,11 @@ as a workflow artifact.
 rows of the matrix, lists the sources of pinned standards and gives the page
 its roll-ups, a `compliance-site/config/v2` one with the roll-ups alone, a
 `compliance-site/config/v1` one, or `board:<path>` for a record in a board.
-Run `compliance-site commands list` for every command and option, and
-`compliance-site schemas list` for every document it prints and reads. [docs/compliance.md](docs/compliance.md)
-describes the fetch, the build and the page in full.
+Run `compliance-site commands list --all` for every command,
+`compliance-site commands list --all --json --full` for every command and
+option, and `compliance-site schemas list` for every document it prints and
+reads. [docs/compliance.md](docs/compliance.md) describes the fetch, the
+build and the page in full.
 
 ## Usage log
 
