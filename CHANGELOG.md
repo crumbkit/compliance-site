@@ -28,6 +28,9 @@
   which adds `total`, `truncated` and an optional `next`, and keeps up to
   1,000 rows unless `--all` or a larger `--limit` is given. `schemas list`
   prints one id per line, and `commands list` one row per group.
+- compliance-site's own compliance report takes the results of CI's `lane`,
+  `contract` and `ui` jobs from the `[[job]]` entries of standards.toml.
+  Its rules and its suite read as before.
 
 ## [0.6.1] - 2026-12-25
 
