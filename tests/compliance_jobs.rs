@@ -125,7 +125,7 @@ fn job_lines(job: &str) -> Vec<String> {
 }
 
 #[test]
-fn each_job_judges_the_rules_it_checks_and_then_its_own_case_of_the_gates_suite() {
+fn each_job_judges_the_rules_it_checks_and_each_gates_job_then_its_own_case() {
     assert_eq!(
         standards()["schema"].as_str(),
         Some("trew/standards/v3"),
@@ -150,7 +150,7 @@ fn each_job_judges_the_rules_it_checks_and_then_its_own_case_of_the_gates_suite(
 }
 
 #[test]
-fn the_gates_suites_cases_are_the_jobs_that_a_job_entry_names_and_gate_and_compliance_need() {
+fn the_gates_cases_have_job_entries_before_file_size_and_gate_and_compliance_need_them() {
     let standards = standards();
     let [suite] = standards["suite"].as_array().unwrap().as_slice() else {
         panic!("one suite");
