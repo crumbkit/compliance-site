@@ -165,13 +165,97 @@ fn the_gates_cases_have_job_entries_before_file_size_and_gate_and_compliance_nee
     assert_eq!(cases, JOBS);
     let names: Vec<String> = jobs().into_iter().map(|(name, _)| name).collect();
     assert_eq!(names, [JOBS[0], JOBS[1], JOBS[2], "file-size"]);
-    let gate = format!("needs: [{}]", JOBS.join(", "));
+    let gate = format!("needs: [{}, file-size]", JOBS.join(", "));
     assert!(job_lines("gate").contains(&gate), "gate has no `{gate}`");
     let compliance = format!("needs: [{}, file-size]", JOBS.join(", "));
     assert!(
         job_lines("compliance").contains(&compliance),
         "compliance has no `{compliance}`"
     );
+}
+
+/// Runs the script of the `gate` job's one step with `/bin/sh -e`, as
+/// GitHub runs it with `bash -e`, with `results` as the results of `lane`,
+/// `contract`, `ui` and `file-size` and `event` as the event's name, and
+/// returns whether it passed.
+#[cfg(unix)]
+fn gate_passes(results: [&str; 4], event: &str) -> bool {
+    let lines = job_lines("gate");
+    let script: Vec<&str> = lines
+        .iter()
+        .skip_while(|line| *line != "run: |")
+        .skip(1)
+        .map(String::as_str)
+        .collect();
+    assert!(
+        !script.is_empty(),
+        "the `gate` job has no script: {lines:#?}"
+    );
+    let [lane, contract, ui, file_size] = results;
+    std::process::Command::new("/bin/sh")
+        .args(["-e", "-c", &script.join("\n")])
+        .env("LANE", lane)
+        .env("CONTRACT", contract)
+        .env("UI", ui)
+        .env("FILE_SIZE", file_size)
+        .env("EVENT", event)
+        .status()
+        .unwrap()
+        .success()
+}
+
+/// The ruleset requires `gate`, so `gate` fails unless `file-size`
+/// succeeded: a failed, cancelled or skipped `file-size` job fails it on a
+/// pull request and in the merge queue. A skipped one passes only in other
+/// runs, such as a run started by hand on a branch other than main, which
+/// skips `file-size`.
+#[cfg(unix)]
+#[test]
+fn the_gate_fails_on_a_pull_request_unless_file_size_succeeded() {
+    let lines = job_lines("gate");
+    for line in [
+        "if: always() && github.event_name != 'schedule'",
+        "FILE_SIZE: ${{ needs.file-size.result }}",
+        "EVENT: ${{ github.event_name }}",
+    ] {
+        assert!(
+            lines.iter().any(|each| each == line),
+            "no `{line}` in {lines:#?}"
+        );
+    }
+    let ok = "success";
+    for event in ["pull_request", "merge_group", "push", "workflow_dispatch"] {
+        assert!(
+            gate_passes([ok, ok, ok, ok], event),
+            "{event}: all succeeded"
+        );
+        for result in ["failure", "cancelled"] {
+            assert!(
+                !gate_passes([ok, ok, ok, result], event),
+                "{event}: file-size {result}"
+            );
+            assert!(
+                !gate_passes([result, ok, ok, ok], event),
+                "{event}: lane {result}"
+            );
+        }
+        assert!(
+            !gate_passes([ok, ok, "skipped", ok], event),
+            "{event}: ui skipped"
+        );
+    }
+    for event in ["pull_request", "merge_group"] {
+        assert!(
+            !gate_passes([ok, ok, ok, "skipped"], event),
+            "{event}: file-size skipped"
+        );
+    }
+    for event in ["push", "workflow_dispatch"] {
+        assert!(
+            gate_passes([ok, ok, ok, "skipped"], event),
+            "{event}: file-size skipped"
+        );
+    }
 }
 
 #[test]

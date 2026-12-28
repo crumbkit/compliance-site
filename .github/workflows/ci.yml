@@ -2,8 +2,9 @@
 # ui/typescript-standards.toml record as their `lanes` decisions. `lane` runs
 # the shared Rust pull-request lane, `contract` runs the environment check and
 # every test with the pinned Board, the contract test included, and `ui` runs
-# the page's lane. `gate` passes when all three pass, and the ruleset requires
-# it. `windows` builds and tests compliance-site on Windows for each pull
+# the page's lane. `gate` passes when all three and `file-size` pass, and
+# the ruleset requires it.
+# `windows` builds and tests compliance-site on Windows for each pull
 # request, `advisories` runs daily for both, and `macos` runs the tests on
 # macOS once a week. `compliance` uploads trew's report of standards.toml from
 # every run on main that is not a pull request or the merge queue, with the
@@ -229,11 +230,14 @@ jobs:
           path: ui/test-results/
           retention-days: 7
 
-  # The check that the ruleset requires. It fails unless all three succeeded,
-  # so a skipped or cancelled job fails it too.
+  # The check that the ruleset requires. It fails unless `lane`, `contract`,
+  # `ui` and `file-size` all succeeded, so a skipped or cancelled job fails
+  # it too, and a failed `file-size` job blocks the merge. The one exception
+  # is a skipped `file-size` outside a pull request and the merge queue,
+  # which happens only in a run started by hand on a branch other than main.
   gate:
     if: always() && github.event_name != 'schedule'
-    needs: [lane, contract, ui]
+    needs: [lane, contract, ui, file-size]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -243,9 +247,17 @@ jobs:
           LANE: ${{ needs.lane.result }}
           CONTRACT: ${{ needs.contract.result }}
           UI: ${{ needs.ui.result }}
+          FILE_SIZE: ${{ needs.file-size.result }}
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "lane: $LANE, contract: $CONTRACT, ui: $UI"
-          test "$LANE" = success && test "$CONTRACT" = success && test "$UI" = success
+          echo "lane: $LANE, contract: $CONTRACT, ui: $UI, file-size: $FILE_SIZE"
+          test "$LANE" = success && test "$CONTRACT" = success && test "$UI" = success || exit 1
+          case "$FILE_SIZE/$EVENT" in
+            success/*) ;;
+            skipped/pull_request | skipped/merge_group) exit 1 ;;
+            skipped/*) ;;
+            *) exit 1 ;;
+          esac
 
   # trew's judgement of the rules that the indexes in standards/ declare a
   # limit or a pin for, such as REPO-1's limit of 200 words on each
@@ -270,7 +282,8 @@ jobs:
   # compares a pull request or a merge queue entry with its base, and a run
   # on main compares the newest commit with its first parent. A run started
   # by hand on another branch skips it. Its `[[job]]` in standards.toml
-  # gives REPO-12 its result, so it is in the `needs` of `compliance`.
+  # gives REPO-12 its result, so it is in the `needs` of `compliance`, and
+  # `gate` needs it, so a failed `file-size` job blocks the merge.
   file-size:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.ref == 'refs/heads/main'
     permissions:
