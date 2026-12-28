@@ -206,9 +206,9 @@ fn gate_passes(results: [&str; 4], event: &str) -> bool {
 
 /// The ruleset requires `gate`, so `gate` fails unless `file-size`
 /// succeeded: a failed, cancelled or skipped `file-size` job fails it on a
-/// pull request and in the merge queue. A skipped one passes only in other
-/// runs, such as a run started by hand on a branch other than main, which
-/// skips `file-size`.
+/// pull request and in a `merge_group` run. A skipped one passes only in
+/// other runs, such as a run started by hand on a branch other than main,
+/// which skips `file-size`.
 #[cfg(unix)]
 #[test]
 fn the_gate_fails_on_a_pull_request_unless_file_size_succeeded() {

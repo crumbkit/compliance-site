@@ -233,7 +233,7 @@ jobs:
   # The check that the ruleset requires. It fails unless `lane`, `contract`,
   # `ui` and `file-size` all succeeded, so a skipped or cancelled job fails
   # it too, and a failed `file-size` job blocks the merge. The one exception
-  # is a skipped `file-size` outside a pull request and the merge queue,
+  # is a skipped `file-size` outside a pull request and a `merge_group` run,
   # which happens only in a run started by hand on a branch other than main.
   gate:
     if: always() && github.event_name != 'schedule'
