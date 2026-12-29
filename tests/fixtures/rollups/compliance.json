@@ -971,6 +971,7 @@
           "run_id": 4001,
           "run_number": 41
         },
+        "standards": null,
         "uncommitted": false
       },
       {
@@ -1041,6 +1042,7 @@
           "run_id": 4003,
           "run_number": 43
         },
+        "standards": null,
         "uncommitted": false
       },
       {
@@ -1118,6 +1120,7 @@
           "run_id": 4002,
           "run_number": 42
         },
+        "standards": null,
         "uncommitted": false
       },
       {
@@ -1188,6 +1191,7 @@
           "run_id": 4004,
           "run_number": 44
         },
+        "standards": null,
         "uncommitted": false
       },
       {
@@ -1236,6 +1240,7 @@
           "workflow": "ci.yml"
         },
         "source_run": null,
+        "standards": null,
         "uncommitted": null
       },
       {
@@ -1306,6 +1311,7 @@
           "run_id": 4005,
           "run_number": 45
         },
+        "standards": null,
         "uncommitted": false
       }
     ],
@@ -3376,8 +3382,9 @@
       }
     ],
     "stale_after_days": 7,
+    "standards": [],
     "title": "example"
   },
   "failures": [],
-  "schema": "compliance-site/compliance/v3"
+  "schema": "compliance-site/compliance/v4"
 }

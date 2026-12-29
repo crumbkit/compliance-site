@@ -177,7 +177,13 @@ fn a_suite_in_two_one_row_groups_is_refused_with_group_overlap_naming_the_suite(
         &reports,
     )
     .unwrap_err();
-    assert_eq!(problem.kind, ProblemKind::GroupOverlap);
+    assert_eq!(
+        problem.kind,
+        ProblemKind::GroupOverlap {
+            member: APP_SUITE.to_owned(),
+            groups: [AUDITS.to_owned(), RUST.to_owned()],
+        }
+    );
     assert_eq!(
         problem.message,
         format!("{APP_SUITE} is in two one_row groups, {AUDITS} and {RUST}")

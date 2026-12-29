@@ -13,21 +13,27 @@
 //!   fixture report, and whose compare GitHub refuses;
 //! - owner/api, whose one run's artifact has expired;
 //! - owner/gone, whose runs GitHub refuses with HTTP 404;
-//! - owner/bad, whose one run's address is not a GitHub page.
+//! - owner/bad, whose one run's address is not a GitHub page;
+//! - owner/rerun, whose one run was rerun and holds two artifacts of the
+//!   name, the earlier listed first and with the higher id;
+//! - owner/tied, whose one run holds two artifacts of the name created in
+//!   the same second;
+//! - owner/many, whose one run's artifact holds three files.
 //!
-//! The fake gh is a shell script, so these tests run on Unix alone.
+//! Each test writes the artifacts' zips, which hold the fixture reports, so
+//! no zip is checked in. The fake gh is a shell script, so these tests run
+//! on Unix alone.
 
 #![cfg(test)]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
+use std::io::{Cursor, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
+use zip::write::SimpleFileOptions;
 
 /// The token the tests give gh, which nothing flightdeck writes may hold.
 const TOKEN: &str = "fixture-token-that-must-not-leak-0123456789";
@@ -87,6 +93,27 @@ impl Place {
         std::fs::write(root.path().join("compliance.toml"), config).unwrap();
         std::fs::write(root.path().join("local.json"), b"{\"local\": true}\n").unwrap();
         std::fs::create_dir(root.path().join("reports")).unwrap();
+        let zips = root.path().join("zips");
+        std::fs::create_dir(&zips).unwrap();
+        let ci = fixture_report("ci");
+        let app = fixture_report("app");
+        for (name, files) in [
+            ("ci.zip", vec![("rules-report.json", ci.as_slice())]),
+            ("app.zip", vec![("rules-report.json", app.as_slice())]),
+            // One file named old-report, the name the fetch once parked the
+            // old report under.
+            ("old-report.zip", vec![("old-report", ci.as_slice())]),
+            (
+                "many.zip",
+                vec![
+                    ("a.json", ci.as_slice()),
+                    ("b.json", ci.as_slice()),
+                    ("c.json", ci.as_slice()),
+                ],
+            ),
+        ] {
+            std::fs::write(zips.join(name), zip_of(&files)).unwrap();
+        }
         Self { root }
     }
 
@@ -136,6 +163,7 @@ impl Place {
             .env("XDG_STATE_HOME", state)
             .env("GH_TOKEN", TOKEN)
             .env("GH_ANSWERS", here("tests/fixtures/gh/github"))
+            .env("GH_ZIPS", self.root.path().join("zips"))
             .env("GH_LOG", self.root.path().join("gh.log"))
             .stdin(Stdio::null())
             .output()
@@ -164,6 +192,19 @@ impl Place {
     fn json(&self, relative: &str) -> Value {
         serde_json::from_slice(&std::fs::read(self.report(relative)).unwrap()).unwrap()
     }
+}
+
+/// A zip that holds `files`, each a name and its bytes, as GitHub serves an
+/// artifact.
+fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in files {
+        writer
+            .start_file(*name, SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
 }
 
 /// Fails with the standard error unless `output` exited with `code`.
@@ -486,7 +527,7 @@ fn a_build_over_the_fetched_reports_names_each_columns_runs_and_the_rules_branch
     assert_eq!(api["newest_run"]["uploaded"], false);
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         ))
         .unwrap(),
     )
@@ -523,8 +564,9 @@ fn fetch_passes_over_runs_from_a_fork_or_for_a_pull_request_for_the_report_and_t
     let log = place.gh_log();
     for run in ["9103", "9104", "9105"] {
         assert!(!log.contains(&format!("runs/{run}/")), "{log}");
-        assert!(!log.contains(&format!("download {run} ")), "{log}");
     }
+    // 61009 is the artifact the fork's runs would have given.
+    assert!(!log.contains("artifacts/61009/zip"), "{log}");
     assert!(log.contains("runs/9102/artifacts"), "{log}");
 }
 
@@ -581,8 +623,8 @@ fn a_record_that_cannot_be_written_leaves_no_report_where_there_was_none() {
 
 #[test]
 fn an_artifact_whose_file_is_named_old_report_replaces_the_old_report() {
-    // The fake gh unpacks owner/odd's artifact as one file named
-    // old-report, the name the fetch once parked the old report under.
+    // owner/odd's artifact holds one file named old-report, the name the
+    // fetch once parked the old report under.
     let config = format!(
         "{}[[repositories]]\nname = \"owner/odd\"\n",
         first_repositories(0)
@@ -871,6 +913,53 @@ const BOARD_SOURCE_REPAIR: &str = "name the report's file with kind = \"path\" a
 /// The config record the fake board holds.
 const CONFIG_RECORD: &str = "board:/projects/flightdeck/compliance/crumbverse.toml";
 
+/// Writes a line to a child's standard input that the child must never
+/// read. A child that has already exited, such as one that refuses its
+/// config at once, leaves the pipe with no reader, and the write fails with
+/// `BrokenPipe`. That one error is expected, and the caller still checks the
+/// child's exit code and output. Every other error fails the test.
+fn offer_unread_line(stdin: &mut impl std::io::Write) {
+    match stdin.write_all(b"a line no child may read\n") {
+        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {}
+        written => written.unwrap(),
+    }
+}
+
+#[test]
+fn a_child_that_exits_before_it_reads_its_input_still_gets_the_line_offered() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "exit 0"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    // The child has exited, so the pipe has no reader when the line is
+    // written. nextest runs each test in a process of its own, so no other
+    // test's child can hold the pipe's read end.
+    assert!(child.wait().unwrap().success());
+
+    offer_unread_line(&mut stdin);
+}
+
+/// A writer whose every write fails with `kind`.
+struct Failing(std::io::ErrorKind);
+
+impl std::io::Write for Failing {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(self.0.into())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+#[should_panic(expected = "PermissionDenied")]
+fn an_offered_line_that_fails_other_than_on_a_closed_pipe_fails_the_test() {
+    offer_unread_line(&mut Failing(std::io::ErrorKind::PermissionDenied));
+}
+
 /// The config record the fake board holds whose source is a board, on line
 /// 10.
 const BOARD_SOURCE_RECORD: &str = "board:/projects/flightdeck/compliance/board-source.toml";
@@ -888,8 +977,6 @@ impl Place {
     /// closes before flightdeck ends, which a child that inherited it would
     /// read.
     fn with_board(&self, args: &[&str], with_board: bool) -> Output {
-        use std::io::Write as _;
-
         let bin = if with_board {
             here("tests/fixtures/compliance/board/bin")
         } else {
@@ -911,7 +998,7 @@ impl Place {
             .spawn()
             .unwrap();
         let mut stdin = child.stdin.take().unwrap();
-        stdin.write_all(b"a line no child may read\n").unwrap();
+        offer_unread_line(&mut stdin);
         let output = child.wait_with_output().unwrap();
         drop(stdin);
         output
@@ -1038,8 +1125,18 @@ fn a_refused_board_source_leaves_the_last_reports_and_page_as_they_were() {
     std::fs::create_dir(place.site()).unwrap();
     let page = place.site().join("compliance.html");
     std::fs::write(&page, "old page\n").unwrap();
-    assert_exit(&place.board_fetch("compliance.toml", &[], true), 1);
-    assert_exit(&place.board_build("compliance.toml", &[]), 1);
+    for output in [
+        place.board_fetch("compliance.toml", &[], true),
+        place.board_build("compliance.toml", &[]),
+    ] {
+        assert_exit(&output, 1);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            format!(
+                "error: the config is invalid at line 14: the source's kind is board, which compliance-site no longer reads; nothing was written\n  help:  {BOARD_SOURCE_REPAIR}, then run the same command again\n  code:  compliance-site::compliance::config_invalid\n"
+            )
+        );
+    }
     assert_eq!(
         std::fs::read_to_string(place.report("owner/home.json")).unwrap(),
         "old report\n"
@@ -1098,7 +1195,7 @@ fn a_config_of_the_old_id_with_a_board_source_gets_the_old_id_refusal() {
             let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(
                 failure["message"],
-                "the config is invalid at line 1: schema is flightdeck/compliance-config/v1, and compliance-site reads compliance-site/config/v1 and compliance-site/config/v2; nothing was written"
+                "the config is invalid at line 1: schema is flightdeck/compliance-config/v1, and compliance-site reads compliance-site/config/v1, compliance-site/config/v2 and compliance-site/config/v3; nothing was written"
             );
             assert_eq!(
                 failure["recovery"],
@@ -1275,4 +1372,91 @@ fn a_board_fetch_record_beside_a_report_reads_invalid_until_a_fetch_removes_it()
         assert!(!place.report("owner/app.fetch.json").exists());
         assert_ne!(app()["report"], "invalid_report");
     }
+}
+
+/// A config whose source names `artifact`, with the one repository `name`.
+fn config_of(artifact: &str, name: &str) -> String {
+    format!(
+        "{}[[repositories]]\nname = \"{name}\"\n",
+        first_repositories(0).replace(
+            "artifact = \"rules-report\"",
+            &format!("artifact = \"{artifact}\"")
+        )
+    )
+}
+
+#[test]
+fn of_a_reruns_two_artifacts_fetch_reads_the_later_created_one_for_every_artifact_name() {
+    // owner/rerun's run lists attempt 1's artifact (63002) first, with the
+    // higher id, and attempt 2's (63001) after it.
+    for artifact in ["rules-report", "compliance"] {
+        let place = Place::new(&config_of(artifact, "owner/rerun"));
+        let output = place.fetch(true);
+        assert_exit(&output, 0);
+        assert_eq!(
+            std::fs::read(place.report("owner/rerun.json")).unwrap(),
+            fixture_report("ci"),
+            "attempt 2's report is written for {artifact}"
+        );
+        let record = place.json("owner/rerun.fetch.json");
+        assert_eq!(record["artifact"], artifact);
+        assert_eq!(record["report_run"]["run_id"], 9501);
+        assert_eq!(record["newest_run"]["uploaded"], true);
+        let log = place.gh_log();
+        assert!(
+            log.contains("api repos/owner/rerun/actions/artifacts/63001/zip"),
+            "{log}"
+        );
+        assert!(!log.contains("artifacts/63002"), "{log}");
+        assert_eq!(row(&rows(&output), "owner/rerun")["state"], "fetched");
+    }
+}
+
+#[test]
+fn two_artifacts_of_one_name_created_at_the_same_time_fail_the_row_and_write_nothing() {
+    let place = Place::new(&config_of("rules-report", "owner/tied"));
+    place.seed("owner/tied.json", "old report\n");
+    let output = place.fetch(true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    let tied = row(&rows, "owner/tied");
+    assert_eq!(tied["state"], "failed");
+    assert_eq!(
+        tied["code"],
+        "compliance-site::compliance::artifact_unexpected"
+    );
+    assert_eq!(
+        tied["message"],
+        "run 9601 holds artifacts 64001 and 64002 named rules-report, both created at 2026-12-25T14:34:08Z, so the fetch cannot tell which is newer"
+    );
+    assert!(!place.gh_log().contains("/zip"), "{}", place.gh_log());
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/tied.json")).unwrap(),
+        "old report\n"
+    );
+    assert!(!place.report("owner/tied.fetch.json").exists());
+}
+
+#[test]
+fn an_artifact_of_more_than_one_file_fails_the_row_and_leaves_the_old_report() {
+    let place = Place::new(&config_of("rules-report", "owner/many"));
+    place.seed("owner/many.json", "old report\n");
+    let output = place.fetch(true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    let many = row(&rows, "owner/many");
+    assert_eq!(many["state"], "failed");
+    assert_eq!(
+        many["code"],
+        "compliance-site::compliance::artifact_unexpected"
+    );
+    assert_eq!(
+        many["message"],
+        "the artifact rules-report of run 9701 holds 3 files, and the fetch reads one report"
+    );
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/many.json")).unwrap(),
+        "old report\n"
+    );
+    assert!(temporaries(&place).is_empty(), "{:?}", temporaries(&place));
 }

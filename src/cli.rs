@@ -10,15 +10,18 @@ use crumbkit::completion::{
 };
 use crumbkit::help::{Effects, Example, Help, Leaf};
 use crumbkit::schemas::{SCHEMAS_LIST, SCHEMAS_SHOW, SchemasList, SchemasShow};
-use crumbkit::{NoInput, Tool, ViewFlags};
+use crumbkit::{NoInput, Page, Tool, ViewFlags};
 use crumbkit_usage::{
     SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST, SelfFigures, SelfRuns, SelfRunsExport,
     SelfUsage,
 };
 
 use crate::commit::Commit;
+use crate::compliance::fetch::standards::COMPLIANCE_STANDARDS_RECORD;
 use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
-use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, ConfigSource};
+use crate::compliance::{
+    COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, COMPLIANCE_CONFIG_V3, ConfigSource,
+};
 
 /// Build a compliance page from the rules reports of many repositories.
 #[derive(Debug, Parser)]
@@ -44,7 +47,9 @@ pub const TOOL: Tool = Tool::new().help(
         .file_formats(&[
             COMPLIANCE_CONFIG,
             COMPLIANCE_CONFIG_V2,
+            COMPLIANCE_CONFIG_V3,
             COMPLIANCE_FETCH_RECORD,
+            COMPLIANCE_STANDARDS_RECORD,
         ])
         .root_verbs(
             &["build", "fetch"],
@@ -99,6 +104,10 @@ pub const TOOL: Tool = Tool::new().help(
                         "Read the config from the board's record, and write each repository's newest report",
                     )
                     .needs(&["board"]),
+                    Example::new(
+                        &["--config", "local.toml", "--reports", "out"],
+                        "Copy each repository's report from the file that the config names, and print one line per repository",
+                    ),
                 ])
                 .effects(Effects::additive().idempotent().open_world())
                 .document(COMPLIANCE_FETCH),
@@ -272,16 +281,25 @@ pub(crate) enum EnvironmentVerb {
 /// The arguments of `compliance-site fetch`.
 #[derive(Debug, Args)]
 pub(crate) struct FetchArgs {
-    /// The compliance-site/config/v2 or v1 file, whose sources say where
+    /// The compliance-site/config/v3, v2 or v1 file, whose sources say where
     /// each report comes from, or board:<path> for a record in the board
     /// that COMPLIANCE_SITE_BOARD names, or the personal board.
     #[arg(long, value_name = "FILE")]
     pub(crate) config: ConfigSource,
 
     /// The directory to write each report into, at <owner>/<repo>.json,
-    /// with its record at <owner>/<repo>.fetch.json.
+    /// with its record at <owner>/<repo>.fetch.json, and the newest versions
+    /// of the pinned standards at standards.fetch.json.
+    ///
+    /// The fetch writes every repository's report; --limit and --all choose
+    /// only how many rows it prints.
     #[arg(long, value_name = "DIR")]
     pub(crate) reports: PathBuf,
+
+    /// How many repositories to print, failed ones first. The fetch writes
+    /// every repository's report whatever the limit.
+    #[command(flatten)]
+    pub(crate) page: Page<1000>,
 }
 
 /// The arguments of `compliance-site build`.
@@ -289,7 +307,7 @@ pub(crate) struct FetchArgs {
 pub(crate) struct BuildArgs {
     /// The config: a file, or board:<path>.
     ///
-    /// The compliance-site/config/v2 or v1 file, or board:<path> for a
+    /// The compliance-site/config/v3, v2 or v1 file, or board:<path> for a
     /// record in the board that COMPLIANCE_SITE_BOARD names, or the personal
     /// board.
     #[arg(long, value_name = "FILE")]

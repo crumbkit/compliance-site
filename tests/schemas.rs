@@ -10,10 +10,7 @@
 //! once compliance-site adopts that suite.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the golden copies and give the binary a temporary state directory"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::Path;
 use std::process::Command;
@@ -22,21 +19,19 @@ use serde_json::Value;
 
 /// The documents whose schemas have a golden copy, by their ids.
 const IDS: &[&str] = &[
-    "compliance-site/compliance/v3",
+    "compliance-site/compliance/v4",
     "compliance-site/config/v1",
     "compliance-site/config/v2",
+    "compliance-site/config/v3",
     "compliance-site/fetch/v1",
-    "compliance-site/fetched/v1",
+    "compliance-site/fetched/v2",
+    "compliance-site/standards/v1",
 ];
 
 /// Returns the JSON Schema that `compliance-site schemas show` prints for
 /// `id`.
 fn shown(id: &str) -> Value {
     let state = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary to read the schema it publishes"
-    )]
     let output = Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args(["schemas", "show", "--json", "--no-input", "--", id])
         .env_clear()

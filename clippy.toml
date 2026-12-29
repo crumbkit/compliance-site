@@ -3,9 +3,9 @@
 # entry of baseline/clippy/crumbkit-process.toml, the fragment of the
 # crumbkit-process profile of crumbkit's standard (KIT-PROC-1), and also
 # refuse Command::new outside src/spawn.rs. Each reason names the module
-# that owns the effect (BASE-5): src/clock.rs owns the clock, src/files.rs
-# the file system, src/spawn.rs child processes, and crumbkit's Run the
-# standard streams.
+# that owns the effect (BASE-5): the crumbkit_clock crate owns the clock,
+# src/files.rs the file system, src/spawn.rs child processes, and
+# crumbkit's Run the standard streams.
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
@@ -29,16 +29,17 @@ disallowed-methods = [
     { path = "std::env::remove_var", reason = "give a child its variables through spawn::Program::env" },
     { path = "std::env::current_dir", reason = "read the launch directory only in launch_directory in src/lib.rs" },
     { path = "std::env::set_current_dir", reason = "pass the directory to the operation instead" },
-    # BASE-5: src/clock.rs is the one module that reads the clock, and
-    # src/files.rs the one module that reaches the file system. Each
-    # carries an `expect` with a BASE-5 reason, and the BASE-5 binding in
-    # rust-standards.toml lists both.
-    { path = "jiff::Timestamp::now", reason = "read the time from src/clock.rs" },
-    { path = "jiff::ZonedDateTime::now", reason = "read the time from src/clock.rs" },
-    { path = "std::time::SystemTime::now", reason = "read the time from src/clock.rs" },
-    { path = "std::time::SystemTime::elapsed", reason = "read the time from src/clock.rs" },
-    { path = "std::time::Instant::now", reason = "take a deadline from src/clock.rs" },
-    { path = "std::time::Instant::elapsed", reason = "take a deadline from src/clock.rs" },
+    # BASE-5: the crumbkit_clock crate reads the clock, so no module of
+    # compliance-site does. src/files.rs is the one module that reaches the
+    # file system; it carries an `expect` with a BASE-5 reason, and the
+    # BASE-5 binding in rust-standards.toml lists it.
+    { path = "jiff::Timestamp::now", reason = "read the time through crumbkit_clock" },
+    { path = "jiff::ZonedDateTime::now", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::SystemTime::now", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::SystemTime::elapsed", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::Instant::now", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::Instant::elapsed", reason = "read the time through crumbkit_clock" },
+    { path = "tokio::time::Instant::now", reason = "read the time through crumbkit_clock and convert it with Instant::from_std", allow-invalid = true },
     { path = "std::fs::read", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
     { path = "std::fs::read_to_string", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
     { path = "std::fs::read_dir", reason = "src/files.rs owns the file system: take a file, a listing or a temporary directory from it" },
@@ -113,8 +114,8 @@ disallowed-methods = [
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11
-    { path = "std::thread::sleep", reason = "wait for an observable signal, such as a child's exit in src/spawn.rs" },
-    { path = "tokio::time::sleep", reason = "wait for an observable signal", allow-invalid = true },
+    { path = "std::thread::sleep", reason = "wait for an observable signal, such as a child's exit in src/spawn.rs, or pause through crumbkit_clock" },
+    { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the async timer owner", allow-invalid = true },
     # CLI-1: crumbkit's Run owns the standard streams.
     { path = "std::io::stdout", reason = "write through crumbkit's Run" },
     { path = "std::io::stderr", reason = "write through crumbkit's Run" },

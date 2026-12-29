@@ -8,7 +8,7 @@
 //! a published id has no frozen copy and is not on [`UNFROZEN`], and when a
 //! frozen copy names an id that compliance-site no longer publishes. A frozen
 //! copy that is removed while its id is still published fails as an id with
-//! no copy. A changed shape takes a new id, such as `compliance-site/config/v3`,
+//! no copy. A changed shape takes a new id, such as `compliance-site/config/v4`,
 //! with a new frozen copy beside the old one.
 //!
 //! The documents that crumbkit mounts in every tool, such as
@@ -16,10 +16,7 @@
 //! commands are left out: crumbkit versions them.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the frozen copies and copy them to a temporary directory"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -52,10 +49,6 @@ const CRUMBKIT_DOCUMENTS: &[&str] = &[
 /// `data`.
 fn schemas(verb: &str, ids: &[&str]) -> Value {
     let state = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary to read the schemas it publishes"
-    )]
     let output = Command::new(env!("CARGO_BIN_EXE_compliance-site"))
         .args(["schemas", verb, "--json", "--no-input"])
         .args(if ids.is_empty() { &[][..] } else { &["--"] })
@@ -151,11 +144,13 @@ fn each_published_schema_matches_its_frozen_copy() {
 fn the_compliance_formats_are_released() {
     let published = published();
     for id in [
-        "compliance-site/compliance/v3",
+        "compliance-site/compliance/v4",
         "compliance-site/config/v1",
         "compliance-site/config/v2",
+        "compliance-site/config/v3",
         "compliance-site/fetch/v1",
-        "compliance-site/fetched/v1",
+        "compliance-site/fetched/v2",
+        "compliance-site/standards/v1",
     ] {
         assert!(published.contains_key(id), "{id} is not published");
         assert!(
@@ -200,12 +195,12 @@ fn the_check_fails_on_a_removed_frozen_copy() {
 fn the_check_fails_on_a_frozen_copy_of_an_id_no_longer_published() {
     let mut published = published();
     let copy = copy_of_released();
-    published.remove("compliance-site/fetched/v1");
+    published.remove("compliance-site/fetched/v2");
     let problems = problems(&published, copy.path());
     assert_eq!(
         problems,
         [
-            "compliance-site-fetched-v1.json is the frozen copy of an id that compliance-site no longer publishes"
+            "compliance-site-fetched-v2.json is the frozen copy of an id that compliance-site no longer publishes"
         ]
     );
 }

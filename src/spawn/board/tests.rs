@@ -1,8 +1,3 @@
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests write a fake board script to a temporary directory and time a call against its deadline"
-)]
-
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -105,4 +100,12 @@ fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
 
     assert_eq!(finished[0].as_ref().unwrap().exit(), Exit::TimedOut);
     assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn a_time_limit_past_what_the_clock_can_add_gives_a_deadline_a_century_ahead() {
+    let budget = BoardLimits::new().time(Duration::MAX).start();
+
+    let a_year = Duration::from_secs(365 * 24 * 60 * 60);
+    assert!(crumbkit_clock::left(budget.deadline) > a_year * 99);
 }

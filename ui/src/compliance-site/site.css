@@ -432,8 +432,7 @@ tr:last-child td {
   color: var(--muted-foreground);
   padding: 5px 8px;
 }
-.cs-mx td.cs-name,
-.cs-mx th.cs-name {
+.cs-mx .cs-name {
   padding-left: 8px;
 }
 .cs-mx td.cs-r a {
@@ -818,23 +817,25 @@ ul.cs-bare {
   width: 150px;
 }
 /* Artboard 66 draws the grouped matrix's repository columns 96 px wide. */
-.cs-mx.cs-grouped th.cs-r,
-.cs-mx.cs-grouped td.cs-r {
+.cs-mx.cs-grouped .cs-r {
   width: 96px;
 }
 /* Two columns are 150 px wide (artboard 69), three 110 px (artboard 74) and
    eight or more 90 px (artboard 68). */
-.cs-mx.cs-grouped.cs-cols-wide th.cs-r,
-.cs-mx.cs-grouped.cs-cols-wide td.cs-r {
+.cs-mx.cs-grouped.cs-cols-wide .cs-r {
   width: 150px;
 }
-.cs-mx.cs-grouped.cs-cols-mid th.cs-r,
-.cs-mx.cs-grouped.cs-cols-mid td.cs-r {
+.cs-mx.cs-grouped.cs-cols-mid .cs-r {
   width: 110px;
 }
-.cs-mx.cs-grouped.cs-cols-narrow th.cs-r,
-.cs-mx.cs-grouped.cs-cols-narrow td.cs-r {
+.cs-mx.cs-grouped.cs-cols-narrow .cs-r {
   width: 90px;
+}
+/* The Checker column wraps to give the names this room. */
+@media (min-width: 901px) {
+  .cs-mx.cs-cols-narrow .cs-name {
+    min-width: 170px;
+  }
 }
 .cs-ids {
   display: block;
@@ -1326,8 +1327,7 @@ a.cs-btn:hover {
   .cs-ids-names {
     display: none;
   }
-  .cs-mx.cs-grouped.cs-cols-wide th.cs-r,
-  .cs-mx.cs-grouped.cs-cols-wide td.cs-r {
+  .cs-mx.cs-grouped.cs-cols-wide .cs-r {
     width: 96px;
   }
   .cs-ids {

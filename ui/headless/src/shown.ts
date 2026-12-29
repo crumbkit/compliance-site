@@ -221,12 +221,12 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
   // A group the config names in `[matrix] one_row` is a standard the reader
   // asked to see, so its row stays under Shared rules even when it reaches
-  // one repository.
+  // one repository. So does a row that the config names itself.
   const shared = (row: MatrixRow) => reached(row, read).length >= 2;
   // A one_row row that reaches none of them is a standard no shown
   // repository adopts, so it stays out.
   const standard = (row: MatrixRow) =>
-    row.joined?.by === "one_row" && reached(row, read).length === 1;
+    (row.joined?.by === "one_row" || row.named !== null) && reached(row, read).length === 1;
   const keeps = (row: MatrixRow) => {
     if (only !== undefined) return only(row);
     return !filtering || standard(row) || shared(row);

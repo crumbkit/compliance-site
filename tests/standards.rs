@@ -3,19 +3,20 @@
 //! other. Its `standards.version` is the version Cargo.lock holds of each of
 //! those crates, so a crumbkit upgrade fails here until the map, and its
 //! index, move with it.
+//!
+//! The index of the TypeScript standards is written at the commit that
+//! ui/typescript-standards.toml adopts, and the index of the Rust standards
+//! at the commit of the shared lane that CI calls.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: the tests read the adoption maps and Cargo.lock"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{Value, json};
 
-/// The crumbkit crates that have a profile at crumbkit 0.6.19. A crumbkit
+/// The crumbkit crates that have a profile at crumbkit 0.9.5. A crumbkit
 /// crate outside this list, such as crumbkit-starmap, has no rules for
 /// compliance-site to adopt.
 const PROFILED_CRATES: [&str; 5] = [
@@ -53,10 +54,6 @@ fn adopted_profiles() -> Vec<String> {
 /// package.
 fn package_metadata() -> Value {
     let cargo = env!("CARGO");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "KIT-7's check reads the package's dependencies from cargo metadata"
-    )]
     let output = Command::new(cargo)
         .args([
             "metadata",
@@ -128,6 +125,58 @@ fn adopted_version() -> String {
     let text = std::fs::read_to_string(root().join("crumbkit-standards.toml")).unwrap();
     let map: toml::Table = toml::from_str(&text).unwrap();
     map["standards"]["version"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn the_typescript_index_is_written_at_the_commit_that_the_map_adopts() {
+    let read = |file: &str| -> toml::Table {
+        toml::from_str(&std::fs::read_to_string(root().join(file)).unwrap()).unwrap()
+    };
+    assert_eq!(
+        read("standards/typescript-standards.toml")["commit"],
+        read("ui/typescript-standards.toml")["standards"]["commit"],
+        "write the index again with trew's scripts/write-index at the map's standards.commit"
+    );
+}
+
+/// The shared lane's `debug profile` and `rebuild` steps check BASE-59 and
+/// BASE-60, so the `lane` job in ci.yml runs the commit of the Rust
+/// standards that the index is written at, the index lists both rules, and
+/// the map's `lane-commit` decision names the same commit.
+#[test]
+fn the_lane_runs_the_rust_standards_commit_that_the_index_and_the_lane_commit_decision_name() {
+    let read = |file: &str| -> toml::Table {
+        toml::from_str(&std::fs::read_to_string(root().join(file)).unwrap()).unwrap()
+    };
+    let workflow = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+    let lane_commit = workflow
+        .lines()
+        .find_map(|line| {
+            line.trim()
+                .strip_prefix("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@")
+        })
+        .expect("the `lane` job calls the shared lane");
+    let index = read("standards/rust-standards.toml");
+    assert_eq!(
+        index["commit"].as_str(),
+        Some(lane_commit),
+        "write the index again with trew's scripts/write-index at the lane's commit"
+    );
+    for rule in ["BASE-59", "BASE-60"] {
+        assert!(index["rules"].get(rule).is_some(), "the index lists {rule}");
+    }
+    let map = read("rust-standards.toml");
+    let requirement = map["decision"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|decision| decision["id"].as_str() == Some("lane-commit"))
+        .and_then(|decision| decision["requirement"].as_str())
+        .expect("rust-standards.toml has a `lane-commit` decision");
+    assert!(
+        requirement.contains(&format!("commit {lane_commit},")),
+        "the `lane-commit` decision names {lane_commit}: {requirement}"
+    );
 }
 
 /// Returns, for each crate of `crates`, each version that the Cargo.lock

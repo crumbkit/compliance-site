@@ -72,15 +72,6 @@ pub(crate) fn symlink_metadata(path: &Path) -> io::Result<Metadata> {
     std::fs::symlink_metadata(path)
 }
 
-/// Whether `path` is a file, following a symbolic link.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "BASE-5: src/files.rs is the one module that inspects a path"
-)]
-pub(crate) fn is_file(path: &Path) -> bool {
-    path.is_file()
-}
-
 /// Moves `from` to `to`, replacing a file at `to`.
 #[expect(
     clippy::disallowed_methods,

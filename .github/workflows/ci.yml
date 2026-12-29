@@ -2,14 +2,17 @@
 # ui/typescript-standards.toml record as their `lanes` decisions. `lane` runs
 # the shared Rust pull-request lane, `contract` runs the environment check and
 # every test with the pinned Board, the contract test included, and `ui` runs
-# the page's lane. `gate` passes when all three pass, and the ruleset requires
-# it. `windows` builds and tests compliance-site on Windows for each pull
+# the page's lane. `gate` passes when all three and `file-size` pass, and
+# the ruleset requires it.
+# `windows` builds and tests compliance-site on Windows for each pull
 # request, `advisories` runs daily for both, and `macos` runs the tests on
 # macOS once a week. `compliance` uploads trew's report of standards.toml from
 # every run on main that is not a pull request or the merge queue, with the
-# results file that `results` writes from the results of `lane`, `contract`
-# and `ui`, so those three also run on both schedules. `standards` runs
-# trew's gate on each pull request and in the merge queue.
+# results of `lane`, `contract` and `ui`, which the `[[job]]` entries of
+# standards.toml turn into rule results, so those three also run on both
+# schedules. `standards` runs trew's gate on each pull request and in the
+# merge queue, and `file-size` checks REPO-12 there and in each run on main,
+# whose result `compliance` passes to trew too.
 name: CI
 
 on:
@@ -51,12 +54,15 @@ jobs:
   # the test binary that needs the pinned Board, through `default-filter` in
   # .config/nextest.toml, because the shared lane cannot install it.
   # compliance-site is not a library, so the lane leaves out `rustdoc` and
-  # `features`. It also runs on both schedules, because `compliance` runs on
-  # them and judges the lane's rules and the suite `gates` with its result.
+  # `features`. Its `debug profile` step checks the debug settings in
+  # Cargo.toml (BASE-59), and its `rebuild` step fails when an empty commit
+  # rebuilds anything (BASE-60). It also runs on both schedules, because
+  # `compliance` runs on them and judges the lane's rules and the suite
+  # `gates` with its result.
   lane:
     permissions:
       contents: read # The lane's actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@5ba71ff31c5f5d8e69b34d04bb65bd0177f7ebeb
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@7ad4ffecb47e47e3f975d8434d66f67a6d9697f6
     with:
       library: false
       # The pull-request lane's time budget (BASE-25).
@@ -84,7 +90,7 @@ jobs:
       - run: rustup toolchain install
       # install-action runs before rust-cache, so the cache leaves out the
       # tool binaries that install-action downloads on every run.
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
@@ -133,14 +139,14 @@ jobs:
       # `standards.version`. compliance-site has no agent skill yet, so the
       # step checks only that the release installs and runs.
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.6.19 --locked
+        run: cargo install cargo-crumbkit --version 0.9.5 --locked
       - name: cargo-crumbkit
         run: cargo crumbkit --version
 
   # The page's lane in ui/ (BASE-16 of the TypeScript standards). The
   # `workflows` step is the shared lane's, which checks the same files. The
   # acceptance tests start target/debug/compliance-site, so the job builds it
-  # first. It runs on both schedules for the reason `contract` does.
+  # first. It runs on both schedules, because `compliance` reads its result.
   ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -224,11 +230,14 @@ jobs:
           path: ui/test-results/
           retention-days: 7
 
-  # The check that the ruleset requires. It fails unless all three succeeded,
-  # so a skipped or cancelled job fails it too.
+  # The check that the ruleset requires. It fails unless `lane`, `contract`,
+  # `ui` and `file-size` all succeeded, so a skipped or cancelled job fails
+  # it too, and a failed `file-size` job blocks the merge. The one exception
+  # is a skipped `file-size` outside a pull request and a `merge_group` run,
+  # which happens only in a run started by hand on a branch other than main.
   gate:
     if: always() && github.event_name != 'schedule'
-    needs: [lane, contract, ui]
+    needs: [lane, contract, ui, file-size]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -238,9 +247,17 @@ jobs:
           LANE: ${{ needs.lane.result }}
           CONTRACT: ${{ needs.contract.result }}
           UI: ${{ needs.ui.result }}
+          FILE_SIZE: ${{ needs.file-size.result }}
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "lane: $LANE, contract: $CONTRACT, ui: $UI"
-          test "$LANE" = success && test "$CONTRACT" = success && test "$UI" = success
+          echo "lane: $LANE, contract: $CONTRACT, ui: $UI, file-size: $FILE_SIZE"
+          test "$LANE" = success && test "$CONTRACT" = success && test "$UI" = success || exit 1
+          case "$FILE_SIZE/$EVENT" in
+            success/*) ;;
+            skipped/pull_request | skipped/merge_group) exit 1 ;;
+            skipped/*) ;;
+            *) exit 1 ;;
+          esac
 
   # trew's judgement of the rules that the indexes in standards/ declare a
   # limit or a pin for, such as REPO-1's limit of 200 words on each
@@ -253,9 +270,25 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@42f3f60ef38a177044b146f2f1d0aa82d0c546d6 # v0.6.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
       gate: true
+
+  # REPO-12: crumbkit/standards' file-size.yml fails a pull request, a merge
+  # queue entry or a commit on main that adds a source file over 400 lines,
+  # takes one past 400, or grows one already over 400. It downloads
+  # bin/file-size from the commit that standards/repo-standards.toml names,
+  # and the pin below is that same commit, so the two move together. It
+  # compares a pull request or a merge queue entry with its base, and a run
+  # on main compares the newest commit with its first parent. A run started
+  # by hand on another branch skips it. Its `[[job]]` in standards.toml
+  # gives REPO-12 its result, so it is in the `needs` of `compliance`, and
+  # `gate` needs it, so a failed `file-size` job blocks the merge.
+  file-size:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.ref == 'refs/heads/main'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/standards/.github/workflows/file-size.yml@4a577b7c8d7c425816483fe03c642a2d406b474a
 
   # The tests on Windows, where crumbkit-process runs gh and Board in a job
   # object.
@@ -275,7 +308,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
@@ -306,7 +339,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
@@ -335,7 +368,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-deny@0.20.2
           fallback: none
@@ -353,67 +386,33 @@ jobs:
         working-directory: ui
         run: pnpm audit
 
-  # The results file that `compliance` reports with. The `lane` job's Clippy
-  # and tests check the rules that scripts/compliance-results.sh lists, so
-  # the script gives each of them that job's result. It
-  # gives each case of the suite `gates` in standards.toml the result of the
-  # job it names, and the job uploads the file as the artifact
-  # `compliance-results`. It runs whenever `compliance` runs, whatever the
-  # three jobs' results, so a failing job shows as a failing suite on the
-  # page, but not in a run that was cancelled.
-  results:
-    needs: [lane, contract, ui]
-    if: >-
-      !cancelled()
-      && github.event_name != 'pull_request'
-      && github.event_name != 'merge_group'
-      && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Each job's result reaches the script through env, so no expression
-      # is interpolated into a shell command.
-      - name: results
-        env:
-          LANE: ${{ needs.lane.result }}
-          CONTRACT: ${{ needs.contract.result }}
-          UI: ${{ needs.ui.result }}
-        run: |
-          mkdir "$RUNNER_TEMP/results"
-          sh scripts/compliance-results.sh "lane=$LANE" "contract=$CONTRACT" "ui=$UI" \
-            > "$RUNNER_TEMP/results/results.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: compliance-results
-          path: ${{ runner.temp }}/results/results.json
-          if-no-files-found: error
-
   # trew's report of standards.toml, which compliance-site's `github-artifact`
   # source reads as the artifact `compliance`. The reusable workflow runs
-  # `trew validate` and `trew report` with the results file of `results`,
-  # which judges the language-version pins that the indexes in standards/
-  # declare, the rules the `lane` job checks and the suite `gates`,
-  # and uploads the report. It runs in every run on main that is not a pull
-  # request or the merge queue: a push, a run started by hand and both
-  # schedules. compliance-site's fetch reads the newest finished run of
-  # ci.yml on main, so a scheduled run that uploaded nothing would make the
-  # column read no_report. It runs whatever the results of the jobs before it
-  # are, but not in a run that was cancelled: without `!cancelled()` GitHub
-  # adds an implicit success(), which is false once any earlier job failed,
-  # so a failing lane would leave the column at no_report. When `results`
-  # did not succeed there is no results file, so the job passes none, the
-  # lane rules read no_run and the suite has no run. The commit it pins is
-  # also the one that scripts/check-trew-report.sh reads trew's report at.
-  # Nothing waits for it. `trew report` exits with 0 whatever state the rules are in,
-  # so the job fails only when standards.toml, an index or an input is
-  # invalid.
+  # `trew validate`, then `trew results from-jobs` with GitHub's `needs`,
+  # which gives each rule and case that a job's `[[job]]` in standards.toml
+  # judges that job's result: the rules that the `lane` job's Clippy and tests
+  # and the `ui` job's steps check, each case of the suite `gates`, and
+  # REPO-12, which the `file-size` job checks. `trew report` judges those
+  # rules and cases with those results. It judges the language-version pins
+  # and the limits that the indexes in standards/ declare by itself, and the
+  # reviewed rules by the reviews in standards.toml. The workflow then uploads
+  # the report. The job runs in every run on main that is not a pull request
+  # or the merge queue: a push, a run started by hand and both schedules.
+  # compliance-site's fetch reads the newest finished run of ci.yml on main,
+  # so a scheduled run that uploaded nothing would make the column read
+  # no_report. It runs whatever the results of `lane`, `contract`, `ui` and
+  # `file-size` are, but not in a run that was cancelled: without
+  # `!cancelled()` GitHub adds an implicit success(), which is false once any
+  # of them failed, so a failing lane would leave the column at no_report. A
+  # job of `needs` with no `[[job]]`, or a `[[job]]` whose job is not in
+  # `needs`, fails the job, so a new job gets both in the same change. `needs`
+  # reaches trew only through the environment, so no expression is
+  # interpolated into a shell command. The commit it pins is also the one that
+  # scripts/check-trew-report.sh reads trew's report at. Nothing waits for it.
+  # `trew report` exits with 0 whatever state the rules are in, so the job
+  # fails only when standards.toml, an index or an input is invalid.
   compliance:
-    needs: [results]
+    needs: [lane, contract, ui, file-size]
     if: >-
       !cancelled()
       && github.event_name != 'pull_request'
@@ -421,6 +420,6 @@ jobs:
       && github.ref == 'refs/heads/main'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@42f3f60ef38a177044b146f2f1d0aa82d0c546d6 # v0.6.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
-      results-artifact: ${{ needs.results.result == 'success' && 'compliance-results' || '' }}
+      needs: ${{ toJSON(needs) }}

@@ -1,5 +1,5 @@
 {
-  "schema": "compliance-site/compliance/v3",
+  "schema": "compliance-site/compliance/v4",
   "data": {
     "title": "Compliance",
     "built_at": "2026-11-25T06:00:00Z",
@@ -76,6 +76,7 @@
           "not_applicable": 0,
           "absent": 12
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -141,6 +142,7 @@
           "not_applicable": 0,
           "absent": 15
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -206,6 +208,7 @@
           "not_applicable": 0,
           "absent": 13
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -271,6 +274,7 @@
           "not_applicable": 0,
           "absent": 14
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -325,6 +329,7 @@
           "not_applicable": 0,
           "absent": 17
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -389,6 +394,7 @@
           "not_applicable": 0,
           "absent": 17
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -454,6 +460,7 @@
           "not_applicable": 0,
           "absent": 13
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -519,6 +526,7 @@
           "not_applicable": 0,
           "absent": 16
         },
+        "standards": null,
         "not_reported": [],
         "every_hours": 24,
         "newest_run": {
@@ -544,6 +552,7 @@
         "commits_since": 7
       }
     ],
+    "standards": [],
     "rows": [
       {
         "id": "/rules/agents/context-budget",

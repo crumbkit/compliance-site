@@ -1,7 +1,7 @@
 [package]
 name = "crumbkit-compliance-site"
 description = "Builds a one-file compliance page from the rules reports of many repositories"
-version = "0.5.0"
+version = "0.6.1"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -41,15 +41,16 @@ clap = { version = "4.6.7", default-features = false, features = [
 ] }
 # crumbkit parses the command line and mounts `commands list`, `schemas
 # list`, `schemas show` and the `completion` commands. The `derive` feature
-# writes the `Failure` impls, and the `complete` feature answers a shell's
-# completion request.
-crumbkit = { version = "0.6.19", default-features = false, features = ["derive", "complete"] }
+# writes the `Failure` impls, the `complete` feature answers a shell's
+# completion request, and the `toml` feature writes a config's TOML error
+# on one line with its line.
+crumbkit = { version = "0.9.5", default-features = false, features = ["derive", "complete", "toml"] }
 # starmap's `derive` feature reads the variables that starmap.toml declares
 # into the struct in src/environment.rs, which embeds the file.
-starmap = { version = "0.4.2", default-features = false, features = ["derive"] }
+starmap = { version = "0.4.11", default-features = false, features = ["derive"] }
 # crumbkit-starmap gives `compliance-site self environment list`, which
 # prints those variables and the ones that crumbkit reads in every tool.
-crumbkit-starmap = { version = "0.4.2", default-features = false }
+crumbkit-starmap = { version = "0.4.11", default-features = false }
 # schemars describes the documents that compliance-site prints, which
 # `compliance-site schemas show` publishes. crumbkit builds against the same
 # major version.
@@ -61,7 +62,7 @@ serde_json = { version = "1.0.151", default-features = false, features = ["std"]
 # jiff reads the `generated` time of each rules report, and the build writes
 # `built_at` with it. crumbkit already depends on it with these features.
 jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
-# toml reads the compliance-site/config/v1 and v2 files, with the span of each
+# toml reads the compliance-site/config/v1, v2 and v3 files, with the span of each
 # value so a refusal names its line.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # serde_path_to_error names the field, such as `rules[0].result`, that makes
@@ -71,22 +72,29 @@ serde_path_to_error = { version = "0.1.20", default-features = false }
 # tempfile stages each fetched report and the written page in the target
 # directory, so a failed run leaves no partial file.
 tempfile = { version = "3.27.0", default-features = false }
+# zip unpacks the artifact that the fetch downloads by its id, which GitHub
+# serves as a zip; reports are deflated, so only that method is built.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # crumbkit-process runs gh and Board: it starts the child in a process group
 # of its own on Unix or a job object on Windows, reads its output within
 # limits and a deadline, stops it, and reaps it.
-crumbkit-process = { version = "0.6.19", default-features = false }
+crumbkit-process = { version = "0.9.5", default-features = false }
 # crumbkit-usage keeps compliance-site's usage log, one line per run in
 # usage.jsonl under compliance-site's folder of the state directory, and
 # gives the `self` commands that read it back.
-crumbkit-usage = { version = "0.6.19", default-features = false }
+crumbkit-usage = { version = "0.9.5", default-features = false }
+# crumbkit-clock reads the clock (BASE-5 of the Rust standards): its `jiff`
+# feature's `timestamp` gives the times that `build` and `fetch` write, and
+# `deadline_in` the deadline of each child process that src/spawn.rs starts.
+crumbkit-clock = { version = "0.9.5", default-features = false, features = ["jiff"] }
 
 [dev-dependencies]
 # crumbkit-test holds the command tree, help, failure codes, recoveries,
 # twins and documents to crumbkit's conventions (KIT-6).
-crumbkit-test = { version = "0.6.19", default-features = false }
+crumbkit-test = { version = "0.9.5", default-features = false }
 # starmap-test checks that the struct in src/environment.rs reads exactly
 # the variables that starmap.toml declares.
-starmap-test = { version = "0.4.2", default-features = false }
+starmap-test = { version = "0.4.11", default-features = false }
 # The schema tests validate real documents against the checked-in JSON
 # Schemas, which use draft 2020-12.
 jsonschema = { version = "0.66.1", default-features = false }
@@ -140,3 +148,16 @@ overflow-checks = true
 lto = false
 codegen-units = 16
 strip = "none"
+
+# BASE-59 of crumbkit/rust-standards: development and test builds keep line
+# tables for the package's own code and no debug information for
+# dependencies, which makes test builds faster and target/ smaller. A debugger
+# then shows files and lines but no local variables, and
+# `cargo build --config 'profile.dev.debug=true'` builds once with them. The
+# shared lane's `debug profile` step fails when either key differs here, in
+# `[profile.test]` or in a Cargo config file.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

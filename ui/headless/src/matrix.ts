@@ -29,6 +29,7 @@ import {
   membersLine,
   memberValue,
 } from "./joined.ts";
+import { type NamedRow, namedCell, namedLine } from "./named.ts";
 import {
   ageWord,
   cellWord,
@@ -96,6 +97,8 @@ export interface MatrixRow {
   readonly rows: readonly Row[];
   /** The joined row it draws, for a group drawn as one row; null otherwise. */
   readonly joined: JoinedRow | null;
+  /** The row the config names itself, whose rules keep their own rows; null for any other. */
+  readonly named: NamedRow | null;
   /** Under a joined row's title: its rule count and members' names; null otherwise. */
   readonly ids: string | null;
   /** Under a rule named by its standard and id: its concern's title, such as "Secrets and safety"; null otherwise. */
@@ -112,7 +115,7 @@ export function matrixHeading(count: number): string {
 const OLDER_NOTE = "older report: a dash may also be a rule it does not state";
 
 /** The title of a dash in a column of trew's report. */
-const UNUSED = "This repository does not use this standard.";
+export const UNUSED = "This repository does not use this standard.";
 
 /** Returns the heading of each column. */
 export function columnHeads(document: ComplianceDocument): ColumnHead[] {
@@ -193,6 +196,7 @@ function ruleRow(document: ComplianceDocument, row: Row): MatrixRow {
     checker: checkerWord(row.checker, false),
     rows: [row],
     joined: null,
+    named: null,
     ids: null,
     concern: concernTitle(document, row),
     cells: document.repositories.map((column, index) => {
@@ -257,6 +261,7 @@ function suiteRows(document: ComplianceDocument, rows: readonly Row[]): MatrixRo
       checker: `<repo>-${pattern}`,
       rows: members,
       joined: null,
+      named: null,
       ids: null,
       concern: null,
       cells,
@@ -292,6 +297,7 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
     checker: joinedChecker(joined, members),
     rows: members,
     joined,
+    named: null,
     ids: membersLine(joined, members, document.repositories),
     concern: null,
     cells: document.repositories.map((column, index) => ({
@@ -307,6 +313,24 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
   };
 }
 
+/** Returns the matrix row of a row that the config names itself. */
+function namedRow(document: ComplianceDocument, named: NamedRow): MatrixRow {
+  return {
+    key: `named ${named.title}`,
+    id: named.title,
+    section: "written",
+    trial: false,
+    name: named.title,
+    checker: "written",
+    rows: [],
+    joined: null,
+    named,
+    ids: namedLine(named),
+    concern: null,
+    cells: document.repositories.map((column, index) => namedCell(named, index, column.name)),
+  };
+}
+
 /**
  * Returns every row of the matrix, in the document's order of sections.
  * Joined rows come first in their section, in the config's order, as
@@ -316,7 +340,8 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
  * document's order between rows of one state. Each joined row in the
  * document takes the place of its members, drawn first in its section,
  * unless `joined` is false, as for the Failing and Stale lists, which name
- * each rule.
+ * each rule. A row that the config names itself follows the joined written
+ * rows, and its rules keep their own rows.
  */
 export function matrixRows(
   document: ComplianceDocument,
@@ -334,15 +359,17 @@ export function matrixRows(
     joins.filter((each) => each.section === section).map((each) => joinedRow(document, each));
   const ownIn = (section: Section) =>
     own.filter((row) => row.section === section).map((row) => ruleRow(document, row));
-  const rules = (section: Section) => [...joinedIn(section), ...ownIn(section)];
   const measured = ownIn("measured");
   const ranks = new Map(measured.map((row) => [row.key, worstRank(row)]));
   return [
     ...joinedIn("measured"),
     ...measured.sort((a, b) => (ranks.get(a.key) ?? 0) - (ranks.get(b.key) ?? 0)),
-    ...rules("zero"),
+    ...joinedIn("zero"),
+    ...ownIn("zero"),
     ...joins.filter((each) => each.section === "suite").map((each) => joinedRow(document, each)),
     ...suiteRows(document, suites),
-    ...rules("written"),
+    ...joinedIn("written"),
+    ...(joined ? (document.named_rows ?? []).map((each) => namedRow(document, each)) : []),
+    ...ownIn("written"),
   ];
 }

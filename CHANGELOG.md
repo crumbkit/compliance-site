@@ -1,41 +1,80 @@
 # Changelog
 
-## [Unreleased]
+## Unreleased
 
-- The page and `@crumbkit/compliance-headless` take zod's jitless setting
-  and the page's browser storage from `@crumbkit/web` 0.1.0, a crumbkit
-  package of the browser code its front ends share, and drop their own
-  copies. The page looks and behaves the same: it keeps the Compliance view
-  under the same keys, moves a view from the 0.1.0 key as before, and when
-  the browser refuses storage it still shows the whole page and keeps the
-  view for the visit. The published `@crumbkit/compliance-headless` depends
-  on `@crumbkit/web` by exact version, so a release that publishes needs
-  npmjs to hold it. The size that `build --out site` prints grows by 275
-  bytes.
-- compliance-site keeps a usage log: each run appends one line to
-  `compliance-site/usage.jsonl` in the state directory, such as
-  `~/.local/state/compliance-site/usage.jsonl`. A line holds the command,
-  the names of its flags, the exit code and timings, and never an
-  argument's value, a path or a variable's value. The README says what a
+- `@crumbkit/compliance-headless` and `@crumbkit/compliance-react` now depend
+  on `@crumbkit/ui` 0.3.0. The page is unchanged.
+- CI checks BASE-59 and BASE-60 of the Rust standards with the shared lane's
+  `debug profile` and `rebuild` steps. compliance-site's own compliance
+  report lists both, and CLI-16, as not reported.
+- A pull request to compliance-site fails when it adds a source file over
+  400 lines, takes one past 400, or grows one already over 400 (REPO-12).
+- compliance-site builds on crumbkit 0.9.2. A config error whose TOML
+  message spans lines, such as one that quotes a multi-line string, is now
+  printed on one line.
+- `@crumbkit/compliance-headless` now depends on `@crumbkit/web` 0.1.1.
+  The page is unchanged.
+- compliance-site builds on crumbkit 0.9.3 and reads the clock through
+  crumbkit-clock, so it keeps no clock module of its own. The times that
+  `build` and `fetch` write and the time limits of gh and Board are
+  unchanged.
+- Test code calls the methods that clippy.toml refuses without an
+  exception of its own, as BASE-5 of the Rust standards now allows.
+  Production code is checked as before.
+- compliance-site builds on crumbkit 0.9.5. `fetch` prints at most 20
+  repositories as text, failed ones first, then a line that names the
+  command that prints every one; it still writes every report. It takes
+  `--limit` and `--all`, and its JSON is now `compliance-site/fetched/v2`,
+  which adds `total`, `truncated` and an optional `next`, and keeps up to
+  1,000 rows unless `--all` or a larger `--limit` is given. `schemas list`
+  prints one id per line, and `commands list` one row per group.
+- compliance-site's own compliance report takes the results of CI's `lane`,
+  `contract` and `ui` jobs from the `[[job]]` entries of standards.toml.
+  Its rules and its suite read as before.
+
+## [0.6.1] - 2026-12-25
+
+- Seven failures now give the paths, groups and records that their message
+  names as fields too. The message of `out_failed` no longer ends with the
+  path of a temporary file that is already gone.
+- `fetch` reads the newest report when a rerun left two.
+
+## [0.6.0] - 2026-12-25
+
+- The page shows which version of each standard every repository pins, and
+  how far each pin is behind the newest version. A repository's pins appear
+  once trew 0.9.0 or later writes its report, and an old pin changes no
+  state and no count.
+- To show the newest versions, list the repositories of your standards in
+  `[standards] sources` of a `compliance-site/config/v3` file. A standard
+  whose repository the config does not name reads "newest unknown".
+- `fetch` reads the releases and commits of those repositories through `gh`.
+  With a config of any version, it also reads those of the repository in
+  `[imposed] from` when a report pins a standard from it.
+- `fetch` writes the newest versions to `standards.fetch.json` in the reports
+  directory, where `build` reads them offline. Keep that file with the
+  reports when you move them between the two commands.
+- The page shows rows that the config names, each with a title and the rules
+  you choose. A config v3 file names them in `[[matrix.row]]`, and a
+  `[[rollup.concern]]` line can count one with `row`.
+- `build` and `fetch` read `compliance-site/config/v3`. Config v1 and v2
+  files read as before.
+- `build` writes `compliance.json` as `compliance-site/compliance/v4` in place
+  of v3. A front end needs `@crumbkit/compliance-headless` 0.6.0 to read it,
+  and that version no longer reads v3.
+- `@crumbkit/compliance-headless` exports `./pins` and `./named`, which give
+  the pinned standards and the named rows. It now also depends on
+  `@crumbkit/web`, and its type declarations no longer describe each field of
+  the document.
+- Each run of compliance-site adds one line to a usage log on your computer.
+  Set `COMPLIANCE_SITE_USAGE_LOG=off` to turn it off; the README says what a
   line holds.
-- `COMPLIANCE_SITE_USAGE_LOG=off` turns the usage log off, and so does any
-  non-empty value other than `1`, `on`, `true` or `yes`, in any letter
-  case. `CRUMBKIT_USAGE_LOG`, which older releases of other tools read,
-  does not turn it off, so a person who set `CRUMBKIT_USAGE_LOG=off` sets
-  `COMPLIANCE_SITE_USAGE_LOG=off` as well.
 - `compliance-site self usage`, `self figures list`, `self runs list` and
   `self runs export` read the usage log back.
-- compliance-site takes crumbkit 0.6.19 and adopts its crumbkit-usage
-  profile. crumbkit-standards.toml binds KIT-8, KIT-USE-1 and KIT-USE-2,
-  and rust-standards.toml drops its CLI-7 exception, because
-  compliance-site now keeps the log that CLI-7 asks for.
-- `@crumbkit/ui`'s kubb preset now generates the zod schemas that the page
-  and `@crumbkit/compliance-headless` read documents with, and
-  compliance-site's own generator is gone. The page looks the same, and the
-  size that `build --out site` prints changes with it. A document whose
-  `every_hours` or `stale_after_days` is above 4294967295 no longer parses;
-  `build` never writes one. The headless package's type declarations no longer carry the schema's
-  description of each field.
+- On a wide window, the matrix of many repositories gives rule names more
+  room.
+- The built page is larger, so the size that `build --out site` prints
+  changes.
 
 ## [0.5.0] - 2026-12-22
 
@@ -327,6 +366,8 @@
   is written, and "rules" when it holds measured and written rules, in place
   of always "measured rules".
 
+[0.6.1]: https://github.com/crumbkit/compliance-site/releases/tag/v0.6.1
+[0.6.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.6.0
 [0.5.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.5.0
 [0.4.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.4.0
 [0.3.0]: https://github.com/crumbkit/compliance-site/releases/tag/v0.3.0

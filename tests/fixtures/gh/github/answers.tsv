@@ -1,26 +1,38 @@
 --version	0	version.txt
 api --method GET repos/owner/ci/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	ci-runs.json
-api --method GET repos/owner/ci/actions/runs/9001/artifacts -f name=rules-report	0	uploaded.json
-run download 9001 --repo=owner/ci --name=rules-report --dir=DIR	0	../../compliance/reports/owner/ci.json
+api --paginate repos/owner/ci/actions/runs/9001/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	uploaded.jsonl
+api repos/owner/ci/actions/artifacts/61001/zip	0	ci.zip
 api repos/owner/ci/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --jq .ahead_by	0	three.txt
 api --method GET repos/owner/app/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	app-runs.json
-api --method GET repos/owner/app/actions/runs/9102/artifacts -f name=rules-report	0	none.json
-api --method GET repos/owner/app/actions/runs/9101/artifacts -f name=rules-report	0	uploaded.json
-run download 9101 --repo=owner/app --name=rules-report --dir=DIR	0	../../compliance/reports/owner/app.json
+api --paginate repos/owner/app/actions/runs/9102/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	none.jsonl
+api --paginate repos/owner/app/actions/runs/9101/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	uploaded.jsonl
+api repos/owner/app/actions/artifacts/61001/zip	0	app.zip
 api repos/owner/app/compare/cf45a8d3b3efd29e2c6524e5c5b1ea22ec5829b7...main --jq .ahead_by	1	not-found.txt
 api --method GET repos/owner/api/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	api-runs.json
-api --method GET repos/owner/api/actions/runs/9201/artifacts -f name=rules-report	0	expired.json
+api --paginate repos/owner/api/actions/runs/9201/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	expired.jsonl
 api --method GET repos/owner/gone/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	1	not-found.txt
 api --method GET repos/owner/bad/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	bad-runs.json
-api --method GET repos/owner/bad/actions/runs/9301/artifacts -f name=rules-report	0	uploaded.json
-run download 9301 --repo=owner/bad --name=rules-report --dir=DIR	0	../../compliance/reports/owner/ci.json
-api --method GET repos/owner/app/actions/runs/9105/artifacts -f name=rules-report	0	uploaded.json
-api --method GET repos/owner/app/actions/runs/9104/artifacts -f name=rules-report	0	uploaded.json
-api --method GET repos/owner/app/actions/runs/9103/artifacts -f name=rules-report	0	uploaded.json
-run download 9105 --repo=owner/app --name=rules-report --dir=DIR	0	../../compliance/reports/owner/ci.json
-run download 9104 --repo=owner/app --name=rules-report --dir=DIR	0	../../compliance/reports/owner/ci.json
-run download 9103 --repo=owner/app --name=rules-report --dir=DIR	0	../../compliance/reports/owner/ci.json
+api --paginate repos/owner/bad/actions/runs/9301/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	uploaded.jsonl
+api repos/owner/bad/actions/artifacts/61001/zip	0	ci.zip
+api --paginate repos/owner/app/actions/runs/9105/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	fork.jsonl
+api --paginate repos/owner/app/actions/runs/9104/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	fork.jsonl
+api --paginate repos/owner/app/actions/runs/9103/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	fork.jsonl
+api repos/owner/app/actions/artifacts/61009/zip	0	ci.zip
 api --method GET repos/owner/odd/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	odd-runs.json
-api --method GET repos/owner/odd/actions/runs/9401/artifacts -f name=rules-report	0	uploaded.json
-run download 9401 --repo=owner/odd --name=rules-report --dir=DIR	0	named/old-report
+api --paginate repos/owner/odd/actions/runs/9401/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	uploaded.jsonl
+api repos/owner/odd/actions/artifacts/61001/zip	0	old-report.zip
 api repos/owner/odd/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --jq .ahead_by	0	three.txt
+api --method GET repos/owner/rerun/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	rerun-runs.json
+api --paginate repos/owner/rerun/actions/runs/9501/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	rerun-rules-report.jsonl
+api --paginate repos/owner/rerun/actions/runs/9501/artifacts?name=compliance&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	rerun-compliance.jsonl
+api repos/owner/rerun/actions/artifacts/63002/zip	0	app.zip
+api repos/owner/rerun/actions/artifacts/63001/zip	0	ci.zip
+api repos/owner/rerun/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --jq .ahead_by	0	three.txt
+api --method GET repos/owner/tied/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	tied-runs.json
+api --paginate repos/owner/tied/actions/runs/9601/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	tied.jsonl
+api repos/owner/tied/actions/artifacts/64001/zip	0	app.zip
+api repos/owner/tied/actions/artifacts/64002/zip	0	ci.zip
+api repos/owner/tied/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --jq .ahead_by	0	three.txt
+api --method GET repos/owner/many/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	many-runs.json
+api --paginate repos/owner/many/actions/runs/9701/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	many.jsonl
+api repos/owner/many/actions/artifacts/65001/zip	0	many.zip

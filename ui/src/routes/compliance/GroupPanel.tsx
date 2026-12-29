@@ -4,7 +4,8 @@
 // not reach it. A member suite shows its title and the sentence the Failing
 // or Stale list gives it, and another repository's suite is no member that
 // fails to reach this one (artboard 77). Another cell replaces its content,
-// and the matrix stays usable.
+// and the matrix stays usable. A row that the config names itself has its
+// own panel.
 import {
   CELL_STATES_WORST_FIRST,
   type Cell,
@@ -19,39 +20,9 @@ import {
   rowName,
   shortName,
 } from "@crumbkit/compliance-headless/words";
+import { NamedPanel } from "./NamedPanel.tsx";
+import { PanelCard, summaryLine } from "./PanelCard.tsx";
 import { PhraseText, repositoryHash, StateMark } from "./parts.tsx";
-
-/** The verb of a joined cell's summary, by its state and how many members decide it. */
-function decides(state: Cell["state"], count: number): string {
-  const one = count === 1;
-  switch (state) {
-    case "failing":
-      return one ? "fails" : "fail";
-    case "stale":
-      return one ? "is stale" : "are stale";
-    case "not_readable":
-      return "cannot be read";
-    default:
-      return one ? "is current" : "are current";
-  }
-}
-
-/** The line beside the panel's chip, such as "1 of 2 members that reach flare fails". */
-function summaryLine(
-  written: boolean,
-  reaching: number,
-  deciding: number,
-  short: string,
-  state: Cell["state"],
-): string {
-  if (written)
-    return `${reaching} written ${reaching === 1 ? "rule reaches" : "rules reach"} ${short}`;
-  if (deciding === reaching) {
-    const who = reaching === 1 ? "The one member" : `All ${reaching} members`;
-    return `${who} that reach ${short} ${decides(state, reaching)}`;
-  }
-  return `${deciding} of ${reaching} members that reach ${short} ${decides(state, deciding)}`;
-}
 
 /** A member's words in the panel: a suite's title, or a rule's requirement in full, or its name when it has none. */
 function MemberName({
@@ -82,6 +53,17 @@ export function GroupPanel({
   readonly repository: string;
   readonly onClose: () => void;
 }) {
+  if (row.named !== null) {
+    return (
+      <NamedPanel
+        document={document}
+        row={row.named}
+        index={index}
+        repository={repository}
+        onClose={onClose}
+      />
+    );
+  }
   const joined = row.joined;
   const cell = joined?.cells[index];
   const matrixCell = row.cells[index];
@@ -101,20 +83,13 @@ export function GroupPanel({
   const written = cell.state === "written";
   const summary = summaryLine(written, reaching.length, cell.deciding.length, short, cell.state);
   return (
-    <section className="cs-card cs-panel" aria-label={`${joined.title} for ${repository}`}>
-      <div className="cs-head cs-top-align">
-        <div>
-          <div className="cs-cap cs-mono">{repository}</div>
-          <h2 className="cs-h2">{joined.title}</h2>
-        </div>
-        <button type="button" className="cs-btn cs-x" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </div>
-      <div className="cs-row">
-        <StateMark word={matrixCell.word} />
-        <span className="cs-cap">{summary}</span>
-      </div>
+    <PanelCard
+      title={joined.title}
+      repository={repository}
+      word={matrixCell.word}
+      summary={summary}
+      onClose={onClose}
+    >
       <div>
         {reaching.map(({ member, own }) => {
           const value = memberDetail(member, own);
@@ -156,6 +131,6 @@ export function GroupPanel({
           Open {repository}'s page
         </a>
       </div>
-    </section>
+    </PanelCard>
   );
 }

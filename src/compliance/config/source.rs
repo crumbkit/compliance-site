@@ -129,9 +129,23 @@ pub(in crate::compliance) fn problem_error(problem: ConfigProblem) -> Compliance
         ProblemKind::OldSchema { line } => ComplianceError::ConfigOldSchema { line, message },
         ProblemKind::BoardSource { line } => ComplianceError::ConfigBoardSource { line, message },
         ProblemKind::Invalid => ComplianceError::ConfigInvalid { line, message },
-        ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot { line, message },
-        ProblemKind::GroupUnknown => ComplianceError::GroupUnknown { line, message },
-        ProblemKind::GroupOverlap => ComplianceError::GroupOverlap { line, message },
+        ProblemKind::TrialOutsideRoot { trial, root } => ComplianceError::TrialOutsideRoot {
+            line,
+            trial,
+            root,
+            message,
+        },
+        ProblemKind::GroupUnknown { group } => ComplianceError::GroupUnknown {
+            line,
+            group,
+            message,
+        },
+        ProblemKind::GroupOverlap { member, groups } => ComplianceError::GroupOverlap {
+            line,
+            member,
+            groups,
+            message,
+        },
     }
 }
 
@@ -167,8 +181,15 @@ fn config_record(path: &BoardPath, board: &BoardAccess) -> Result<String, Compli
         BoardAt::Personal => "the personal board".to_owned(),
         BoardAt::Directory(directory) => format!("the board at {}", directory.display()),
     };
-    let no_config =
-        |code: Option<String>, message: String| ComplianceError::NoConfig { code, message };
+    let no_config = |code: Option<String>, message: String| ComplianceError::NoConfig {
+        code,
+        record: path.as_str().to_owned(),
+        board: match &board.at {
+            BoardAt::Personal => None,
+            BoardAt::Directory(directory) => Some(directory.clone()),
+        },
+        message,
+    };
     let program = board.program.as_ref().ok_or_else(|| ComplianceError::NoBoard {
         message: "PATH holds a relative directory, so board cannot be found the same way from every directory".to_owned(),
     })?;

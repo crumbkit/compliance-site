@@ -24,6 +24,7 @@
 //! reads it as unknown, because v3 does not list them.
 
 pub(crate) mod facts;
+mod trew;
 
 use std::io::Read as _;
 use std::path::Path;
@@ -37,6 +38,8 @@ pub use self::facts::{
     RuleFacts, RuleResult, TooDeep, ZeroRead,
 };
 use self::facts::{CountsRead, Found, OmittedRead};
+pub(crate) use self::trew::PinnedStandard;
+use self::trew::without_trews_results;
 
 /// The `$type` a report holds.
 pub(crate) const REPORT_TYPE: &str = "rules/report/v3";
@@ -81,6 +84,11 @@ pub(crate) struct Report {
     pub(crate) drift: DriftRead,
     /// Each refusal and warning met while reading.
     pub(crate) refused: Vec<Refused>,
+    /// Each standard the repository adopts; `None` when the report holds no
+    /// such list, as from trew 0.8 or earlier and from Board, and empty when
+    /// the repository adopts none.
+    #[serde(default)]
+    pub(crate) standards: Option<Vec<PinnedStandard>>,
 }
 
 /// The repository a report measured.
@@ -551,20 +559,6 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
             ),
         }),
     }
-}
-
-/// Returns a `rules/report/v3` report with each result that only trew's
-/// report writes read as unknown, because v3 does not list it.
-fn without_trews_results(mut report: Report) -> Report {
-    for rule in &mut report.rules {
-        if matches!(
-            rule.result,
-            RuleResult::NotReported | RuleResult::OptedOut | RuleResult::NotApplicable
-        ) {
-            rule.result = RuleResult::Unknown;
-        }
-    }
-    report
 }
 
 /// Reads the whole report from `bytes` as `T`, naming the path of a field

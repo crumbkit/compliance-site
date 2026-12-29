@@ -10,6 +10,15 @@
   - It lists the newest 10 finished runs of the source's `workflow` on its
     `branch`, and takes the report from the newest run that holds an
     unexpired artifact named `artifact`. The artifact must hold one file.
+  - When that run holds more than one unexpired artifact named
+    `artifact`, as a rerun leaves one for each attempt, it reads the one
+    GitHub created last and downloads it by its id. When the newest two
+    were created at the same time, the row fails with
+    `compliance-site::compliance::artifact_unexpected`.
+  - A downloaded zip larger than 16 MiB fails the row with
+    `compliance-site::compliance::gh_failed`, and a report that is larger
+    than 16 MiB after unpacking fails the row with
+    `compliance-site::compliance::artifact_unexpected`.
   - It passes over a run of a `pull_request` or `pull_request_target`
     event, and over a run whose code came from another repository, such
     as a fork's branch that is also named `main`. Such a run is neither
@@ -35,7 +44,7 @@
   the same `<DIR>` fails with `compliance-site::compliance::fetch_busy` and
   writes nothing; run it again once the first has ended. A lock that cannot
   be opened fails with `compliance-site::compliance::write_failed` and
-  writes nothing. The lock file stays in `<DIR>` as an empty file. The
+  writes nothing. Both failures name the lock file in the field `lock`. The lock file stays in `<DIR>` as an empty file. The
   lock is not reliable on a network file system that ignores `flock`.
 - Before the first repository, a fetch recovers from a fetch that was
   killed. In each configured owner's directory, it puts back each parked
@@ -66,13 +75,22 @@
   config is invalid at the `path` line when one is absolute or holds `..`,
   because a record is shared. Only a config record reads `COMPLIANCE_SITE_*` variables for the
   build. A path that is not in the board fails with `compliance-site::compliance::no_config`,
-  and a Board that does not start with `compliance-site::compliance::no_board`.
+  whose field `record` names the path and `board` the board's directory, or
+  null for the personal board, and a Board that does not start with
+  `compliance-site::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,
   because the report of the second is the record of the first.
-- It prints one row per repository, with the failed rows first. A failed
-  row makes the command exit with 1. When any source is `github-artifact`
+- It prints one row per repository, with the failed rows first. Text
+  prints at most 20 rows, then a line that names the command with `--all`,
+  unless `--limit` or `--all` is given; the fetch still writes every
+  repository. A failed repository makes the command exit with 1, also when
+  its row is left out. When any source is `github-artifact`
   and `gh` does not start, the command fails with
   `compliance-site::compliance::no_gh` and writes nothing.
+- After the reports, it writes `<DIR>/standards.fetch.json`, a
+  `compliance-site/standards/v1` record of the pinned standards' newest
+  versions, over the one of an earlier fetch. "Pinned standards" below says
+  which sources it asks GitHub about, and what it asks.
 - A source may set `every_hours`, how often its controls job runs. The
   pages use it in sentences such as "Its controls job runs daily".
 - The build reads each record beside its report:
@@ -241,6 +259,111 @@
   When a test then fails because trew's example changed, change what the
   test expects; when the page no longer reads the report, change the page.
 
+## Pinned standards
+
+- A `trew/compliance-report/v1` report from trew 0.9.0 or later lists, in
+  `standards`, each standard that the repository's adoption maps name, with
+  its `source` repository, its `version` and its `commit`. Only `standard`
+  is never null, and one standard has two entries when two maps differ.
+- Each repository's column holds that list in `standards`, with every
+  entry. It is null when the report has no list, as from trew 0.8.0 or
+  earlier and from Board, and empty when the repository adopts no standard.
+- A report names the sources of its own pins, and `fetch` asks GitHub only
+  about a source that the config names too, in either letter case:
+  - `[imposed] from`, in a config of any version; or
+  - an entry of `[standards] sources`, which a `compliance-site/config/v3`
+    file may hold. Each entry is an `owner/repo`. An entry of another form,
+    or one that repeats an earlier entry, fails with
+    `compliance-site::compliance::config_invalid` at its line.
+
+```toml
+[standards]
+sources = ["acme/rust-standards", "acme/typescript-standards"]
+```
+
+- An entry of `[[repositories]]` does not name its repository as the source of
+  a standard.
+- `fetch` sends no request about a source that the config does not name. It
+  names those sources in one `note:` line on standard error, with `--json`
+  too, so an operator can add them to `[standards] sources`. The printed rows
+  and the exit code stay the same.
+- `fetch` reads the pins of every report in its directory, and asks GitHub
+  through `gh` once for each source that the config names:
+  - A source with releases is judged by them. The newest version is the
+    full release that was published last, and a pin is behind by the number
+    of full releases published after the release that its `version` names,
+    with or without a leading `v`. Drafts and prereleases are never the
+    newest version and are not counted, but a pin may name a prerelease.
+    When `version` names no release of the source, how far the pin is
+    behind is not known.
+  - A source with no full release is judged by its commits. The newest
+    version is the newest commit on `main`, and a pin is behind by the
+    number of commits after its `commit` that touch `profiles/`, leaving out
+    merges. The version's name plays no part, so `draft` and `0.1.0` at one
+    commit are the same pin.
+  - A pin with no source or no commit asks GitHub nothing.
+- The record keeps every pin. When the newest version of a source, or how far
+  a pin is behind it, is not known, the record holds null there and gives no
+  reason. It is the same for a source that the config does not name, for one
+  that GitHub refuses or answers 404 about, and when `gh` does not start, and
+  the fetch still succeeds.
+- A fetch whose repositories' sources are all paths starts `gh` only when a
+  report pins a standard whose source the config names. A record that cannot
+  be written fails the fetch with `compliance-site::compliance::write_failed`
+  after the reports are written.
+- `build` reads the record and asks GitHub nothing. The document lists each
+  pinned standard in `standards` with its `newest` version, which says
+  whether it is a `release` or a `commit`, and each pin has `behind`, which
+  is 0 for the newest version. Both are null when they are not known.
+- When it is not known how a pin with a source and a commit compares with the
+  newest version, the build succeeds and the document has one
+  `compliance-site::compliance::newest_unknown` entry in `warnings`, which
+  names the sources and the repositories that pin them. Its wording is the
+  same whatever the reason, also when the record is missing or is not one the
+  build reads. A pin whose `version` names no release of its source gives no
+  warning.
+- `build` uses only the record's entries whose source the config names, by
+  the same two keys as `fetch`. It reads any other entry as missing, so that
+  standard's newest version is not known.
+- An old pin changes no state and no count.
+- The Compliance page's matrix has a section "Standards each repository
+  pins" above the written rules, with one row for each standard:
+  - The line under the standard's name gives its newest version and what an
+    age counts: "newest 0.7.1 · counts releases", or "no releases · newest
+    f301c25 · counts rule changes".
+  - A pin at the newest version is a green chip over "newest". A pin at
+    another commit with no rule change since is green over "same rules". An
+    older pin is grey over a count such as "3 behind".
+  - A chip shows the pinned version for a standard with releases and the
+    short commit for one without. When the newest version is not known, it
+    shows the version, or the commit when the pin has no version. If two
+    pins of that standard anywhere in the document have the same version at
+    different commits, every pin of it shows its commit instead. The matrix,
+    a named row's panel and the repository's card show the same word.
+  - A pin whose newest version is not known is grey over "newest unknown".
+    When the newest version is known and the pin's distance from it is not,
+    the words are "age unknown".
+  - A pin that names no source takes the one source that the document knows
+    for that standard, and so its newest version. It has no distance, so it
+    reads "age unknown". When the document knows two or more sources for the
+    standard, the pin has a row of its own that reads "newest unknown".
+  - A repository whose maps pin two versions of one standard shows both. A
+    dash means that the repository does not adopt the standard, and "not in
+    report" that its report has no list of pins.
+  - A line above the matrix names each standard with a row that reads
+    "newest unknown", with the same words whatever the reason.
+  - A pin has no state, so the section is left out while a tile, a count of
+    a summary card or Show narrows the matrix to a state.
+- The By configuration card of a page with a summary has a "Standard pins"
+  line. It says how many of the repositories that use one standard pin its
+  newest release: the standard with releases that most repositories use, or
+  the most used one when none has releases. It then says how many
+  repositories pin the newest version of every standard they use, unless a
+  pin whose age is not known could change that number.
+- A repository's own page lists its pins in the card "Standards it pins",
+  with each one's newest version and age. A page has none of these parts
+  when no report names a pin.
+
 ## Rules in trial
 
 - A new imposed rule starts in the imposed set's trial folder, and the
@@ -248,8 +371,9 @@
 - The config's `[imposed]` table may name the folder as `trial`. When it
   is left out, the folder is `<root>/imposed/trial`, such as
   `/rules/imposed/trial`. A `trial` that is not a folder under `root` fails
-  the build with `compliance-site::compliance::trial_outside_root` and the
-  line of the key, and nothing is written.
+  the build with `compliance-site::compliance::trial_outside_root`, with the
+  line of the key and the two folders in the fields `trial` and `root`, and
+  nothing is written.
 - An imposed rule whose path is under the folder is a trial row, and the
   document gives it `trial: true`. A repository's own rule at such a path
   is not a trial row.
@@ -301,12 +425,13 @@
 - The build checks the table before it writes anything:
   - A `one_row` group that no report carries, neither in its `groups` nor
     in a rule's `groups`, fails with `compliance-site::compliance::group_unknown`
-    and the line that names it. When a configured repository sent a report
+    and the line that names it, with the group's path in the field `group`. When a configured repository sent a report
     the build cannot read, such as a rules/report/v1 report or one that is
     not JSON, that report may carry the group, so the build writes the page
     and names that report instead.
   - An imposed rule or a suite in two `one_row` groups fails with
-    `compliance-site::compliance::group_overlap`, naming it and both groups.
+    `compliance-site::compliance::group_overlap`, naming it in the field
+    `member` and both groups in `groups`.
   - Any other `written` word fails with
     `compliance-site::compliance::config_invalid`, naming `[matrix] written`.
 - The document gains `joined`, one entry per joined row: the group's path
@@ -324,9 +449,66 @@
   unchanged. A cell a suite decides shows the suite's run age, or "no
   run", under its chip.
 
+## Rows that the config names
+
+- A `compliance-site/config/v3` file holds every key of config v2 and may
+  add rows to `[matrix]`. A `[[matrix.row]]` has a `title` and `rules`, each
+  with the rule's full `path` and one `sentence` that says what it asks for.
+  A row can hold rules of several standards and groups. It may also list
+  `[standards] sources`, which "Pinned standards" above describes. Config v1
+  and v2 files still read as before.
+- A line of `[[rollup.concern]]` may name a row's title as its `row`, in
+  place of `groups`, `adoption` or `not_measured`, and then counts the rules
+  of that row.
+
+```toml
+[[matrix.row]]
+title = "Wire types and schemas"
+rules = [
+  { path = "/rules/rust-standards/SVC-3", sentence = "A service's client is generated from its schema." },
+  { path = "/rules/typescript-standards/BASE-21", sentence = "Wire types come from one source." },
+]
+
+[[rollup.concern]]
+name = "Wire types and schemas"
+row = "Wire types and schemas"
+```
+
+- The document lists each row in `named_rows`, with each rule's `id`,
+  `sentence` and state in each repository, in the order of `repositories`.
+  The states come from the reports, so a rule that a repository adopts and
+  no check is bound to reads `not_reported` there, although it draws no row
+  of its own. A repository that does not use the rule reads `absent`.
+- The row's own `states` hold the worst state of its rules in each
+  repository, where `not_reported` counts as `stale` and `not_applicable` as
+  `absent`. The concern's line reads the same rules, so an unbound rule makes
+  a repository stale on it.
+- A named row changes no other row and no count. Its rules keep their own
+  rows.
+- The Compliance page draws each named row first among the written rules,
+  after the joined ones, with its rules' names under its title. A failing
+  or stale cell says how many of the row's rules that reach the repository
+  decide it, such as "2 of 3".
+- Pressing a cell opens a panel with each rule that reaches the repository,
+  worst first: its path, its state, its sentence, what the report says of
+  it, and the version of its standard that the repository pins, such as "no
+  check bound · pins rust-standards 0531f36, 8 behind".
+- A count of a concern with a `row` leads to that row in the matrix, also
+  when the only rule behind the count is one that no check is bound to.
+- A row with an empty title, another row's title or no rule, and a rule with
+  a path that does not start with `/`, an empty sentence, a path given twice
+  in its row, or a path in the trial folder, fail with
+  `compliance-site::compliance::config_invalid` at their line. So does a
+  concern whose `row` is no row's title. Nothing is written.
+- When every repository's report was read and none holds a rule of a row,
+  the build succeeds and the document has a
+  `compliance-site::compliance::rule_unknown` entry in `warnings` that names
+  the row and the rule. The path may be misspelled, or no repository may use
+  the rule yet.
+
 ## Roll-ups and the repositories left out
 
-- A `compliance-site/config/v2` file gives the Compliance page a summary
+- A `compliance-site/config/v2` or `v3` file gives the Compliance page a summary
   and a statement of what it covers. It holds every key of config v1 and
   adds the ones below. A `compliance-site/config/v1` file still reads, and
   its page has no summary.
@@ -421,8 +603,12 @@ private = 5
 
 `compliance-site build --out <DIR>` writes two files:
 
-- `compliance.json`: the `compliance-site/compliance/v3` document.
+- `compliance.json`: the `compliance-site/compliance/v4` document.
 - `compliance.html`: one page that draws that document with no server.
+
+A file that cannot be written fails with
+`compliance-site::compliance::out_failed`, whose field `path` names it, and
+leaves the earlier file as it was.
 
 ## The page
 
@@ -592,5 +778,5 @@ private = 5
   with `compliance-site::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 122 kB brotli by the `compliance page`
+- The empty page is held under 126.02 kB brotli by the `compliance page`
   budget in `ui/package.json`.

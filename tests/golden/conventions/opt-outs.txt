@@ -1,9 +1,14 @@
-compliance-site has 5 opt-outs from the conventions.
+compliance-site has 6 opt-outs from the conventions and sets 1 budget.
 
 listings/list-pages: compliance-site self environment list
   Reason: crumbkit-starmap mounts the command with its own arguments, and the list holds the few variables starmap.toml declares and those crumbkit reads, so it never needs a page.
   Cost: An agent cannot bound the rows that the command prints, so one run can fill its context.
   Cost: An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal.
+
+screen/one-screen: compliance-site self environment list
+  Reason: self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.
+  Cost: A person at an 80 by 24 terminal must scroll back to read the start of the output.
+  Cost: An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent.
 
 examples/run: compliance-site self usage
   Reason: The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.
@@ -25,14 +30,19 @@ examples/run: compliance-site self environment list
   Cost: The example is not run, so help can show an example that fails.
   Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
 
-compliance-site has 8 declarations.
+help-budget/command: compliance-site self usage
+  Budget: 1250 bytes, where the default is 1200 bytes.
+  Reason: crumbkit-usage writes this page, and the --limit and --all lines it gained in crumbkit 0.9.4 take it past 1200 bytes; the page repeats nothing that could go.
+  Cost: Each read of the page can cost 50 bytes more than the default, about 13 tokens.
+
+compliance-site has 9 declarations.
 
 root-verbs: compliance-site build, compliance-site fetch
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
   Reason: compliance-site has one product, the compliance page, so its two verbs act on the reports it names.
 
 document-name: compliance-site build
-  Declares: The command prints compliance-site/compliance/v3, where its path gives the name build.
+  Declares: The command prints compliance-site/compliance/v4, where its path gives the name build.
 
 example-precondition: compliance-site build --config compliance.toml --reports reports --built-at 2026-12-03T06:00:00Z
   Declares: The example runs only in a test run that provides reports.
@@ -41,13 +51,16 @@ example-precondition: compliance-site build --config compliance.toml --reports r
   Declares: The example runs only in a test run that provides reports.
 
 document-name: compliance-site fetch
-  Declares: The command prints compliance-site/fetched/v1, where its path gives the name fetch.
+  Declares: The command prints compliance-site/fetched/v2, where its path gives the name fetch.
 
 example-precondition: compliance-site fetch --config compliance.toml --reports reports
   Declares: The example runs only in a test run that provides gh.
 
 example-precondition: compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports
   Declares: The example runs only in a test run that provides board.
+
+text-line: compliance-site schemas list
+  Declares: The text prints each row as the line <ID> in place of a table row.
 
 text-line: compliance-site self runs export
   Declares: The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row.

@@ -285,7 +285,7 @@ export function cellWord(state: CellState, code: string | null): string {
 /** Returns the word a screen reader speaks for a cell's state, which for an absent cell is not a dash. */
 export function spokenState(state: CellState, code: string | null): string {
   if (state === "absent") return "does not apply";
-  if (state === "not_applicable") return "not applicable";
+  if (state === "not_applicable") return "n/a, not applicable";
   return cellWord(state, code);
 }
 

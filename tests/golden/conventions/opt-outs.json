@@ -12,6 +12,16 @@
       "budget": null
     },
     {
+      "rule": "screen/one-screen",
+      "applies_to": "compliance-site self environment list",
+      "reason": "self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
       "rule": "examples/run",
       "applies_to": "compliance-site self usage",
       "reason": "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.",
@@ -50,6 +60,20 @@
         "The example's output is not counted, so the command's output weight is too low when this example prints the most."
       ],
       "budget": null
+    },
+    {
+      "rule": "help-budget/command",
+      "applies_to": "compliance-site self usage",
+      "reason": "crumbkit-usage writes this page, and the --limit and --all lines it gained in crumbkit 0.9.4 take it past 1200 bytes; the page repeats nothing that could go.",
+      "costs": [
+        "Each read of the page can cost 50 bytes more than the default, about 13 tokens."
+      ],
+      "budget": {
+        "bytes": 1250,
+        "default": 1200,
+        "extra_bytes": 50,
+        "extra_tokens": 13
+      }
     }
   ],
   "declarations": [
@@ -62,7 +86,7 @@
     {
       "declaration": "document-name",
       "applies_to": "compliance-site build",
-      "declares": "The command prints compliance-site/compliance/v3, where its path gives the name build."
+      "declares": "The command prints compliance-site/compliance/v4, where its path gives the name build."
     },
     {
       "declaration": "example-precondition",
@@ -77,7 +101,7 @@
     {
       "declaration": "document-name",
       "applies_to": "compliance-site fetch",
-      "declares": "The command prints compliance-site/fetched/v1, where its path gives the name fetch."
+      "declares": "The command prints compliance-site/fetched/v2, where its path gives the name fetch."
     },
     {
       "declaration": "example-precondition",
@@ -88,6 +112,11 @@
       "declaration": "example-precondition",
       "applies_to": "compliance-site fetch --config board:/projects/compliance/compliance.toml --reports reports",
       "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "compliance-site schemas list",
+      "declares": "The text prints each row as the line <ID> in place of a table row."
     },
     {
       "declaration": "text-line",

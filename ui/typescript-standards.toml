@@ -4,9 +4,17 @@
 # compliance document.
 
 schema = "typescript-standards/adoption/v1"
-standards = { version = "0.1.0", commit = "0531f36f78463deb184952832fc387a3dd5e6ed9" }
+standards = { version = "0.1.0", commit = "857f0282684309ccbed269b219345bddc9467dd2" }
 
 profiles = ["base", "app", "embedded"]
+
+[[binding]]
+rule = "BASE-2"
+owners = ["biome.jsonc"]
+checks = [
+  "`pnpm run lint`, which is `biome ci --error-on-warnings .`, in the `lint` step of CI's `ui` job",
+]
+note = "biome.jsonc is the standards' baseline, except that its override for generated schemas also matches headless/src/api/generated/, and it turns no rule off beyond the overrides the baseline carries. Biome lints ui/, headless/ and react/ with it. No check compares the file with the baseline, so a reviewer of a change to biome.jsonc does."
 
 [[binding]]
 rule = "BASE-7"
@@ -16,6 +24,21 @@ checks = [
   "the owners test of @crumbkit/web, whose storage module is the only one there that touches the browser's storage",
 ]
 note = "@crumbkit/web/storage holds every call to the browser's storage, and src/storage.ts is the only module of the page that uses it: it keeps the Compliance page's view in localStorage under one key per imposed set. No module of the page names localStorage or sessionStorage. The page makes no request, so nothing calls fetch."
+
+[[binding]]
+rule = "BASE-11"
+owners = ["knip.json"]
+checks = ["`pnpm run knip` in the `knip` step of CI's `ui` job"]
+note = "knip reads ui/, headless/ and react/, each as a workspace of its own. knip.json leaves out unused exports and types under headless/src/api/generated/ alone, as the rule allows, because kubb writes a schema for every type of the compliance document."
+
+[[binding]]
+rule = "BASE-21"
+owners = ["kubb.config.ts", "headless/src/api/generated/"]
+checks = [
+  "`pnpm run schemas --check` in the `schemas` step of CI's `ui` job, which generates the zod schemas from ../tests/golden/schemas/compliance-site-compliance-v4.json, writes nothing, and fails when a file under headless/src/api/generated/ is edited, missing or extra",
+  "tests/schemas.rs in .., which CI's `lane` job runs and which fails when that JSON Schema is not the one that `compliance-site schemas show` prints",
+]
+note = "The compliance document is the one wire type that the page reads from another program. Its Rust types are its home, and kubb writes its zod schemas from the JSON Schema that compliance-site publishes. headless/src/document.ts parses the document once and extends the generated schemas where the page needs a stricter value, such as a time. src/storage.ts writes the schema of the stored view by hand, because only the page defines it. The `ui` job's result judges the rule. Neither check sees a second schema of a wire type written by hand or a value used before it is parsed, which review of a change looks for."
 
 [[binding]]
 rule = "EMB-5"
@@ -38,7 +61,7 @@ note = "ui/.node-version names an exact Node release, and each setup-node step i
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `ui` in ../.github/workflows/ci.yml, on each pull request, each push to main, each run started by hand and both schedules, which run it because `compliance` judges the suite `gates` with its result, on ubuntu-24.04. It runs every step of the pull-request lane from `install` on, in ui/. Before `acceptance` it builds compliance-site, which the acceptance tests start. The `workflows` step is the Rust lane's, in the `lane` job, which checks the same files. Its budget is twenty minutes, the job's timeout. The `gate` job, which branch protection requires, passes only when `ui` succeeded.
+- Lane: `ui` in ../.github/workflows/ci.yml, on each pull request, each push to main, each run started by hand and both schedules, which run it because `compliance` judges BASE-2, BASE-11, BASE-21 and the suite `gates` with its result, on ubuntu-24.04. It runs every step of the pull-request lane from `install` on, in ui/. Before `acceptance` it builds compliance-site, which the acceptance tests start. The `workflows` step is the Rust lane's, in the `lane` job, which checks the same files. Its budget is twenty minutes, the job's timeout. The `gate` job, which branch protection requires, passes only when `ui` succeeded.
 - Lane: `advisories` in ../.github/workflows/ci.yml, daily at 06:43 UTC, on each push to main and on each run started by hand, runs `pnpm audit` in ui/ after the Rust advisories. Nothing waits for it.
 - Lane: `advisories` in ../.github/workflows/release.yml, on each release and each pull request that changes the release workflow, the ui/headless or ui/react packages, ui/pnpm-lock.yaml or the pack and check scripts, runs `pnpm audit` in ui/ after the Rust advisories (BASE-17). The GitHub release and the npm publish of @crumbkit/compliance-headless and @crumbkit/compliance-react both wait for it.
 """
@@ -47,19 +70,19 @@ realizations = ["../.github/workflows/ci.yml", "../.github/workflows/release.yml
 
 [[decision]]
 id = "budgets"
-requirement = "compliance.html, the one built file, stays under 123 kB with Brotli."
-reason = "The page is one self-contained file that a Flare share or a workflow artifact carries. On 24 December 2026 it was 122.94 kB, so the budget is effectively full: a change that adds to it needs the limit raised or something removed, and the pull request that does it says which."
+requirement = "compliance.html, the one built file, stays under 126.02 kB with Brotli."
+reason = "The page is one self-contained file that a Flare share or a workflow artifact carries. On 24 December 2026, when it began to draw the pinned standards and the rows that a config names, it was 125.02 kB, and the limit is that size plus 1 kB: a change that adds to it needs the limit raised or something removed, and the pull request that does it says which."
 realizations = ["package.json"]
 
 [[decision]]
 id = "crumbkit-ui-git-tag"
-requirement = "headless/ and react/ depend on @crumbkit/ui by its git tag, `git+https://github.com/crumbkit/crumbkit-ui.git#v0.2.1`, and pnpm-lock.yaml records the tag's commit. ui/ depends on the same tag, whose kubb preset generates the zod schemas, and pins kubb and its plugins at the exact versions that @crumbkit/ui names as peers. A new version of @crumbkit/ui arrives only in a pull request that moves the tag in all three manifests, any kubb pins it changes and the lockfile. The packed tarballs name the exact version the tag's package.json holds instead, which npmjs must hold with the same dist/ (decision packages-emit)."
+requirement = "headless/ and react/ depend on @crumbkit/ui by its git tag, `git+https://github.com/crumbkit/crumbkit-ui.git#v0.3.0`, and pnpm-lock.yaml records the tag's commit. ui/ depends on the same tag, whose kubb preset generates the zod schemas, and pins kubb and its plugins at the exact versions that @crumbkit/ui names as peers. A new version of @crumbkit/ui arrives only in a pull request that moves the tag in all three manifests, any kubb pins it changes and the lockfile. The packed tarballs name the exact version the tag's package.json holds instead, which npmjs must hold with the same dist/ (decision packages-emit)."
 reason = "@crumbkit/ui is crumbkit's own package. Its own change publishes it to npmjs, and until npmjs holds a version the workspace has no exact version for BASE-13 to pin and no release age for BASE-14's cooldown to read, and Dependabot does not offer its updates. The tag plus the lockfile's commit fixes the bytes installed as an exact version would. The workspace pins the tag and the packed tarballs pin the registry version, and pack.sh checks that the two hold the same dist/. The maintainer accepted this exception for crumbkit's own packages on 2026-11-25."
 realizations = ["package.json", "headless/package.json", "react/package.json", "pnpm-lock.yaml"]
 
 [[decision]]
 id = "crumbkit-web-git-tag"
-requirement = "ui/ and headless/ depend on @crumbkit/web by its git tag, `git+https://github.com/crumbkit/crumbkit-web.git#v0.1.0`, and pnpm-lock.yaml records the tag's commit. Both import zod from `@crumbkit/web/zod`, which sets zod to run jitless before any schema is built (EMB-6), and the generated schemas import it from there too. ui/ keeps the Compliance view through `@crumbkit/web/storage`. A new version of @crumbkit/web arrives only in a pull request that moves the tag in both manifests and the lockfile. The packed core names the exact version the tag's package.json holds instead, which npmjs must hold with the same dist/ (decision packages-emit)."
+requirement = "ui/ and headless/ depend on @crumbkit/web by its git tag, `git+https://github.com/crumbkit/crumbkit-web.git#v0.1.1`, and pnpm-lock.yaml records the tag's commit. Both import zod from `@crumbkit/web/zod`, which sets zod to run jitless before any schema is built (EMB-6), and the generated schemas import it from there too. ui/ keeps the Compliance view through `@crumbkit/web/storage`. A new version of @crumbkit/web arrives only in a pull request that moves the tag in both manifests and the lockfile. The packed core names the exact version the tag's package.json holds instead, which npmjs must hold with the same dist/ (decision packages-emit)."
 reason = "@crumbkit/web is crumbkit's own package of the browser code that its front ends share, and like @crumbkit/ui it is installed from a GitHub tag that carries its built dist/, so the install runs no build. The same exception as crumbkit-ui-git-tag applies: the tag plus the lockfile's commit fixes the bytes installed as an exact version would, and pack.sh checks that the registry version holds the same dist/."
 realizations = ["package.json", "headless/package.json", "pnpm-lock.yaml", "kubb.config.ts"]
 

@@ -7,10 +7,7 @@
 //! `SNAPSHOTS=overwrite cargo test` rewrites it.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start the compliance-site binary"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -100,7 +97,7 @@ fn a_v2_config_builds_the_document_that_the_page_tests_draw() {
     let document = written(&config(), out.path());
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         ))
         .unwrap(),
     )
@@ -220,7 +217,7 @@ fn a_private_entry_puts_its_number_and_no_name_into_the_document() {
         .collect::<String>();
     let schema: Value = serde_json::from_slice(
         &std::fs::read(here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         ))
         .unwrap(),
     )

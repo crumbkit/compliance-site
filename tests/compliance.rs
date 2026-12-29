@@ -9,10 +9,7 @@
 //! needs the Board that `scripts/install-test-tools.sh` installs.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary and the pinned board"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -139,10 +136,10 @@ fn compliance_build_json_prints_the_sample_document_that_matches_its_published_s
     assert_exit(&output, 0);
     golden("tests/fixtures/compliance/compliance.json", &output.stdout);
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(document["schema"], "compliance-site/compliance/v3");
+    assert_eq!(document["schema"], "compliance-site/compliance/v4");
     assert_valid(
         &json_file(&here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         )),
         &document,
     );
@@ -867,7 +864,7 @@ fn a_known_group_builds() {
     assert_eq!(joined[0]["by"], "one_row");
     assert_valid(
         &json_file(&here(
-            "tests/golden/schemas/compliance-site-compliance-v3.json",
+            "tests/golden/schemas/compliance-site-compliance-v4.json",
         )),
         &written,
     );
