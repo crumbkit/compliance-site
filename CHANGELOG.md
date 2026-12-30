@@ -35,7 +35,7 @@
   terminal, a failure's `error:` label and the cell that marks a failed
   repository are red, and suggested commands are bold.
 - `fetch` prints `none` under `newest_run` and `report_run` for a repository
-  that has no such run, where it printed `-` or, when no repository had
+  whose workflow has no such run, where it printed `-` or, when no repository had
   one, left the column out. Its JSON is unchanged.
 
 ## [0.6.1] - 2026-12-25
