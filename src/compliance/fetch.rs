@@ -60,7 +60,7 @@ use crumbkit::{Code, Document, Listing, Problem, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub use self::fetched::Fetched;
+pub use self::fetched::{Fetched, RunNumber};
 use self::gh::started_gh;
 use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use super::config::{Repository, RepositoryName, Source};
@@ -196,10 +196,10 @@ pub struct FetchRow {
     pub state: FetchState,
     /// The number of the newest finished run on the branch; null when the
     /// workflow has none or the fetch failed.
-    pub newest_run: Option<u64>,
+    pub newest_run: Option<RunNumber>,
     /// The number of the run the written report came from; null when none
     /// holds the artifact.
-    pub report_run: Option<u64>,
+    pub report_run: Option<RunNumber>,
     /// Commits on the branch since the report's commit; null when not
     /// counted.
     pub commits_since: Option<u64>,
@@ -716,8 +716,8 @@ fn from_github(
         } else {
             FetchState::NoReport
         },
-        newest_run: record.newest_run.as_ref().map(|run| run.run_number),
-        report_run: record.report_run.as_ref().map(|run| run.run_number),
+        newest_run: Some(RunNumber::of(record.newest_run.as_ref())),
+        report_run: Some(RunNumber::of(record.report_run.as_ref())),
         commits_since: record.commits_since,
         code: record.commits_since_code.clone(),
         message: None,

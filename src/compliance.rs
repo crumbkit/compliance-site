@@ -55,7 +55,7 @@ pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::standards::{
     NewestBy, NewestVersion, PinRead, StandardSource, StandardsRecord,
 };
-pub use self::fetch::{FetchRequest, FetchRow, FetchState, Fetched, fetch};
+pub use self::fetch::{FetchRequest, FetchRow, FetchState, Fetched, RunNumber, fetch};
 pub(crate) use self::formats::{
     COMPLIANCE_BUILD, COMPLIANCE_CONFIG, COMPLIANCE_CONFIG_V2, COMPLIANCE_CONFIG_V3,
 };
