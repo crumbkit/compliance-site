@@ -260,8 +260,9 @@ jobs:
           esac
 
   # trew's judgement of the rules that the indexes in standards/ declare a
-  # limit or a pin for, such as REPO-1's limit of 200 words on each
-  # AGENTS.md (repo-standards.toml). The reusable workflow runs `trew
+  # limit, a pin or a secrets check for, such as REPO-1's limit of 200 words
+  # on each AGENTS.md and REPO-10's record of each secret a workflow reads
+  # (repo-standards.toml). The reusable workflow runs `trew
   # validate` and `trew report --gate`, which fails when a rule is failing or
   # not_readable, and uploads nothing. It runs on each pull request and in
   # the merge queue, and the ruleset requires its check, `standards /
@@ -394,10 +395,11 @@ jobs:
   # and the `ui` job's steps check, each case of the suite `gates`, and
   # REPO-12, which the `file-size` job checks. `trew report` judges those
   # rules and cases with those results. It judges the language-version pins
-  # and the limits that the indexes in standards/ declare by itself, and the
-  # reviewed rules by the reviews in standards.toml. The workflow then uploads
-  # the report. The job runs in every run on main that is not a pull request
-  # or the merge queue: a push, a run started by hand and both schedules.
+  # and the limits and secrets checks that the indexes in standards/ declare
+  # by itself, and the reviewed rules by the reviews in standards.toml. The
+  # workflow then uploads the report. The job runs in every run on main that
+  # is not a pull request or the merge queue: a push, a run started by hand
+  # and both schedules.
   # compliance-site's fetch reads the newest finished run of ci.yml on main,
   # so a scheduled run that uploaded nothing would make the column read
   # no_report. It runs whatever the results of `lane`, `contract`, `ui` and
