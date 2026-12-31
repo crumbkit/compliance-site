@@ -25,6 +25,7 @@
 
 pub(crate) mod checker;
 pub(crate) mod facts;
+pub(crate) mod suite;
 mod trew;
 
 use std::io::Read as _;
@@ -40,6 +41,8 @@ pub use self::facts::{
     RuleFacts, RuleResult, TooDeep, ZeroRead,
 };
 use self::facts::{CountsRead, Found, OmittedRead};
+pub(crate) use self::suite::SuiteRow;
+pub use self::suite::{FailedCase, Finished, Outcome, SuiteRun};
 pub(crate) use self::trew::PinnedStandard;
 use self::trew::without_trews_results;
 
@@ -352,52 +355,6 @@ pub struct SuiteCounts {
     pub fail: u64,
     /// Suites with no qualifying run, or whose `runs.latest` refused.
     pub no_run: u64,
-}
-
-/// One compliance suite that names the repository.
-#[derive(Clone, Debug, Deserialize)]
-pub(crate) struct SuiteRow {
-    /// The suite, by its logical path.
-    pub(crate) id: String,
-    /// How many cases the suite lists, or null.
-    pub(crate) cases: Option<u64>,
-    /// The newest qualifying run, or null.
-    pub(crate) run: Option<SuiteRun>,
-    /// Why `runs.latest` refused, or null.
-    pub(crate) code: Option<String>,
-    /// The paths of the groups whose member patterns match the suite, as
-    /// Board sorts them.
-    pub(crate) groups: Vec<String>,
-}
-
-/// A suite's newest qualifying run. A cell copies it as it is.
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct SuiteRun {
-    /// The run, by its logical path.
-    pub id: String,
-    /// When the run finished, or started when it records no finish; null
-    /// when it records neither as a time.
-    pub finished: Option<String>,
-    /// The commit the run's `versions` name, or null.
-    pub commit: Option<String>,
-    /// `pass` or `fail`, or a later outcome.
-    pub outcome: String,
-    /// Each case that failed or erred.
-    pub failed: Vec<FailedCase>,
-    /// Commits on the repository since the run's commit, or null when Board
-    /// could not count them.
-    pub commits_since: Option<u64>,
-    /// Why `commits_since` is null, or null when it was counted.
-    pub commits_since_code: Option<String>,
-}
-
-/// One case that failed or erred.
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct FailedCase {
-    /// The case's id.
-    pub case: String,
-    /// The run's note on the case, or null.
-    pub note: Option<String>,
 }
 
 /// Where a repository's own rules differ from the imposed set.

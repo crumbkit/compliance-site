@@ -24,6 +24,7 @@ use super::{
 mod checker;
 mod named;
 mod standards;
+mod suite;
 
 /// What the build is given besides the config and the reports.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -291,6 +292,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     clear_differing(&mut rows, &tiers);
     let mut warnings = described(&mut rows, &by_name);
     warnings.extend(checker::warnings(&by_name));
+    warnings.extend(suite::warnings(&by_name));
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {
         row.trial = config.imposed.in_trial(&row.id, row.source);
@@ -655,12 +657,7 @@ fn cell_of(
         let Some(suite) = report.suites.iter().find(|suite| suite.id == row.id) else {
             return Cell::absent(repository);
         };
-        let age_s = suite.run.as_ref().and_then(|run| {
-            run.finished
-                .as_deref()
-                .and_then(|finished| finished.parse::<Timestamp>().ok())
-                .map(|finished| seconds_between(finished, built_at))
-        });
+        let age_s = suite::age_s(suite.run.as_ref(), built_at);
         Cell {
             repository: repository.to_owned(),
             state: state::of_suite(suite.run.as_ref(), suite.code.as_deref(), age_s, window_s),

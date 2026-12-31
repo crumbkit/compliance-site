@@ -16,11 +16,13 @@ pub const NEWEST_UNKNOWN: &str = "compliance-site::compliance::newest_unknown";
 pub const RULE_UNKNOWN: &str = "compliance-site::compliance::rule_unknown";
 
 /// The code of a warning that a report gives a rule a checker kind, a quote,
-/// a `kind` or a `show` that this build does not know. Its `rule` is the
-/// rule's path, its `field` is null, its `reports` name the one repository
-/// whose report gave the value, and its message names the field and the
-/// value. A report that gives a rule an unknown checker kind describes its
-/// row as written, and an unknown quote keeps no finding text.
+/// a `kind` or a `show` that this build does not know, or gives a suite's
+/// newest run an `outcome` it does not know or a `finished` text it cannot
+/// read as a time. Its `rule` is the rule's or the suite's path, its
+/// `field` is null, its `reports` name the one repository whose report gave
+/// the value, and its message names the field and the value. A report that
+/// gives a rule an unknown checker kind describes its row as written, and
+/// an unknown quote keeps no finding text.
 pub const VALUE_UNKNOWN: &str = "compliance-site::compliance::value_unknown";
 
 /// Something that the build could not settle from what it read.

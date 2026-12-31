@@ -28,7 +28,7 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::report::{RuleResult, SuiteRun};
+use super::report::{Outcome, RuleResult, SuiteRun};
 
 /// What one cell reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
@@ -152,11 +152,12 @@ pub(crate) fn of_suite(
     let Some(run) = run else {
         return CellState::Stale;
     };
-    match run.outcome.as_str() {
-        "fail" => CellState::Failing,
-        "pass" if age_s.is_some_and(|age| age > window_s) => CellState::Stale,
-        "pass" if age_s.is_some() => CellState::Current,
-        // A run whose finish this build cannot read, or a later outcome.
-        _ => CellState::NotReadable,
+    match (&run.outcome, age_s) {
+        (Outcome::Fail, _) => CellState::Failing,
+        (Outcome::Pass, Some(age)) if age > window_s => CellState::Stale,
+        (Outcome::Pass, Some(_)) => CellState::Current,
+        // A passing run whose finish this build cannot read, or an outcome
+        // it does not know.
+        (Outcome::Pass, None) | (Outcome::Unknown(_), _) => CellState::NotReadable,
     }
 }
