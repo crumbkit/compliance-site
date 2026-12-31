@@ -66,7 +66,7 @@ mod warning;
 
 pub(crate) use build::{Inputs, Read, build};
 pub use standards::{StandardPin, StandardVersion};
-pub use warning::{BuildWarning, NEWEST_UNKNOWN, REPORTS_DISAGREE, RULE_UNKNOWN};
+pub use warning::{BuildWarning, NEWEST_UNKNOWN, REPORTS_DISAGREE, RULE_UNKNOWN, VALUE_UNKNOWN};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "compliance-site::compliance::no_report";
