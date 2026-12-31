@@ -21,6 +21,7 @@ mod joined;
 mod pins;
 mod requirement;
 mod rollup;
+mod runs;
 mod suites;
 mod trial;
 mod v3;
@@ -207,12 +208,12 @@ fn an_unreadable_rule_reads_not_readable() {
 }
 
 /// A suite run of `outcome` for the state table's suite rows.
-fn suite_run(outcome: &str) -> report::SuiteRun {
+fn suite_run(outcome: report::Outcome) -> report::SuiteRun {
     report::SuiteRun {
         id: "/suites/s/runs/1".to_owned(),
-        finished: Some("2026-11-24T00:00:00Z".to_owned()),
+        finished: serde_json::from_value(json!("2026-11-24T00:00:00Z")).unwrap(),
         commit: None,
-        outcome: outcome.to_owned(),
+        outcome,
         failed: Vec::new(),
         commits_since: None,
         commits_since_code: None,
@@ -221,7 +222,7 @@ fn suite_run(outcome: &str) -> report::SuiteRun {
 
 #[test]
 fn a_suite_whose_newest_run_failed_a_case_reads_failing() {
-    let run = suite_run("fail");
+    let run = suite_run(report::Outcome::Fail);
     assert_eq!(
         state::of_suite(Some(&run), None, Some(10), 100),
         CellState::Failing
@@ -230,7 +231,7 @@ fn a_suite_whose_newest_run_failed_a_case_reads_failing() {
 
 #[test]
 fn a_suite_whose_newest_run_passed_within_the_window_reads_current() {
-    let run = suite_run("pass");
+    let run = suite_run(report::Outcome::Pass);
     assert_eq!(
         state::of_suite(Some(&run), None, Some(100), 100),
         CellState::Current
@@ -239,7 +240,7 @@ fn a_suite_whose_newest_run_passed_within_the_window_reads_current() {
 
 #[test]
 fn a_suite_whose_newest_run_passed_before_the_window_reads_stale() {
-    let run = suite_run("pass");
+    let run = suite_run(report::Outcome::Pass);
     assert_eq!(
         state::of_suite(Some(&run), None, Some(101), 100),
         CellState::Stale
@@ -261,7 +262,7 @@ fn a_suite_whose_runs_board_refused_to_read_reads_not_readable() {
 
 #[test]
 fn a_suite_run_of_an_outcome_a_later_board_adds_reads_not_readable() {
-    let run = suite_run("cancelled");
+    let run = suite_run(report::Outcome::Unknown("cancelled".to_owned()));
     assert_eq!(
         state::of_suite(Some(&run), None, Some(1), 100),
         CellState::NotReadable

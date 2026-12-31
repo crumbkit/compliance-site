@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `build` also warns with `compliance-site::compliance::value_unknown`
+  when a report gives a suite's newest run an `outcome` other than `pass`
+  or `fail`, or a `finished` text that is not a time it can read. The
+  suite's cell shows the same state as before. Before, the build gave no
+  warning.
 - `build` warns with `compliance-site::compliance::value_unknown` when a
   report gives a rule a checker kind, a quote, a `kind` or a `show` that
   Board's report format does not list. A report that gives a rule an

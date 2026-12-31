@@ -165,6 +165,16 @@
   document's `warnings` for each such value, naming the rule, the
   repository whose report gave it, the field and the value. The text
   output prints each one as a `Warning` line on standard error.
+- A suite's newest run can give an `outcome` other than `pass` or `fail`,
+  or a `finished` text that the build cannot read as a time. The report still
+  reads, though an `outcome` or `finished` that is not text makes the
+  column `invalid_report` as before. An unknown outcome makes the suite's
+  cell read `not_readable`. An unreadable `finished` gives the cell no
+  `age_s`, so a passing run reads `not_readable`. The cell's `run` copies
+  both as the report gave them. The build writes a
+  `compliance-site::compliance::value_unknown` warning for each such
+  value, whose `rule` is the suite's path, naming the repository, the
+  field and the value. A null `finished` gives no warning.
 - Each row gains its rule's `targets` (`file`, `body`, or `unknown` for a
   value this build does not know), the `judged_by` suite of a written rule,
   and the `owed_by` record of an obligation, with a pull request's `number`
