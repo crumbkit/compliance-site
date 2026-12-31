@@ -153,6 +153,18 @@
 - A pattern, doc-tree, exists or contains rule from a v3 report that
   reaches a file is a measured rule, whichever column comes first. One
   whose only target is `body` stays a written rule.
+- A report can give a rule a checker kind, a quote, a `kind` or a `show`
+  that Board's v3 schema does not list, such as a checker kind a later
+  Board adds. The report still reads, though a `kind` or `show` that is
+  not text makes the column `invalid_report` as before. A report that
+  gives a rule an unknown checker kind describes its row as written, and
+  the first report that holds the rule decides the row's section. A
+  finding under an unknown quote keeps no matched text, and the document
+  copies an unknown `kind` or `show` as the report gave it. The build still succeeds, and
+  writes a `compliance-site::compliance::value_unknown` entry in the
+  document's `warnings` for each such value, naming the rule, the
+  repository whose report gave it, the field and the value. The text
+  output prints each one as a `Warning` line on standard error.
 - Each row gains its rule's `targets` (`file`, `body`, or `unknown` for a
   value this build does not know), the `judged_by` suite of a written rule,
   and the `owed_by` record of an obligation, with a pull request's `number`

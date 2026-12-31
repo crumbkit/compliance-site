@@ -23,6 +23,7 @@
 //! results. A `rules/report/v3` report that names one of those results
 //! reads it as unknown, because v3 does not list them.
 
+pub(crate) mod checker;
 pub(crate) mod facts;
 mod trew;
 
@@ -33,6 +34,7 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use self::checker::{Checker, Quote, RuleKind, Show};
 pub use self::facts::{
     BrokenLink, FileOver, Finding, Lack, LevelOver, MeasureValue, Omitted, Pin, ResultCounts,
     RuleFacts, RuleResult, TooDeep, ZeroRead,
@@ -151,11 +153,11 @@ pub(crate) struct RuleRow {
     /// Why the requirement exists, or null.
     pub(crate) purpose: Option<String>,
     /// `standing` or `obligation`.
-    pub(crate) kind: String,
+    pub(crate) kind: RuleKind,
     /// When the rule is shown to an agent.
-    pub(crate) show: String,
+    pub(crate) show: Show,
     /// What a program checks, or null.
-    pub(crate) checker: Option<serde_json::Value>,
+    pub(crate) checker: Option<Checker>,
     /// What the rule found.
     pub(crate) result: RuleResult,
     /// Why the result is `unreadable`, or null.
@@ -223,12 +225,7 @@ impl RuleRow {
     /// the expression and still quotes what matched; compliance-site drops the
     /// matched text too, as its own policy, so the document never holds it.
     pub(crate) fn facts(&self) -> RuleFacts {
-        let quotes = self
-            .checker
-            .as_ref()
-            .and_then(|checker| checker.get("quote"))
-            .and_then(serde_json::Value::as_str)
-            == Some("pattern");
+        let quotes = self.checker.as_ref().and_then(|c| c.quote.as_ref()) == Some(&Quote::Pattern);
         RuleFacts {
             used: self.used,
             max: self.max,

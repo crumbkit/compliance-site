@@ -47,7 +47,7 @@ use self::config::source::{problem_error, read_config};
 pub use self::document::{
     BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NEWEST_UNKNOWN,
     NO_REPORT, REPORTS_DISAGREE, RULE_UNKNOWN, ReportCounts, ReportState, RepositoryColumn, Row,
-    Section, SiteFiles, StandardPin, StandardVersion, StateCounts,
+    Section, SiteFiles, StandardPin, StandardVersion, StateCounts, VALUE_UNKNOWN,
 };
 pub use self::drift::Drift;
 pub use self::error::ComplianceError;

@@ -4,7 +4,9 @@
 use serde_json::{Value, json};
 
 use super::{API, APP, CI, at_hours, built, cell, fixtures, missing, read, row, rule_at, value};
-use crate::compliance::document::{Cell, ComplianceDocument, INVALID_REPORT, ReportState, Section};
+use crate::compliance::document::{
+    Cell, ComplianceDocument, INVALID_REPORT, ReportState, Section, VALUE_UNKNOWN,
+};
 use crate::compliance::report::{RuleResult, RuleSource, Unread};
 use crate::compliance::state::{self, CellState};
 
@@ -444,4 +446,181 @@ fn a_groups_counts_name_matched_missing_and_unlinked_rules() {
     assert_eq!(counts["missing"], json!(0));
     assert_eq!(counts["unlinked"], json!(0));
     assert_eq!(counts["lacking"], json!(0));
+}
+
+/// The document of owner/app's report with the rule `id` changed by `change`.
+fn app_with(id: &str, change: impl FnOnce(&mut Value)) -> ComplianceDocument {
+    let mut app = value(APP);
+    let at = rule_at(&app, id);
+    change(&mut app["rules"][at]);
+    built([read(&app), missing(), missing(), missing()], &at_hours(1))
+}
+
+/// Checks that `document` has one `value_unknown` warning, which names `id`
+/// and `repository` and holds `words`.
+fn assert_value_unknown(document: &ComplianceDocument, id: &str, repository: &str, words: &str) {
+    let unknown: Vec<_> = document
+        .warnings
+        .iter()
+        .filter(|warning| warning.code == VALUE_UNKNOWN)
+        .collect();
+    let [warning] = unknown.as_slice() else {
+        panic!("one value_unknown warning: {:?}", document.warnings)
+    };
+    assert_eq!(warning.rule.as_deref(), Some(id));
+    assert_eq!(warning.field, None);
+    assert_eq!(warning.reports, [repository]);
+    assert!(warning.message.contains(words), "{}", warning.message);
+}
+
+#[test]
+fn each_known_check_kind_places_its_rule_in_its_section_with_no_warning() {
+    let file = json!(["file"]);
+    let body = json!(["body"]);
+    for (checker, targets, section) in [
+        (json!({"check": "budget"}), &body, Section::Measured),
+        (json!({"check": "version"}), &body, Section::Measured),
+        (json!({"check": "pattern"}), &file, Section::Measured),
+        (json!({"check": "tree"}), &file, Section::Measured),
+        (json!({"check": "exists"}), &file, Section::Measured),
+        (json!({"check": "contains"}), &file, Section::Measured),
+        (json!({"check": "pattern"}), &body, Section::Written),
+        (json!({"check": "tree"}), &body, Section::Written),
+        (json!({"check": "exists"}), &body, Section::Written),
+        (json!({"check": "contains"}), &body, Section::Written),
+        (json!({"check": "zero"}), &file, Section::Zero),
+        (json!({"check": "judged"}), &file, Section::Written),
+        (Value::Null, &file, Section::Written),
+    ] {
+        let document = app_with("/rules/rust/file-size", |rule| {
+            rule["checker"] = checker.clone();
+            rule["targets"] = targets.clone();
+        });
+        let row = row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        );
+        assert_eq!(row.section, section, "{checker} {targets}");
+        assert_eq!(row.checker.as_ref().unwrap_or(&Value::Null), &checker);
+        assert!(
+            document
+                .warnings
+                .iter()
+                .all(|warning| warning.code != VALUE_UNKNOWN),
+            "{checker}: {:?}",
+            document.warnings
+        );
+    }
+}
+
+#[test]
+fn a_misspelt_check_kind_is_written_and_warned_about() {
+    let document = app_with("/rules/rust/file-size", |rule| {
+        rule["checker"] = json!({"check": "budgit", "max": 60});
+    });
+    let row = row(
+        &document,
+        "/rules/rust/file-size",
+        Some(RuleSource::Imposed),
+    );
+    assert_eq!(row.section, Section::Written);
+    assert_eq!(row.checker, Some(json!({"check": "budgit", "max": 60})));
+    assert_value_unknown(
+        &document,
+        "/rules/rust/file-size",
+        "owner/app",
+        "\"budgit\"",
+    );
+}
+
+#[test]
+fn a_checker_with_no_check_is_written_and_warned_about() {
+    let document = app_with("/rules/rust/file-size", |rule| {
+        rule["checker"] = json!({"max": 60});
+    });
+    let row = row(
+        &document,
+        "/rules/rust/file-size",
+        Some(RuleSource::Imposed),
+    );
+    assert_eq!(row.section, Section::Written);
+    assert_value_unknown(&document, "/rules/rust/file-size", "owner/app", "checker");
+}
+
+#[test]
+fn an_unknown_quote_keeps_no_finding_text_and_is_warned_about() {
+    let mut api = value(API);
+    let at = rule_at(&api, "/rules/rust/no-serve-all");
+    api["rules"][at]["checker"]["quote"] = json!("everything");
+    let document = built([missing(), read(&api), missing(), missing()], &at_hours(1));
+    assert_eq!(
+        cell_json(&document, "/rules/rust/no-serve-all", "owner/api")["facts"]["findings"],
+        json!([{"file": "/src/main.rs", "line": 1, "text": null}])
+    );
+    assert_value_unknown(
+        &document,
+        "/rules/rust/no-serve-all",
+        "owner/api",
+        "\"everything\"",
+    );
+}
+
+#[test]
+fn an_unknown_kind_or_show_is_copied_and_warned_about() {
+    for (field, text) in [("kind", "duty"), ("show", "never")] {
+        let document = app_with("/rules/rust/file-size", |rule| rule[field] = json!(text));
+        let row = row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        );
+        let copied = if field == "kind" {
+            &row.kind
+        } else {
+            &row.show
+        };
+        assert_eq!(copied.as_deref(), Some(text));
+        assert_value_unknown(
+            &document,
+            "/rules/rust/file-size",
+            "owner/app",
+            &format!("\"{text}\""),
+        );
+    }
+}
+
+#[test]
+fn an_unknown_check_in_a_later_report_warns_without_claiming_the_rows_section() {
+    let mut api = value(API);
+    let at = rule_at(&api, "/rules/rust/file-size");
+    api["rules"][at]["checker"]["check"] = json!("budgit");
+    let document = built(
+        [read(&value(APP)), read(&api), missing(), missing()],
+        &at_hours(1),
+    );
+    let row = row(
+        &document,
+        "/rules/rust/file-size",
+        Some(RuleSource::Imposed),
+    );
+    assert_eq!(row.section, Section::Measured);
+    assert_value_unknown(
+        &document,
+        "/rules/rust/file-size",
+        "owner/api",
+        "this report alone would place the rule with the written rules",
+    );
+    let warning = document
+        .warnings
+        .iter()
+        .find(|warning| warning.code == VALUE_UNKNOWN)
+        .unwrap();
+    assert!(
+        !warning
+            .message
+            .contains("the rule sits with the written rules"),
+        "{}",
+        warning.message
+    );
 }
