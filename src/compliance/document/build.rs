@@ -36,7 +36,7 @@ pub(crate) struct Inputs {
     /// The controls job's run's address, from `--build-url`.
     pub(crate) build_url: Option<String>,
     /// The imposed set's current commit, from `--rules-commit`.
-    pub(crate) rules_commit: Option<String>,
+    pub(crate) rules_commit: Option<crate::commit::Commit>,
     /// The imposed set's branch, from `--rules-branch`.
     pub(crate) rules_branch: Option<String>,
     /// The board path of the config record the build read.
@@ -223,11 +223,11 @@ fn undrawn<'a>(
 fn tiers_of<'a>(
     readable: &[Option<&'a Report>],
     superseded: impl Iterator<Item = &'a Report>,
-    rules_commit: Option<&str>,
+    rules_commit: Option<&crate::commit::Commit>,
 ) -> [Vec<&'a Report>; 3] {
     let (behind, mut describing): (Vec<&Report>, Vec<&Report>) =
         readable.iter().flatten().copied().partition(|report| {
-            drift::behind(report.board.rules_commit.as_deref(), rules_commit) == Some(true)
+            drift::behind(report.board.rules_commit.as_ref(), rules_commit) == Some(true)
         });
     // The sort is stable, so each part keeps the config's order.
     describing.sort_by_key(|report| report.board.rules_commit.is_none());
@@ -282,7 +282,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         Column::Superseded(report) => Some(*report),
         _ => None,
     });
-    let tiers = tiers_of(&readable, superseded, rules_commit.as_deref());
+    let tiers = tiers_of(&readable, superseded, rules_commit.as_ref());
     // Only the reports whose cells the columns draw describe a rule's
     // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
@@ -387,7 +387,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             name: config.imposed.name.clone(),
             from: config.imposed.from.clone(),
             root: config.imposed.root.clone(),
-            commit: rules_commit,
+            commit: rules_commit.map(String::from),
             commit_from,
             branch: inputs.rules_branch.clone(),
         },
@@ -466,15 +466,15 @@ fn imposed_commit(
     config: &Config,
     readable: &[Option<&Report>],
     inputs: &Inputs,
-) -> (Option<String>, Option<CommitFrom>) {
+) -> (Option<crate::commit::Commit>, Option<CommitFrom>) {
     if let Some(commit) = &inputs.rules_commit {
         return (Some(commit.clone()), Some(CommitFrom::Flag));
     }
-    let mut newest: Option<(Timestamp, &str)> = None;
+    let mut newest: Option<(Timestamp, &crate::commit::Commit)> = None;
     for report in readable.iter().flatten() {
         let on_set = report.board.rules_from.as_deref() == Some(config.imposed.from.as_str())
             && report.imposed.root == config.imposed.root;
-        let Some(commit) = report.board.rules_commit.as_deref() else {
+        let Some(commit) = report.board.rules_commit.as_ref() else {
             continue;
         };
         if on_set && newest.is_none_or(|(generated, _)| report.generated > generated) {
@@ -482,7 +482,7 @@ fn imposed_commit(
         }
     }
     newest.map_or((None, None), |(_, commit)| {
-        (Some(commit.to_owned()), Some(CommitFrom::NewestReport))
+        (Some(commit.clone()), Some(CommitFrom::NewestReport))
     })
 }
 
@@ -764,18 +764,18 @@ fn column_of(
             };
             column.generated = Some(utc(report.generated));
             column.age_s = Some(age_s);
-            column.commit.clone_from(&report.repository.commit);
+            column.commit = report.repository.commit.clone().map(String::from);
             column.committed.clone_from(&report.repository.committed);
             column.uncommitted = Some(report.repository.uncommitted);
             column.report_type = Some(report.kind.clone());
             column.board_version = Some(report.board.version.clone());
             column.rules_from.clone_from(&report.board.rules_from);
-            column.rules_commit.clone_from(&report.board.rules_commit);
+            column.rules_commit = report.board.rules_commit.clone().map(String::from);
             column.source_run.clone_from(&report.source_run);
             column.drift = Some(Drift::of(
                 report,
                 &config.imposed,
-                inputs.rules_commit.as_deref(),
+                inputs.rules_commit.as_ref(),
             ));
             column.refused.clone_from(&report.refused);
         }

@@ -11,7 +11,7 @@ use crate::compliance::ComplianceDocument;
 
 /// A rules commit that the fixtures do not read.
 fn older() -> String {
-    "9a41c07".repeat(5).chars().take(40).collect()
+    "9a41c07".repeat(6).chars().take(40).collect()
 }
 
 /// A second rules commit that the fixtures do not read.
@@ -89,7 +89,7 @@ fn rules_commit_names_the_commit_from_the_flag() {
     let app = on_commit(APP, &older(), 0);
     let api = on_commit(API, &newer(), 2);
     let inputs = Inputs {
-        rules_commit: Some(older()),
+        rules_commit: crate::commit::Commit::new(&older()),
         ..at_hours(3)
     };
     let document = of_two(&app, &api, &inputs);
@@ -112,7 +112,7 @@ fn a_report_that_names_no_commit_has_a_null_behind_with_and_without_rules_commit
     );
     for (flag, api_behind) in [(newer(), false), (older(), true)] {
         let inputs = Inputs {
-            rules_commit: Some(flag),
+            rules_commit: crate::commit::Commit::new(&flag),
             ..at_hours(3)
         };
         assert_eq!(
@@ -156,7 +156,7 @@ fn the_commit_source_is_written_as_flag_newest_report_or_null() {
     let json = serde_json::to_value(&document.imposed).unwrap();
     assert_eq!(json["commit_from"], "newest_report");
     let flagged = Inputs {
-        rules_commit: Some(older()),
+        rules_commit: crate::commit::Commit::new(&older()),
         ..at_hours(1)
     };
     let json = serde_json::to_value(&of_two(&value(APP), &value(API), &flagged).imposed).unwrap();

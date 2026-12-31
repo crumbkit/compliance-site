@@ -102,8 +102,8 @@ pub(crate) struct RepositoryRead {
     /// The repository's name in identity form, such as `owner/app`, which
     /// must be the name the config gives the report's path.
     pub(crate) name: String,
-    /// The commit the report read, or null.
-    pub(crate) commit: Option<String>,
+    /// The commit the report read as a full commit id, or null.
+    pub(crate) commit: Option<crate::commit::Commit>,
     /// When that commit was made, or null.
     pub(crate) committed: Option<String>,
     /// Whether a tracked file differed from the commit.
@@ -117,8 +117,8 @@ pub(crate) struct BoardRead {
     pub(crate) version: String,
     /// The rules board's origin in identity form, or null.
     pub(crate) rules_from: Option<String>,
-    /// The commit HEAD names in the rules board, or null.
-    pub(crate) rules_commit: Option<String>,
+    /// The full commit id HEAD names in the rules board, or null.
+    pub(crate) rules_commit: Option<crate::commit::Commit>,
 }
 
 /// The GitHub Actions run that made a report. The document copies it as it

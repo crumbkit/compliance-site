@@ -138,6 +138,10 @@
   the column `invalid_report` with a message that names both types.
   A field of the wrong type does the same, with the field's path in
   `field`.
+- A report's `board.rules_commit` and `repository.commit` are each a full
+  commit id, 40 or 64 lowercase hexadecimal digits, or null. Other text
+  makes the column `invalid_report` at that field. Such a report does not
+  name `imposed.commit`, and the other columns are read as usual.
 - A v3 report gives pattern, doc-tree, exists and contains rules results
   of their own: `matched`, `unlinked`, `missing` and `lacking`. Each reads
   `failing`, and its cell's facts gain the lists behind it: `findings`,

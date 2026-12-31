@@ -324,7 +324,7 @@ fn adoption_fails_on_a_difference_and_is_stale_on_another_commit_of_the_set() {
     );
     let clean = clean();
     let inputs = Inputs {
-        rules_commit: Some("0".repeat(40)),
+        rules_commit: crate::commit::Commit::new(&"0".repeat(40)),
         ..at_hours(1)
     };
     let mut other = clean.clone();

@@ -3,6 +3,10 @@
 ## Unreleased
 
 - `build` marks a repository's column invalid, and names the field, when
+  its report gives `board.rules_commit` or `repository.commit` as text
+  that is not a full commit id. Before, the build used that text as it
+  was.
+- `build` marks a repository's column invalid, and names the field, when
   its fetch record holds a run commit that is not a full commit id or a
   time it cannot read. `fetch` fails a repository's row with
   `compliance-site::compliance::gh_failed` when GitHub's list of runs does.
