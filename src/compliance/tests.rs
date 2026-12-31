@@ -21,6 +21,7 @@ mod joined;
 mod pins;
 mod requirement;
 mod rollup;
+mod runs;
 mod suites;
 mod trial;
 mod v3;
