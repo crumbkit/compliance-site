@@ -62,8 +62,7 @@ fn a_rules_commit_in_uppercase_makes_the_report_invalid_at_its_field() {
 }
 
 #[test]
-fn a_malformed_rules_commit_in_the_newest_report_is_refused_and_does_not_name_the_imposed_commit()
-{
+fn a_malformed_rules_commit_in_the_newest_report_is_refused_and_does_not_name_the_imposed_commit() {
     let mut api = later(API);
     api["board"]["rules_commit"] = json!("not-a-commit");
     let document = of_two(&value(APP), &api);

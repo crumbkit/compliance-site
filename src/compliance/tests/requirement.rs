@@ -50,7 +50,7 @@ fn texts(row: &Row) -> (Option<&str>, Option<&str>) {
 /// repeated.
 fn with_commit(digit: &str) -> Inputs {
     Inputs {
-        rules_commit: Some(digit.repeat(40)),
+        rules_commit: crate::commit::Commit::new(&digit.repeat(40)),
         ..at_hours(1)
     }
 }

@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use super::config::Imposed;
 use super::report::{Differs, Report};
+use crate::commit::Commit;
 
 /// Where one repository differs from the imposed rule set.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -41,17 +42,17 @@ pub struct Drift {
 
 /// Returns whether a report that read the rules commit `read` read another
 /// commit than `current`, the imposed set's; `None` when either is unknown.
-pub(crate) fn behind(read: Option<&str>, current: Option<&str>) -> Option<bool> {
+pub(crate) fn behind(read: Option<&Commit>, current: Option<&Commit>) -> Option<bool> {
     read.zip(current).map(|(read, current)| read != current)
 }
 
 impl Drift {
     /// Returns the drift of `report` from `imposed`, whose current commit
     /// is `rules_commit` when the build has one.
-    pub(crate) fn of(report: &Report, imposed: &Imposed, rules_commit: Option<&str>) -> Self {
+    pub(crate) fn of(report: &Report, imposed: &Imposed, rules_commit: Option<&Commit>) -> Self {
         let other_set = report.board.rules_from.as_deref() != Some(imposed.from.as_str())
             || report.imposed.root != imposed.root;
-        let behind = behind(report.board.rules_commit.as_deref(), rules_commit);
+        let behind = behind(report.board.rules_commit.as_ref(), rules_commit);
         Self {
             extra: report.drift.extra.clone(),
             differs: report.drift.differs.clone(),

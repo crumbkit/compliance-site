@@ -197,7 +197,7 @@ fn build(
         built_at: args.built_at.unwrap_or_else(crumbkit_clock::timestamp),
         build_run: args.build_run.clone(),
         build_url: args.build_url.clone(),
-        rules_commit: args.rules_commit.clone().map(commit::Commit::into_string),
+        rules_commit: args.rules_commit.clone(),
         rules_branch: args.rules_branch.clone(),
     };
     let mut document = compliance::build(&request)?;

@@ -563,7 +563,7 @@ fn a_report_on_the_rules_commit_gives_its_rule_the_section_ahead_of_an_earlier_c
         }
     }
     let inputs = Inputs {
-        rules_commit: Some(current),
+        rules_commit: Commit::new(&current),
         ..at_days(0)
     };
     let document = built([read(&app), read(&api), missing(), missing()], &inputs);
@@ -586,7 +586,12 @@ fn a_report_on_the_rules_commit_gives_its_rule_the_section_ahead_of_an_earlier_c
 /// The drift of `report` in the fixture config, with `rules_commit`.
 fn drift_of(report: &Value, rules_commit: Option<&str>) -> super::Drift {
     let config = Config::parse(CONFIG).unwrap();
-    super::Drift::of(&read(report).unwrap(), &config.imposed, rules_commit)
+    let rules_commit = rules_commit.map(|text| Commit::new(text).unwrap());
+    super::Drift::of(
+        &read(report).unwrap(),
+        &config.imposed,
+        rules_commit.as_ref(),
+    )
 }
 
 #[test]

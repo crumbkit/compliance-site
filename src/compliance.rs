@@ -124,7 +124,7 @@ pub struct BuildRequest {
     /// The controls job's run's address.
     pub build_url: Option<String>,
     /// The imposed set's current commit.
-    pub rules_commit: Option<String>,
+    pub rules_commit: Option<crate::commit::Commit>,
     /// The branch of the imposed set's repository that the build reads.
     pub rules_branch: Option<String>,
 }
