@@ -15,6 +15,7 @@ use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, U
 use super::state::{self, CellState};
 use crate::commit::Commit;
 
+mod commits;
 mod declared;
 mod errors;
 mod imposed;
