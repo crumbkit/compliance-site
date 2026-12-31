@@ -599,7 +599,11 @@ fn an_unknown_check_in_a_later_report_warns_without_claiming_the_rows_section() 
         [read(&value(APP)), read(&api), missing(), missing()],
         &at_hours(1),
     );
-    let row = row(&document, "/rules/rust/file-size", Some(RuleSource::Imposed));
+    let row = row(
+        &document,
+        "/rules/rust/file-size",
+        Some(RuleSource::Imposed),
+    );
     assert_eq!(row.section, Section::Measured);
     assert_value_unknown(
         &document,
@@ -613,7 +617,9 @@ fn an_unknown_check_in_a_later_report_warns_without_claiming_the_rows_section() 
         .find(|warning| warning.code == VALUE_UNKNOWN)
         .unwrap();
     assert!(
-        !warning.message.contains("the rule sits with the written rules"),
+        !warning
+            .message
+            .contains("the rule sits with the written rules"),
         "{}",
         warning.message
     );

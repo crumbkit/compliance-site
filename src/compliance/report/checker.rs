@@ -1,9 +1,11 @@
 //! A rule's checker, `kind` and `show`, read once when the report is read.
-//! Board's `rules/report/v3` schema lists every value they take. A value it
-//! does not list, such as a checker kind that a later Board adds in place,
-//! reads as unknown and never fails the report: the build warns about it
-//! ([`RuleRow::unknown_values`]), places the rule of an unknown checker kind
-//! with the written rules, and keeps no finding text for an unknown quote.
+//! Board's `rules/report/v3` schema lists every value they take. Any checker
+//! reads, and a text value the schema does not list, such as a checker kind
+//! that a later Board adds in place, reads as unknown and never fails the
+//! report; a `kind` or `show` that is not text fails it. The build warns
+//! about each unknown value ([`RuleRow::unknown_values`]). A report that
+//! gives a rule an unknown checker kind describes its row as written, and
+//! an unknown quote keeps no finding text.
 //! The document copies the checker as the report gave it ([`Checker::raw`]).
 
 use serde::{Deserialize, Deserializer};
@@ -186,7 +188,7 @@ impl UnknownField {
     /// What the build does with the rule because of the value.
     pub(crate) const fn consequence(self) -> &'static str {
         match self {
-            Self::Check => "the rule sits with the written rules",
+            Self::Check => "this report alone would place the rule with the written rules",
             Self::Quote => "its findings keep no text",
             Self::Kind | Self::Show => "the document copies it as it is",
         }

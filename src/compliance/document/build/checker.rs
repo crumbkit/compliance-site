@@ -1,10 +1,11 @@
 //! What the build does with a rule's checker: the section its kind places
 //! the rule in, and a warning for each value of a rule that Board's v3
 //! schema does not list, such as a checker kind or a quote, a `kind` or a
-//! `show`. An unknown checker kind places the rule with the written rules.
-//! The build still succeeds; each warning names the rule, the repository
-//! whose report gave the value, the field, the value and what the build did
-//! with the rule.
+//! `show`. A report that gives a rule an unknown checker kind describes its
+//! row as written, and the first report that holds a rule describes its
+//! row. The build still succeeds; each warning names the rule, the
+//! repository whose report gave the value, the field, the value and what
+//! that report alone would do with the rule.
 
 use super::super::super::report::checker::{CheckKind, Checker};
 use super::super::super::report::{Report, Target};
