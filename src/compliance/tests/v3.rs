@@ -589,3 +589,32 @@ fn an_unknown_kind_or_show_is_copied_and_warned_about() {
         );
     }
 }
+
+#[test]
+fn an_unknown_check_in_a_later_report_warns_without_claiming_the_rows_section() {
+    let mut api = value(API);
+    let at = rule_at(&api, "/rules/rust/file-size");
+    api["rules"][at]["checker"]["check"] = json!("budgit");
+    let document = built(
+        [read(&value(APP)), read(&api), missing(), missing()],
+        &at_hours(1),
+    );
+    let row = row(&document, "/rules/rust/file-size", Some(RuleSource::Imposed));
+    assert_eq!(row.section, Section::Measured);
+    assert_value_unknown(
+        &document,
+        "/rules/rust/file-size",
+        "owner/api",
+        "this report alone would place the rule with the written rules",
+    );
+    let warning = document
+        .warnings
+        .iter()
+        .find(|warning| warning.code == VALUE_UNKNOWN)
+        .unwrap();
+    assert!(
+        !warning.message.contains("the rule sits with the written rules"),
+        "{}",
+        warning.message
+    );
+}
