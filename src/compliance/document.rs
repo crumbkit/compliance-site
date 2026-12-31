@@ -407,16 +407,12 @@ impl BranchRun {
         Self {
             run_id: run.run_id,
             run_number: run.run_number,
-            commit: run.commit.clone(),
+            commit: run.commit.to_string(),
             branch: run.branch.clone(),
-            started_at: run.started_at.clone(),
+            started_at: run.started_at.to_string(),
             url: run.url.clone(),
             uploaded: run.uploaded,
-            age_s: run
-                .started_at
-                .parse::<Timestamp>()
-                .ok()
-                .map(|started| seconds_between(started, built_at)),
+            age_s: Some(seconds_between(run.started_at, built_at)),
         }
     }
 }

@@ -616,9 +616,16 @@ fn a_fetch_record_names_its_fetch_time_to_the_whole_second() {
     assert_exit(&place.fetch(true), 0);
     let record = place.json("owner/ci.fetch.json");
     let fetched_at = record["fetched_at"].as_str().unwrap();
-    assert_eq!(fetched_at.len(), "2026-12-02T06:00:00Z".len(), "{fetched_at}");
+    assert_eq!(
+        fetched_at.len(),
+        "2026-12-02T06:00:00Z".len(),
+        "{fetched_at}"
+    );
     assert!(fetched_at.ends_with('Z'), "{fetched_at}");
-    assert!(fetched_at.parse::<jiff::Timestamp>().is_ok(), "{fetched_at}");
+    assert!(
+        fetched_at.parse::<jiff::Timestamp>().is_ok(),
+        "{fetched_at}"
+    );
 }
 
 #[test]

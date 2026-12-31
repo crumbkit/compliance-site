@@ -70,7 +70,10 @@ fn a_commit_reads_from_json_text_and_writes_the_same_text() {
     for text in [SHA1, SHA256] {
         let commit: Commit = serde_json::from_value(serde_json::json!(text)).unwrap();
         assert_eq!(commit.as_str(), text);
-        assert_eq!(serde_json::to_value(&commit).unwrap(), serde_json::json!(text));
+        assert_eq!(
+            serde_json::to_value(&commit).unwrap(),
+            serde_json::json!(text)
+        );
     }
 }
 
@@ -80,7 +83,9 @@ fn json_text_that_commit_new_refuses_is_refused_with_what_a_commit_is() {
     for text in ["HEAD", &SHA1[..39], upper.as_str(), ""] {
         let error = serde_json::from_value::<Commit>(serde_json::json!(text)).unwrap_err();
         assert!(
-            error.to_string().contains("40 or 64 lowercase hexadecimal digits"),
+            error
+                .to_string()
+                .contains("40 or 64 lowercase hexadecimal digits"),
             "{text:?}: {error}"
         );
     }

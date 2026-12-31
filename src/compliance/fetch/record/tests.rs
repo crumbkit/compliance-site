@@ -1,6 +1,6 @@
 use super::{SCHEMA, parse, whole_seconds};
-use crate::compliance::report::Unread;
 use crate::compliance::RepositoryName;
+use crate::compliance::report::Unread;
 
 /// A record of `repository` with no runs.
 fn record_of(repository: &str) -> Vec<u8> {
@@ -105,7 +105,11 @@ fn a_record_whose_fetched_at_is_not_a_time_is_refused_at_that_field() {
 
 #[test]
 fn a_record_with_a_full_commit_and_times_with_a_fraction_or_an_offset_reads() {
-    for started in [STARTED, "2026-12-02T05:32:00.25Z", "2026-12-02T06:32:00+01:00"] {
+    for started in [
+        STARTED,
+        "2026-12-02T05:32:00.25Z",
+        "2026-12-02T06:32:00+01:00",
+    ] {
         assert_eq!(refused_at(&record_with(COMMIT, started, FETCHED)), None);
     }
 }
@@ -116,7 +120,10 @@ fn a_record_written_from_a_read_record_keeps_github_s_text() {
     let bytes = record_with(COMMIT, STARTED, FETCHED);
     let record = parse(&bytes, &expected).unwrap();
     let written = serde_json::to_value(&record).unwrap();
-    assert_eq!(written, serde_json::from_slice::<serde_json::Value>(&bytes).unwrap());
+    assert_eq!(
+        written,
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
+    );
 }
 
 #[test]
@@ -124,5 +131,8 @@ fn a_fetch_time_is_kept_to_the_whole_second_with_the_text_the_fetch_always_wrote
     let at: jiff::Timestamp = "2026-12-02T06:00:00.987654321Z".parse().unwrap();
     let kept = whole_seconds(at);
     assert_eq!(kept.to_string(), format!("{at:.0}"));
-    assert_eq!(serde_json::to_value(kept).unwrap(), serde_json::json!(FETCHED));
+    assert_eq!(
+        serde_json::to_value(kept).unwrap(),
+        serde_json::json!(FETCHED)
+    );
 }

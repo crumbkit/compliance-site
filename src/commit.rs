@@ -2,12 +2,19 @@
 //! checks through [`Commit::new`]: the `--rules-commit` flag, the commit a
 //! fetched compliance report names, and the commit a workflow graph was read
 //! at. A [`PinCommit`] is the commit of a pinned standard, which an adoption
-//! map may write short.
+//! map may write short. JSON holds a commit as its text, which serde
+//! reads through [`Commit::new`].
 
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
+/// What a commit is, which a refused commit's message says.
+const NOT_A_COMMIT: &str = "a commit is 40 or 64 lowercase hexadecimal digits";
+
 /// A full commit id: 40 lowercase hex digits for SHA-1, or 64 for SHA-256.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Commit(String);
 
 impl Commit {
@@ -33,6 +40,20 @@ impl Commit {
     #[must_use]
     pub fn into_string(self) -> String {
         self.0
+    }
+}
+
+impl TryFrom<String> for Commit {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::new(&text).ok_or(NOT_A_COMMIT)
+    }
+}
+
+impl From<Commit> for String {
+    fn from(commit: Commit) -> Self {
+        commit.0
     }
 }
 
