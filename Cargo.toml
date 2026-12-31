@@ -97,7 +97,7 @@ crumbkit-test = { version = "0.10.0", default-features = false }
 starmap-test = { version = "0.5.0", default-features = false }
 # The schema tests validate real documents against the checked-in JSON
 # Schemas, which use draft 2020-12.
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 
 [workspace]
 resolver = "3"
