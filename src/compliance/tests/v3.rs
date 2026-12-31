@@ -496,11 +496,18 @@ fn each_known_check_kind_places_its_rule_in_its_section_with_no_warning() {
             rule["checker"] = checker.clone();
             rule["targets"] = targets.clone();
         });
-        let row = row(&document, "/rules/rust/file-size", Some(RuleSource::Imposed));
+        let row = row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        );
         assert_eq!(row.section, section, "{checker} {targets}");
         assert_eq!(row.checker.as_ref().unwrap_or(&Value::Null), &checker);
         assert!(
-            document.warnings.iter().all(|warning| warning.code != VALUE_UNKNOWN),
+            document
+                .warnings
+                .iter()
+                .all(|warning| warning.code != VALUE_UNKNOWN),
             "{checker}: {:?}",
             document.warnings
         );
@@ -512,10 +519,19 @@ fn a_misspelt_check_kind_is_written_and_warned_about() {
     let document = app_with("/rules/rust/file-size", |rule| {
         rule["checker"] = json!({"check": "budgit", "max": 60});
     });
-    let row = row(&document, "/rules/rust/file-size", Some(RuleSource::Imposed));
+    let row = row(
+        &document,
+        "/rules/rust/file-size",
+        Some(RuleSource::Imposed),
+    );
     assert_eq!(row.section, Section::Written);
     assert_eq!(row.checker, Some(json!({"check": "budgit", "max": 60})));
-    assert_value_unknown(&document, "/rules/rust/file-size", "owner/app", "\"budgit\"");
+    assert_value_unknown(
+        &document,
+        "/rules/rust/file-size",
+        "owner/app",
+        "\"budgit\"",
+    );
 }
 
 #[test]
@@ -523,7 +539,11 @@ fn a_checker_with_no_check_is_written_and_warned_about() {
     let document = app_with("/rules/rust/file-size", |rule| {
         rule["checker"] = json!({"max": 60});
     });
-    let row = row(&document, "/rules/rust/file-size", Some(RuleSource::Imposed));
+    let row = row(
+        &document,
+        "/rules/rust/file-size",
+        Some(RuleSource::Imposed),
+    );
     assert_eq!(row.section, Section::Written);
     assert_value_unknown(&document, "/rules/rust/file-size", "owner/app", "checker");
 }
@@ -538,16 +558,34 @@ fn an_unknown_quote_keeps_no_finding_text_and_is_warned_about() {
         cell_json(&document, "/rules/rust/no-serve-all", "owner/api")["facts"]["findings"],
         json!([{"file": "/src/main.rs", "line": 1, "text": null}])
     );
-    assert_value_unknown(&document, "/rules/rust/no-serve-all", "owner/api", "\"everything\"");
+    assert_value_unknown(
+        &document,
+        "/rules/rust/no-serve-all",
+        "owner/api",
+        "\"everything\"",
+    );
 }
 
 #[test]
 fn an_unknown_kind_or_show_is_copied_and_warned_about() {
     for (field, text) in [("kind", "duty"), ("show", "never")] {
         let document = app_with("/rules/rust/file-size", |rule| rule[field] = json!(text));
-        let row = row(&document, "/rules/rust/file-size", Some(RuleSource::Imposed));
-        let copied = if field == "kind" { &row.kind } else { &row.show };
+        let row = row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        );
+        let copied = if field == "kind" {
+            &row.kind
+        } else {
+            &row.show
+        };
         assert_eq!(copied.as_deref(), Some(text));
-        assert_value_unknown(&document, "/rules/rust/file-size", "owner/app", &format!("\"{text}\""));
+        assert_value_unknown(
+            &document,
+            "/rules/rust/file-size",
+            "owner/app",
+            &format!("\"{text}\""),
+        );
     }
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `build` warns with `compliance-site::compliance::value_unknown` when a
+  report gives a rule a checker kind, a quote, a `kind` or a `show` that
+  Board's report format does not list. The rule of an unknown checker kind
+  still sits with the written rules, and an unknown quote keeps no finding
+  text. Before, the build placed such a rule without a word.
 - `@crumbkit/compliance-headless` and `@crumbkit/compliance-react` now depend
   on `@crumbkit/ui` 0.3.0. The page is unchanged.
 - CI checks BASE-59 and BASE-60 of the Rust standards with the shared lane's

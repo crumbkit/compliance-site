@@ -12,7 +12,7 @@ use super::super::fetch::record::{FetchRecord, FetchedRun};
 use super::super::fetch::standards::StandardsRecord;
 use super::super::groups;
 use super::super::joined::{self, NamedMatrixRow};
-use super::super::report::{self, Report, RuleRow, RuleSource, SuiteRow, Target, Unread};
+use super::super::report::{self, Report, RuleRow, RuleSource, SuiteRow, Unread};
 use super::super::rollup::{self, ReportSource, RollUps};
 use super::super::state::{self, CellState};
 use super::{
@@ -21,6 +21,7 @@ use super::{
     Section, StateCounts, seconds_between,
 };
 
+mod checker;
 mod named;
 mod standards;
 
@@ -162,23 +163,6 @@ fn utc(at: Timestamp) -> String {
 /// commit of the imposed set.
 type RowKey = (String, Option<RuleSource>);
 
-/// Returns the section of a rule whose checker is `checker`, which applies
-/// to `targets`. A pattern rule that reaches no file, only a body such as a
-/// pull request's, is one the report lists as written.
-fn section_of(checker: Option<&serde_json::Value>, targets: &[Target]) -> Section {
-    match checker
-        .and_then(|checker| checker.get("check"))
-        .and_then(serde_json::Value::as_str)
-    {
-        Some("budget" | "version") => Section::Measured,
-        Some("pattern" | "tree" | "exists" | "contains") if targets.contains(&Target::File) => {
-            Section::Measured
-        }
-        Some("zero") => Section::Zero,
-        _ => Section::Written,
-    }
-}
-
 /// Returns a row for each rule and suite of `reports`, which come in the
 /// order whose first report that holds a rule describes its row.
 fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Row> {
@@ -306,6 +290,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     let unreported = undrawn(&mut rows, tiers.iter().flatten().copied());
     clear_differing(&mut rows, &tiers);
     let mut warnings = described(&mut rows, &by_name);
+    warnings.extend(checker::warnings(&by_name));
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {
         row.trial = config.imposed.in_trial(&row.id, row.source);
@@ -592,14 +577,14 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
 fn empty_rule_row(rule: &RuleRow) -> Row {
     Row {
         id: rule.id.clone(),
-        section: section_of(rule.checker.as_ref(), &rule.targets),
+        section: checker::section_of(rule.checker.as_ref(), &rule.targets),
         source: Some(rule.source),
         trial: false,
         requirement: rule.requirement.clone(),
         purpose: rule.purpose.clone(),
-        kind: Some(rule.kind.clone()),
-        show: Some(rule.show.clone()),
-        checker: rule.checker.clone(),
+        kind: Some(rule.kind.as_str().to_owned()),
+        show: Some(rule.show.as_str().to_owned()),
+        checker: rule.checker.as_ref().map(|checker| checker.raw.clone()),
         groups: Vec::new(),
         cases: None,
         paths: None,
