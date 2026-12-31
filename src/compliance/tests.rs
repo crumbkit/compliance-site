@@ -13,6 +13,7 @@ use super::document::{
 use super::fetch::record::{self as fetch_record, FetchRecord, FetchedRun};
 use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, Unread};
 use super::state::{self, CellState};
+use crate::commit::Commit;
 
 mod declared;
 mod errors;
@@ -904,9 +905,9 @@ fn run(repository: &str, id: u64, number: u64, commit: &str, uploaded: bool) -> 
     FetchedRun {
         run_id: id,
         run_number: number,
-        commit: commit.to_owned(),
+        commit: Commit::new(commit).unwrap(),
         branch: "main".to_owned(),
-        started_at: value(APP)["generated"].as_str().unwrap().to_owned(),
+        started_at: value(APP)["generated"].as_str().unwrap().parse().unwrap(),
         url: format!("https://github.com/{repository}/actions/runs/{id}"),
         uploaded,
     }
@@ -923,7 +924,7 @@ fn fetched(
     FetchRecord {
         schema: fetch_record::SCHEMA.to_owned(),
         repository: repository.to_owned(),
-        fetched_at: value(APP)["generated"].as_str().unwrap().to_owned(),
+        fetched_at: value(APP)["generated"].as_str().unwrap().parse().unwrap(),
         workflow: "ci.yml".to_owned(),
         branch: "main".to_owned(),
         artifact: "rules-report".to_owned(),
@@ -1100,6 +1101,37 @@ fn a_fetch_record_with_a_field_of_the_wrong_type_is_an_invalid_report_at_that_fi
         ci.message.as_deref().unwrap().contains("fetch record"),
         "{ci:?}"
     );
+}
+
+#[test]
+fn a_fetch_record_whose_run_started_at_is_not_a_time_makes_its_column_invalid_at_that_field() {
+    let ci_run = run("owner/ci", 9001, 7, CI_COMMIT, true);
+    let mut record = serde_json::to_value(fetched(
+        "owner/ci",
+        Some(ci_run.clone()),
+        Some(ci_run),
+        Some(3),
+    ))
+    .unwrap();
+    record["newest_run"]["started_at"] = json!("yesterday");
+    let unread =
+        fetch_record::parse(&serde_json::to_vec(&record).unwrap(), &owner_ci()).unwrap_err();
+    let document = built_from(
+        [
+            missing().into(),
+            missing().into(),
+            Read {
+                report: read(&value(CI)),
+                fetch: Err(unread),
+            },
+            missing().into(),
+        ],
+        &at_hours(1),
+    );
+    let ci = &document.repositories[2];
+    assert_eq!(ci.report, ReportState::InvalidReport);
+    assert_eq!(ci.field.as_deref(), Some("newest_run.started_at"));
+    assert!(ci.newest_run.is_none(), "{ci:?}");
 }
 
 #[test]

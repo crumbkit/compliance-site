@@ -10,9 +10,11 @@
 use std::io::Read as _;
 use std::path::Path;
 
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::commit::Commit;
 use crate::compliance::RepositoryName;
 use crate::compliance::report::Unread;
 
@@ -50,7 +52,8 @@ pub struct FetchRecord {
     /// The repository, `owner/repo`.
     pub repository: String,
     /// When the fetch ran, in UTC.
-    pub fetched_at: String,
+    #[schemars(with = "String")]
+    pub fetched_at: Timestamp,
     /// The workflow file whose runs the fetch listed, such as `ci.yml`.
     pub workflow: String,
     /// The branch whose runs the fetch listed, such as `main`.
@@ -83,15 +86,23 @@ pub struct FetchedRun {
     /// The run's number in its workflow.
     pub run_number: u64,
     /// The commit the run checked out.
-    pub commit: String,
+    #[schemars(with = "String")]
+    pub commit: Commit,
     /// The branch the run ran on.
     pub branch: String,
     /// When the run started, in UTC.
-    pub started_at: String,
+    #[schemars(with = "String")]
+    pub started_at: Timestamp,
     /// The run's page on GitHub.
     pub url: String,
     /// Whether the run holds the report's artifact, unexpired.
     pub uploaded: bool,
+}
+
+/// Returns `at` without its fraction of a second, as the record names a
+/// fetch's time.
+pub(crate) fn whole_seconds(at: Timestamp) -> Timestamp {
+    Timestamp::from_second(at.as_second()).unwrap_or(at)
 }
 
 /// Reads the record of the repository `expected` at `path`, or `None` when
@@ -151,9 +162,11 @@ struct Head {
 /// # Errors
 ///
 /// Returns [`Unread::Invalid`], whose message starts "the fetch record",
-/// when the bytes are not JSON, a field is missing or of the wrong type,
-/// `schema` names another id, the record names another repository, or a
-/// run's `url` does not start with [`RUN_URL_PREFIX`].
+/// when the bytes are not JSON, a field is missing or of the wrong type, a
+/// time cannot be read as a date and time with a UTC offset, a run's
+/// `commit` is not a full commit, `schema` names another id, the record
+/// names another repository, or a run's `url` does not start with
+/// [`RUN_URL_PREFIX`].
 pub(crate) fn parse(bytes: &[u8], expected: &RepositoryName) -> Result<FetchRecord, Unread> {
     let head: Option<Head> = serde_json::from_slice(bytes).ok();
     // A record without a readable `schema` fails below at the field that is

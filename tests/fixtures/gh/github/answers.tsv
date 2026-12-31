@@ -36,3 +36,6 @@ api repos/owner/tied/compare/a490ff2267ff563eb643b56d11123fbf7be1d251...main --j
 api --method GET repos/owner/many/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	many-runs.json
 api --paginate repos/owner/many/actions/runs/9701/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	many.jsonl
 api repos/owner/many/actions/artifacts/65001/zip	0	many.zip
+api --method GET repos/owner/shortsha/actions/workflows/ci.yml/runs -f branch=main -f status=completed -f per_page=10	0	shortsha-runs.json
+api --paginate repos/owner/shortsha/actions/runs/9301/artifacts?name=rules-report&per_page=100 --jq .artifacts[] | {id, name, expired, created_at}	0	uploaded.jsonl
+api repos/owner/shortsha/actions/artifacts/61001/zip	0	ci.zip

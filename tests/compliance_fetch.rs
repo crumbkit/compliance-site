@@ -591,6 +591,44 @@ fn a_run_whose_address_is_not_a_github_page_fails_its_row_and_writes_nothing() {
 }
 
 #[test]
+fn a_run_whose_commit_is_not_a_full_commit_fails_its_row_and_writes_nothing() {
+    let place = Place::new(&CONFIG.replace("name = \"owner/ci\"", "name = \"owner/shortsha\""));
+    let output = place.fetch(true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    let short = row(&rows, "owner/shortsha");
+    assert_eq!(short["state"], "failed");
+    assert_eq!(short["code"], "compliance-site::compliance::gh_failed");
+    assert!(
+        short["message"]
+            .as_str()
+            .unwrap()
+            .contains("40 or 64 lowercase hexadecimal digits"),
+        "{short}"
+    );
+    assert!(!place.report("owner/shortsha.json").exists());
+    assert!(!place.report("owner/shortsha.fetch.json").exists());
+}
+
+#[test]
+fn a_fetch_record_names_its_fetch_time_to_the_whole_second() {
+    let place = Place::new(&first_repositories(1));
+    assert_exit(&place.fetch(true), 0);
+    let record = place.json("owner/ci.fetch.json");
+    let fetched_at = record["fetched_at"].as_str().unwrap();
+    assert_eq!(
+        fetched_at.len(),
+        "2026-12-02T06:00:00Z".len(),
+        "{fetched_at}"
+    );
+    assert!(fetched_at.ends_with('Z'), "{fetched_at}");
+    assert!(
+        fetched_at.parse::<jiff::Timestamp>().is_ok(),
+        "{fetched_at}"
+    );
+}
+
+#[test]
 fn a_record_that_cannot_be_written_puts_the_old_report_back() {
     let place = Place::new(&first_repositories(1));
     place.seed("owner/ci.json", "old report\n");

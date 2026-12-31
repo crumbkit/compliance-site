@@ -57,6 +57,7 @@ use std::path::{Path, PathBuf};
 
 use crumbkit::help::FileFormat;
 use crumbkit::{Code, Document, Listing, Problem, Row};
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -167,7 +168,7 @@ pub struct FetchRequest {
     /// way from every directory.
     pub gh: Option<Program>,
     /// When the fetch runs.
-    pub fetched_at: jiff::Timestamp,
+    pub fetched_at: Timestamp,
 }
 
 /// What the fetch did for one repository.
@@ -290,7 +291,7 @@ pub fn fetch(request: &FetchRequest) -> Result<Fetched, ComplianceError> {
             .entry(owner)
             .or_insert_with(|| recover_and_sweep(&request.reports.join(owner)));
     }
-    let fetched_at = format!("{:.0}", request.fetched_at);
+    let fetched_at = record::whole_seconds(request.fetched_at);
     let mut rows: Vec<FetchRow> = config
         .repositories
         .iter()
@@ -301,13 +302,7 @@ pub fn fetch(request: &FetchRequest) -> Result<Fetched, ComplianceError> {
                 .cloned()
                 .unwrap_or(Ok(()))
                 .and_then(|()| {
-                    fetch_one(
-                        repository,
-                        &request.reports,
-                        &base,
-                        gh.as_ref(),
-                        &fetched_at,
-                    )
+                    fetch_one(repository, &request.reports, &base, gh.as_ref(), fetched_at)
                 })
                 .unwrap_or_else(|failed| FetchRow {
                     repository: name,
@@ -323,9 +318,10 @@ pub fn fetch(request: &FetchRequest) -> Result<Fetched, ComplianceError> {
     // A stable sort keeps the config's order within the failed rows and
     // within the others.
     rows.sort_by_key(|row| !row.failed());
-    let unnamed_sources = standards::learned(&request.reports, &config, &fetched_at, || {
-        gh.or_else(|| started_gh(request.gh.as_ref()).ok())
-    })?;
+    let unnamed_sources =
+        standards::learned(&request.reports, &config, &fetched_at.to_string(), || {
+            gh.or_else(|| started_gh(request.gh.as_ref()).ok())
+        })?;
     Ok(Fetched {
         rows,
         unnamed_sources,
@@ -419,7 +415,7 @@ fn fetch_one(
     reports: &Path,
     base: &Path,
     gh: Option<&Program>,
-    fetched_at: &str,
+    fetched_at: Timestamp,
 ) -> Result<FetchRow, Failed> {
     let source = repository.source.as_ref().ok_or_else(|| {
         Failed::new(
@@ -513,10 +509,10 @@ fn copy(
 struct RunJson {
     id: u64,
     run_number: u64,
-    head_sha: String,
+    head_sha: Commit,
     head_branch: Option<String>,
-    run_started_at: Option<String>,
-    created_at: String,
+    run_started_at: Option<Timestamp>,
+    created_at: Timestamp,
     html_url: String,
     event: String,
     head_repository: Option<HeadRepository>,
@@ -624,7 +620,7 @@ fn from_github(
     place: &Place,
     name: &RepositoryName,
     (workflow, artifact, branch): (&WorkflowName, &ArtifactName, &BranchName),
-    fetched_at: &str,
+    fetched_at: Timestamp,
 ) -> Result<FetchRow, Failed> {
     let runs: RunsJson = parsed(
         &ask(
@@ -666,10 +662,7 @@ fn from_github(
                 .head_branch
                 .clone()
                 .unwrap_or_else(|| branch.as_str().to_owned()),
-            started_at: run
-                .run_started_at
-                .clone()
-                .unwrap_or_else(|| run.created_at.clone()),
+            started_at: run.run_started_at.unwrap_or(run.created_at),
             url: run.html_url.clone(),
             uploaded: held.is_some(),
         };
@@ -685,7 +678,7 @@ fn from_github(
     let mut record = FetchRecord {
         schema: record::SCHEMA.to_owned(),
         repository: name.to_string(),
-        fetched_at: fetched_at.to_owned(),
+        fetched_at,
         workflow: workflow.as_str().to_owned(),
         branch: branch.as_str().to_owned(),
         artifact: artifact.as_str().to_owned(),

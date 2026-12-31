@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `build` marks a repository's column invalid, and names the field, when
+  its fetch record holds a run commit that is not a full commit id or a
+  time it cannot read. `fetch` fails a repository's row with
+  `compliance-site::compliance::gh_failed` when GitHub's list of runs does.
 - `build` also warns with `compliance-site::compliance::value_unknown`
   when a report gives a suite's newest run an `outcome` other than `pass`
   or `fail`, or a `finished` text that is not a time it can read. The
